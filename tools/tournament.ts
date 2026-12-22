@@ -3,7 +3,7 @@ import { writeFileSync } from "node:fs";
 import { CAST, slotIndex } from "../src/sim/cast.ts";
 import { OWNER, PLAN_NAMES, STYLES, type Style } from "../src/sim/cpu.ts";
 import { S } from "../src/sim/types.ts";
-import { lit, project, shadowSpan } from "../src/sim/world.ts";
+import { planted } from "../src/sim/world.ts";
 import { U } from "../src/tuning.ts";
 import { playMatch } from "./match.ts";
 type Job = { kind: string; a: number; b: number; sa: Style; sb: Style; seed: number };
@@ -22,11 +22,11 @@ const run = (j: Job): Out => {
         const mr = e.who ? qr : pr, or = e.who ? pr : qr, foeAtk = o.st === S.ATK && Math.abs(o.x - f.x) < 330 * U;
         const scene = or - mr > 30 ? "逆転" : o.st === S.HIT || o.st === S.AIRHIT || o.st === S.BLOCK || o.st === S.DOWN || o.st === S.RISE ? "攻め" : foeAtk || f.blockRun > 0 ? "守り" : "立ち回り";
         const m = CAST[f.ch].moves[mv]; let use = "";
-        if (e.k === "super") use = "長い影で超必殺"; else if (e.note === "6E") use = "灯を送る"; else if (e.note === "5E") use = "灯を下げる"; else if (e.note === "4E" || m.special === "lampBehind") use = "灯を背負う"; else if (m.special === "lampAcross") use = "灯を相手の裏へ"; else if (m.special === "plant" || m.special === "warp") use = "影を置く・渡る";
-        else if (lit(w) && m.dmg > 0 && !m.noShadow) { const dir = f.face, reach = (Math.abs(project(w, f.x + dir * m.box[1] * U, m.box[3] * U) - f.x) + 0) / U, d = Math.abs(o.x - f.x) / U; if (d > m.box[1] + CAST[o.ch].width && (reach > d - 15 || shadowSpan(w, o)[dir > 0 ? 0 : 1] * dir < (f.x + dir * m.box[1] * U) * dir)) use = m.level === "low" ? "相手の影を踏む" : "自分の影で届かせる"; }
-        inc(out.scene[scene], use || "影を使わない技");
+        if (e.k === "super") use = "張った縄の超必殺"; else if (e.note === "5E") use = planted(o) ? "踏ん張った相手へ飛び込む" : "浮いた相手を引き寄せる"; else if (e.note === "6E") use = "縄を波打たせる"; else if (e.note === "4E") use = "縄を縮める"; else if (m.line) use = "張った縄を払う"; else if (m.special === "peg" || m.special === "zip") use = "杭に縄を掛ける"; else if (m.special === "pin") use = "縄を踏む"; else if (m.special === "ride") use = "縄を渡る";
+        else if (f.t <= 2 && m.dmg > 0 && w.rope <= 380 * U && m.blow) use = "短い縄で跳ね返す";
+        inc(out.scene[scene], use || "縄を使わない技");
       }
-      if (e.k === "gust" && e.note === "yield") { const mr = e.who ? qr : pr, or = e.who ? pr : qr; inc(out.scene[or - mr > 30 ? "逆転" : "守り"], "ガードで灯を受け流す"); }
+      if (e.k === "tug" && (e.note === "guard" || e.note === "guardmiss")) { const mr = e.who ? qr : pr, or = e.who ? pr : qr; inc(out.scene[or - mr > 30 ? "逆転" : "守り"], "ガードした直後に引く"); }
       if (e.k === "hit") { inc(out.hits, e.via); inc(out.notes, e.note); }
       if (e.k === "ko") { out.rounds++; for (const i of [0, 1]) if (worst[i] > 30) { out.down++; if (e.who === i) out.back++; } worst = [0, 0]; sign = 0; }
     }
@@ -36,7 +36,7 @@ const run = (j: Job): Out => {
 };
 if (!isMainThread) { parentPort!.postMessage((workerData as Job[]).map(run)); }
 else {
-  const N = Number(process.argv[2] ?? 24), top = STYLES[4], blind: Style = { ...top, name: "影を使わない", blind: true };
+  const N = Number(process.argv[2] ?? 24), top = STYLES[4], blind: Style = { ...top, name: "縄を使わない", blind: true };
   const jobs: Job[] = [];
   for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) for (let i = 0; i < N; i++) jobs.push({ kind: "pair", a, b, sa: top, sb: top, seed: a * 1009 + b * 9176 + i * 77 + 5 });
   for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) for (let i = 0; i < Math.max(2, N >> 1); i++) { const s = i * 91 + a * 7 + b * 13; jobs.push(i % 2 ? { kind: "blind", a, b, sa: blind, sb: top, seed: s } : { kind: "blind~", a, b, sa: top, sb: blind, seed: s }); }
@@ -57,8 +57,8 @@ else {
   const rounds = pair.reduce((s, x) => s + x.rounds, 0);
   const bl = [...res.filter((x) => x.kind === "blind").map((x) => x.r === 0), ...res.filter((x) => x.kind === "blind~").map((x) => x.r === 1)];
   const spam = Object.fromEntries([...new Set(res.filter((x) => x.kind.startsWith("spam")).map((x) => x.kind))].map((k) => [k, CAST.map((_, a) => rate(res.filter((x) => x.kind === k && x.a === a)))]));
-  const report = { commit: process.env.COMMIT ?? "", perPairing: N * 2, matches: res.length, seconds: +((performance.now() - t) / 1000).toFixed(1), names: ids, matrix, total, mirrorP1: rate(pair.filter((x) => x.a === x.b)), roundSeconds: +(pair.reduce((s, x) => s + x.f, 0) / rounds / 60).toFixed(1), leadChangesPerRound: +(pair.reduce((s, x) => s + x.lead, 0) / rounds).toFixed(2), comebackRate: +(pair.reduce((s, x) => s + x.back, 0) / Math.max(1, pair.reduce((s, x) => s + x.down, 0))).toFixed(3), maxComboDamage: Math.max(...pair.map((x) => x.maxCombo)), withoutShadowWinRate: +(bl.filter(Boolean).length / bl.length).toFixed(3), withoutShadowMatches: bl.length, spam, levelUpperWins: [0, 1, 2, 3].map((l) => +(1 - rate(res.filter((x) => x.kind === "level:" + l))).toFixed(3)), hits, notes, scene: share, swings: Object.fromEntries(swings) };
+  const report = { commit: process.env.COMMIT ?? "", perPairing: N * 2, matches: res.length, seconds: +((performance.now() - t) / 1000).toFixed(1), names: ids, matrix, total, mirrorP1: rate(pair.filter((x) => x.a === x.b)), roundSeconds: +(pair.reduce((s, x) => s + x.f, 0) / rounds / 60).toFixed(1), leadChangesPerRound: +(pair.reduce((s, x) => s + x.lead, 0) / rounds).toFixed(2), comebackRate: +(pair.reduce((s, x) => s + x.back, 0) / Math.max(1, pair.reduce((s, x) => s + x.down, 0))).toFixed(3), maxComboDamage: Math.max(...pair.map((x) => x.maxCombo)), withoutRopeWinRate: +(bl.filter(Boolean).length / bl.length).toFixed(3), withoutRopeMatches: bl.length, spam, levelUpperWins: [0, 1, 2, 3].map((l) => +(1 - rate(res.filter((x) => x.kind === "level:" + l))).toFixed(3)), hits, notes, scene: share, swings: Object.fromEntries(swings) };
   if (process.argv[3]) writeFileSync(process.argv[3], JSON.stringify(report, null, 1));
-  if (process.env.BRIEF) console.log(JSON.stringify({ t: report.seconds, matrix, total, round: report.roundSeconds, lead: report.leadChangesPerRound, back: report.comebackRate, blind: report.withoutShadowWinRate, spam, lv: report.levelUpperWins }).replaceAll('"spam', '\n"spam'));
+  if (process.env.BRIEF) console.log(JSON.stringify({ t: report.seconds, matrix, total, round: report.roundSeconds, lead: report.leadChangesPerRound, back: report.comebackRate, blind: report.withoutRopeWinRate, spam, lv: report.levelUpperWins }).replaceAll('"spam', '\n"spam'));
   else console.log(JSON.stringify(report, null, 1).replace(/\n\s{3,}/g, " ").replace(/\n\s*([\]}])/g, "$1"));
 }

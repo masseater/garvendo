@@ -1,16 +1,15 @@
-import { runner, PLANS, play, type Runner } from "../sim/cpu.ts";
 import { CAST } from "../sim/cast.ts";
 import { IN, S, type World } from "../sim/types.ts";
-import { superReady } from "../sim/world.ts";
-import { U } from "../tuning.ts";
+import { ROPE, U } from "../tuning.ts";
 export type Lesson = { title: string; text: string; order: string; need: number; set: (w: World) => void; foe: (w: World, t: number) => number; hit: (w: World) => boolean };
-let loop: Runner | null = null;
-const put = (w: World, a: number, b: number, lamp: number) => { w.p[0].x = a * U; w.p[1].x = b * U; w.lampX = lamp * U; w.lampV = 0; w.dark = 0; w.lowT = 0; for (const p of w.p) { p.hp = CAST[p.ch].hp; p.setT = 0; } loop = null; };
+const flag = { flew: 0, bounced: false };
+const put = (w: World, a: number, b: number) => { w.p[0].x = a * U; w.p[1].x = b * U; w.rope = ROPE.rest; w.hot = 0; w.cut = 0; w.pin = 0; for (const p of w.p) { p.hp = CAST[p.ch].hp; p.setT = 0; p.drag = 0; p.waveV = 0; } flag.flew = 0; flag.bounced = false; };
 const still = () => 0;
+const mine = (w: World, k: string, ...notes: string[]) => w.ev.some((e) => e.k === k && e.who === 0 && (!notes.length || notes.includes(e.note)));
 export const LESSONS: Lesson[] = [
-  { title: "影ハ体", text: "吊り灯がつくる影は、体と同じように当たる。灯が自分の後ろにあると、影は前へ長く伸びる。跳んでいるあいだだけは、影も床を離れて当たらない。", order: "強を振り、届かない距離から影を当てる", need: 2, set: (w) => put(w, 600, 960, 330), foe: still, hit: (w) => w.ev.some((e) => e.k === "hit" && e.who === 0 && e.via === "shadow") },
-  { title: "マモル", text: "相手が灯を背にした。今度は影がこちらへ伸びてくる。影の打撃も、後ろへ入れればガードできる。ガードした直後に灯を押すと、受けた力を逃がし、灯を自分の背へ流せる。そのかわり硬直が少し延びる。", order: "後ろへ入れてガードし、受けた瞬間に灯を押す", need: 2, set: (w) => put(w, 640, 1000, 1290), foe: (w, t) => (w.p[1].st === S.FREE && t % 90 < 3 ? IN.B : 0), hit: (w) => w.ev.some((e) => e.k === "gust" && e.who === 0 && e.note === "yield") },
-  { title: "フム", text: "長い影は、打たれる場所も長い。灯を背にした相手の影は足元まで来ている。体に届かなくても踏める。", order: "しゃがみながら強で、相手の影の先を踏む", need: 2, set: (w) => put(w, 640, 1000, 1290), foe: still, hit: (w) => w.ev.some((e) => e.k === "hit" && e.who === 0 && e.via === "shadow") },
-  { title: "灯ヲウバウ", text: "灯は動かせる。灯だけなら下がり、前と一緒なら前へ、後ろと一緒なら自分のほうへ動く。打撃を当てても、灯は打った向きへ流れる。", order: "後ろ＋灯で、灯を自分の背へ回す", need: 1, set: (w) => { if (w.lampX > w.p[0].x - 60 * U) put(w, 860, 1180, 1120); }, foe: still, hit: (w) => w.lampX < w.p[0].x - 90 * U },
-  { title: "マキカエス", text: "打たれ続けると、灯は押されて自分の背へ回る。影が相手のほうへ背丈の1.5倍伸びると体の縁に火がつき、超必殺が出せる。撃つと灯が消え、3秒のあいだ誰の影も当たらない。", order: "縁に火がついたら、必殺＋灯を同時に押す", need: 1, set: (w) => { put(w, 700, 890, 300); w.p[0].hp = 200; }, foe: (w, t) => { if (t % 100 === 40 || !loop || loop.done) loop = runner(PLANS.back); return superReady(w, w.p[0]) ? 0 : play(loop, w.p[1]); }, hit: (w) => w.ev.some((e) => e.k === "hit" && e.who === 0) && w.p[0].mv === 12 },
+  { title: "ヒク", text: "2人は1本の縄でつながっている。跳ぶ、踏み込む、大きな技を振る。そのあいだは足を踏ん張れない。そこを引けば、相手は手元まで飛んでくる。", order: "相手が跳んだら、縄で引く", need: 2, set: (w) => put(w, 680, 1010), foe: (w, t) => (w.p[1].st === S.FREE && t % 80 < 4 ? IN.U : 0), hit: (w) => mine(w, "tug", "haul") },
+  { title: "トビコム", text: "踏ん張って立っている相手は動かない。引くと、自分のほうが飛んでいく。着く寸前に打撃を出せば、そのまま攻め込める。飛んでいるあいだはガードできない。", order: "縄で引いて飛び込み、強を当てる", need: 2, set: (w) => put(w, 670, 1030), foe: still, hit: (w) => { if (mine(w, "tug", "self")) flag.flew = 60; else if (flag.flew > 0) flag.flew--; const ok = flag.flew > 0 && mine(w, "hit"); if (ok) flag.flew = 0; return ok; } },
+  { title: "ヒキカエス", text: "踏み込んで打ってきた相手も、足を踏ん張れていない。ガードした直後に引けば、こちらの番になる。足を止めて打つ弱い技を引いても動かず、自分の硬直が延びる。", order: "後ろへ入れてガードし、受けた瞬間に縄", need: 2, set: (w) => put(w, 700, 890), foe: (w, t) => (w.p[1].st !== S.FREE ? 0 : w.p[1].x - w.p[0].x > 200 * U ? IN.L : t % 70 < 3 ? IN.B : 0), hit: (w) => mine(w, "tug", "guard") },
+  { title: "ハネカエル", text: "縄より遠くへは飛べない。強く飛ばされた相手は、縄の端で跳ね返って戻ってくる。戻ってきたところを引けば、連続技が続く。", order: "強から必殺で飛ばし、跳ね返ったら縄で引く", need: 1, set: (w) => put(w, 730, 900), foe: still, hit: (w) => { if (mine(w, "hit") && w.p[0].combo === 1) flag.bounced = false; if (w.ev.some((e) => e.k === "snap")) flag.bounced = true; return flag.bounced && w.p[0].combo >= 3 && mine(w, "hit"); } },
+  { title: "ハリツメル", text: "縄がぴんと張ったままになると、赤くなる。赤いあいだは、どちらも超必殺を出せる。縄を伝うので、離れていても届く。後ろ＋縄で巻き取るか、下がって張る。撃つと縄は切れ、4秒でつなぎ直される。", order: "縄が赤くなったら、必殺＋縄を同時に押す", need: 1, set: (w) => put(w, 680, 1040), foe: still, hit: (w) => mine(w, "hit") && w.p[0].mv === 12 },
 ];

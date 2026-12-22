@@ -1,7 +1,7 @@
 import { init, step, type Mode } from "./core.ts";
 import { makeAI, pick, rng, scores, situation } from "./ai.ts";
 const N = Number(process.argv[2] ?? 40);
-for (const mode of ["none", "shadow", "pass", "echo"] as Mode[]) {
+for (const mode of ["none", "rope", "bomb", "size"] as Mode[]) {
   let aware = 0, dec = 0, frames = 0, lead = 0, cb = 0, down = 0, sys = 0, hits = 0, to = 0;
   const diff: Record<string, [number, number]> = { neutral: [0, 0], offense: [0, 0], defense: [0, 0], comeback: [0, 0] };
   const used: Record<string, number> = {};
@@ -20,7 +20,7 @@ for (const mode of ["none", "shadow", "pass", "echo"] as Mode[]) {
         const d = w.p[0].hp - w.p[1].hp; if (Math.abs(d) > 60 && Math.sign(d) !== sign) { if (sign) lead++; sign = Math.sign(d); }
         worst[0] = Math.max(worst[0], -d); worst[1] = Math.max(worst[1], d);
       }
-      frames += w.f; hits += w.ev.hits; sys += w.ev.shadow + w.ev.echo; if (w.f >= 3600) to++;
+      frames += w.f; hits += w.ev.hits; sys += w.ev.sys; if (w.f >= 3600) to++;
       for (const i of [0, 1]) if (worst[i] > 300) { down++; if (w.win === i) cb++; } }
   }
   const tot = Object.values(used).reduce((a, b) => a + b, 0), ent = -Object.values(used).reduce((s, v) => s + (v / tot) * Math.log2(v / tot), 0);

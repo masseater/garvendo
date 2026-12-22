@@ -1,8 +1,8 @@
 import { ACTS, HP, W, clone, step, type Act, type Mode, type World } from "./core.ts";
 export const rng = (s: number) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-const OPP: Act[] = ["back", "crouch", "light", "heavy", "low", "fwd", "air", "throw"];
+const OPP: Act[] = ["back", "crouch", "light", "heavy", "low", "fwd", "air", "throw", "sys"];
 export const scores = (w: World, me: 0 | 1, r: () => number, sims: Mode, H = 46): { a: Act; v: number }[] => {
-  const opps = [0, 0, 0, 0].map(() => [OPP[(r() * 8) | 0], OPP[(r() * 8) | 0]]);
+  const opps = [0, 0, 0, 0].map(() => [OPP[(r() * 9) | 0], OPP[(r() * 9) | 0]]);
   return ACTS.map((a) => {
     const vals: number[] = [];
     for (const [o1, o2] of opps) {

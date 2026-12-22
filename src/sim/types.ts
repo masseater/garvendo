@@ -1,9 +1,9 @@
 export const IN = { L: 1, R: 2, U: 4, D: 8, A: 16, B: 32, C: 64, E: 128 } as const;
-export const S = { FREE: 0, DASH: 1, BACKDASH: 2, PREJUMP: 3, AIR: 4, ATK: 5, BLOCK: 6, HIT: 7, AIRHIT: 8, DOWN: 9, RISE: 10, THROWN: 11, LAND: 12, KO: 13, WIN: 14 } as const;
+export const S = { FREE: 0, DASH: 1, BACKDASH: 2, PREJUMP: 3, AIR: 4, ATK: 5, BLOCK: 6, HIT: 7, AIRHIT: 8, DOWN: 9, RISE: 10, THROWN: 11, LAND: 12, KO: 13, WIN: 14, REEL: 15 } as const;
 export type Level = "mid" | "low" | "over" | "throw";
 export type Box = readonly [number, number, number, number];
 export type Slot = "5A" | "2A" | "5B" | "2B" | "6B" | "jA" | "jB" | "T" | "5C" | "6C" | "2C" | "4C" | "SP" | "5E" | "6E" | "4E";
-export type Via = "body" | "shadow" | "set";
+export type Via = "body" | "rope";
 export type Move = {
   slot: Slot;
   name: string;
@@ -16,7 +16,6 @@ export type Move = {
   onBlock: number;
   level: Level;
   push: number;
-  lamp: number;
   stop: number;
   hits?: number;
   gap?: number;
@@ -31,19 +30,20 @@ export type Move = {
   onlyHit?: readonly Slot[];
   root?: number;
   pull?: number;
-  special?: "lampBehind" | "lampAcross" | "plant" | "warp" | "gustF" | "gustB" | "lower";
-  shadowOnly?: boolean;
-  noShadow?: boolean;
+  blow?: readonly [number, number];
+  special?: "pull" | "wave" | "reel" | "peg" | "zip" | "ride" | "pin";
+  line?: "flat" | "any";
+  firm?: boolean;
   freeze?: number;
 };
 export type Fighter = {
   ch: number; x: number; y: number; vx: number; vy: number; face: number; hp: number;
   st: number; t: number; mv: number; struck: number; contact: number; crouch: number; guard: number;
   stun: number; stunMax: number; inv: number; tinv: number; root: number; setX: number; setT: number;
-  combo: number; comboT: number; comboDmg: number; blockRun: number; airUsed: number; launched: number; relit: number;
+  combo: number; comboT: number; comboDmg: number; blockRun: number; airUsed: number; launched: number; tugs: number; snaps: number; drag: number; dragV: number; waveX: number; waveV: number;
   prev: number; bA: number; bB: number; bC: number; bE: number; dA: number; dB: number; dC: number; dE: number;
   tapF: number; tapB: number; lastH: number; bDash: number; jumpDir: number; low: number; grab: number; used: number;
 };
-export type Event = { k: "hit" | "block" | "throw" | "tech" | "swing" | "gust" | "super" | "plant" | "warp" | "land" | "jump" | "dash" | "ko" | "down" | "round" | "fight" | "relight" | "step"; who: number; x: number; y: number; dir: number; w: number; via: Via; note: string };
-export type World = { f: number; p: [Fighter, Fighter]; lampX: number; lampV: number; lampH: number; lowT: number; dark: number; stop: number; freeze: number; timer: number; phase: number; phaseT: number; round: number; wins: [number, number]; result: number; rules: number; ev: Event[] };
+export type Event = { k: "hit" | "block" | "throw" | "tech" | "swing" | "tug" | "snap" | "wave" | "reel" | "super" | "peg" | "zip" | "land" | "jump" | "dash" | "ko" | "down" | "round" | "fight" | "retie" | "step"; who: number; x: number; y: number; dir: number; w: number; via: Via; note: string };
+export type World = { f: number; p: [Fighter, Fighter]; rope: number; hot: number; cut: number; pin: number; stop: number; freeze: number; timer: number; phase: number; phaseT: number; round: number; wins: [number, number]; result: number; rules: number; ev: Event[] };
 export const PHASE = { INTRO: 0, FIGHT: 1, KO: 2, END: 3 } as const;

@@ -25,6 +25,7 @@ export class Audio {
   private thud(t: number, v: number, f: number, to: number, d: number, type: OscillatorType = "sine", bus = this.sfx, a = 0.001) { const c = this.ctx!, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + d); this.env(g, t, v, a, d); o.connect(g); g.connect(bus); o.start(t); o.stop(t + a + d + 0.05); }
   private wood(t: number, v: number, f: number, bus = this.sfx) { this.thud(t, v, f, f * 0.96, 0.05, "triangle", bus); this.thud(t, v * 0.5, f * 2.7, f * 2.6, 0.022, "sine", bus); this.hiss(t, v * 0.5, 0.012, 3200, 1, 2000, "bandpass", bus); }
   private bell(t: number, v: number, f: number, d: number) { for (const [k, a] of [[1, 1], [2.76, 0.55], [5.4, 0.3], [8.9, 0.14]]) if (f * k < 12000) this.thud(t, v * a, f * k, f * k * 0.998, d / Math.sqrt(k)); }
+  private creak(t: number, v: number, n: number, f: number, to: number) { for (let i = 0; i < n; i++) { const q = i / n, a = t + i * 0.015 + ((i * 37) % 5) * 0.0012; this.hiss(a, v * (1 - q * 0.5), 0.011, (f + (to - f) * q) * 3, 5, (f + (to - f) * q) * 2.6); this.thud(a, v * 0.35, f + (to - f) * q, (f + (to - f) * q) * 0.9, 0.012, "sawtooth"); } }
   private pluck(t: number, v: number, midi: number, d: number) {
     const c = this.ctx!; let b = this.plucks.get(midi);
     if (!b) { const f = 440 * 2 ** ((midi - 69) / 12), sr = c.sampleRate, n = Math.floor(sr * 1.4), N = Math.round(sr / f); b = c.createBuffer(1, n, sr); const o = b.getChannelData(0), nz = this.noise.getChannelData(0); for (let i = 0; i < n; i++) o[i] = i < N ? (nz[i * 3 % nz.length] + nz[(i * 3 + 1) % nz.length]) * 0.5 : (o[i - N] * 0.52 + o[i - N - 1 < 0 ? 0 : i - N - 1] * 0.475); this.plucks.set(midi, b); }
@@ -49,12 +50,15 @@ export class Audio {
     if (e.k === "hit") { if (e.via === "body") { this.thud(t, [0.4, 0.55, 0.75, 0.95][w], [190, 160, 130, 105][w], [80, 62, 48, 36][w], [0.08, 0.12, 0.18, 0.28][w]); this.hiss(t, [0.4, 0.5, 0.62, 0.75][w], [0.04, 0.06, 0.09, 0.14][w], [2600, 2000, 1500, 1100][w], 0.6, 380); this.wood(t, 0.22 + w * 0.06, [520, 430, 340, 260][w]); } else { this.thud(t, 0.5 + w * 0.12, 92, 38, 0.3 + w * 0.06, "sine"); this.hiss(t, 0.3 + w * 0.06, 0.16, 520, 1.4, 120); this.hiss(t + 0.02, 0.16, 0.2, 5200, 2.5, 1500); } }
     else if (e.k === "block") { this.wood(t, 0.34 + w * 0.08, [760, 640, 520, 400][w]); this.hiss(t, 0.18 + w * 0.05, 0.05, 1300, 1, 600); if (e.via !== "body") this.thud(t, 0.3, 110, 60, 0.16); }
     else if (e.k === "swing") this.hiss(t, [0.05, 0.08, 0.13][Math.min(2, w)], [0.09, 0.13, 0.18][Math.min(2, w)], [2200, 1500, 950][Math.min(2, w)], 1.2, [700, 480, 300][Math.min(2, w)], "bandpass", this.sfx, 0.03);
-    else if (e.k === "gust") { for (let i = 0; i < 5; i++) this.bell(t + i * 0.028, 0.05, 1900 + ((i * 577) % 900), 0.1); this.hiss(t, 0.2, 0.36, 340, 0.8, 900, "bandpass", this.sfx, 0.08); }
+    else if (e.k === "tug") { if (e.note === "miss") this.hiss(t, 0.12, 0.12, 800, 1.2, 420, "bandpass", this.sfx, 0.02); else { this.creak(t, e.note === "clash" ? 0.34 : 0.2, e.note === "clash" ? 16 : 6, 210, e.note === "clash" ? 420 : 330); this.thud(t, 0.5, 150, 62, 0.12, "triangle"); this.hiss(t, 0.26, 0.07, 1500, 1.4, 500); } }
+    else if (e.k === "snap") { this.hiss(t, 0.6, 0.05, 4200, 0.8, 1100); this.thud(t, 0.55, 240, 70, 0.14, "triangle"); this.creak(t + 0.03, 0.16, 5, 420, 300); }
+    else if (e.k === "wave") { this.hiss(t, 0.24, 0.3, 380, 0.9, 1300, "bandpass", this.sfx, 0.07); this.thud(t, 0.32, 110, 58, 0.1); }
+    else if (e.k === "reel") for (let i = 0; i < 4; i++) { this.wood(t + i * 0.042, 0.16 + i * 0.03, 520 + i * 70); this.creak(t + i * 0.042, 0.08, 2, 260 + i * 40, 300 + i * 40); }
     else if (e.k === "super") { this.bell(t, 0.42, 196, 1.9); this.thud(t, 0.7, 70, 30, 0.8); this.hiss(t, 0.3, 0.6, 180, 0.7, 4200, "bandpass", this.sfx, 0.35); }
-    else if (e.k === "relight") { this.hiss(t, 0.3, 0.22, 3000, 0.8, 900); this.bell(t + 0.04, 0.12, 1174, 0.7); }
+    else if (e.k === "retie") { this.hiss(t, 0.18, 0.16, 1700, 0.9, 700); this.wood(t + 0.1, 0.22, 480); this.creak(t + 0.12, 0.12, 4, 240, 320); }
     else if (e.k === "throw") { this.hiss(t, 0.3, 0.12, 700, 1, 260); this.thud(t, 0.4, 150, 90, 0.1, "triangle"); }
     else if (e.k === "tech") { this.wood(t, 0.4, 1100); this.wood(t + 0.04, 0.3, 820); }
-    else if (e.k === "plant" || e.k === "warp") { this.thud(t, 0.35, 60, 240, 0.22, "triangle"); this.hiss(t, 0.16, 0.22, 400, 2, 2400); }
+    else if (e.k === "peg") { this.wood(t, 0.5, 300); this.thud(t, 0.5, 130, 50, 0.1); } else if (e.k === "zip") { this.hiss(t, 0.24, 0.2, 900, 2, 3200); this.creak(t, 0.1, 6, 300, 620); }
     else if (e.k === "land") { this.thud(t, 0.16 + w * 0.12, 95, 48, 0.09); this.hiss(t, 0.05 + w * 0.05, 0.05, 700, 0.8, 300); }
     else if (e.k === "down") { this.thud(t, 0.6, 88, 34, 0.24); this.hiss(t, 0.25, 0.14, 500, 0.7, 160); }
     else if (e.k === "dash") this.hiss(t, 0.12, 0.12, 900, 0.9, 420, "bandpass", this.sfx, 0.02); else if (e.k === "jump") this.hiss(t, 0.08, 0.1, 600, 1, 1400, "bandpass", this.sfx, 0.02);

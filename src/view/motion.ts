@@ -1,6 +1,6 @@
 import { castOf, moveOf, totalOf } from "../sim/world.ts";
 import { PHASE, S, type Fighter, type World } from "../sim/types.ts";
-import { BOOKS, keyed, mix, recoil, swing, THROWS, X, type Pose, type Zone } from "./pose.ts";
+import { BOOKS, keyed, mix, ON, recoil, swing, THROWS, X, type Pose, type Zone } from "./pose.ts";
 import { U } from "../tuning.ts";
 const ease = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t)), out = (t: number) => (t >= 1 ? 1 : 1 - (1 - t) ** 3), snap = (t: number, n: number) => Math.floor(t / n) * n;
 export type Drawn = { pose: Pose; smear: number; spin: number };
@@ -11,6 +11,7 @@ export const draw = (w: World, i: number, clock: number, blow: { z: Zone; w: num
   if (w.phase === PHASE.KO && w.phaseT > 75 || w.phase === PHASE.END) { const won = w.p[i].hp > 0 && (w.p[1 - i].hp <= 0 || w.p[i].hp / castOf(f).hp >= o.hp / castOf(o).hp); if (won && f.st === S.FREE) { const t = (w.phaseT - 75) / 26; return D(t < 1 ? mix(idle, b.win[0], ease(t)) : mix(b.win[0], b.win[1], out((t - 1.3) * 1.4))); } if (!won && f.hp > 0 && f.st === S.FREE) return D(mix(idle, b.lose, ease((w.phaseT - 75) / 20))); }
   switch (f.st) {
     case S.DASH: return D(mix(idle, b.dash, out(f.t / 5)));
+    case S.REEL: { const p = b.dash.slice(), h = b.acts["5E"].W; p[X.nhx] = h[X.nhx] + 14; p[X.nhy] = h[X.nhy] - 14; if (p[X.fhx] !== ON) { p[X.fhx] = h[X.fhx]; p[X.fhy] = h[X.fhy] - 20; } if (f.y > 0) { p[X.nfx] -= 16; p[X.nfy] += 30; p[X.ffx] = -30; p[X.ffy] = 40; } return D(mix(b.acts["5E"].K, p, out(f.t / 4)), f.t < 4 ? 0.5 : 0); }
     case S.BACKDASH: { const n = castOf(f).backT; return D(f.t < n - 7 ? mix(idle, b.back, out(f.t / 4)) : mix(b.back, b.pre, ease((f.t - n + 7) / 7) * 0.7)); }
     case S.PREJUMP: return D(mix(idle, b.pre, out(f.t / 3)));
     case S.LAND: return D(b.pre);
