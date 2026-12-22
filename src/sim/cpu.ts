@@ -68,7 +68,7 @@ export const play = (r: Runner, f: Fighter, held = false, o?: Fighter, ready = f
       const d = Math.abs(o.x - f.x), back = o.drag === 0 && (o.x - f.x) * o.vx < 0;
       if (r.wait++ > 90) { r.done = true; return encode(f, 1, 0); }
       if (!back || d > NEAR[f.ch] * U || o.y + o.vy * 6 > (f.ch !== 1 ? 230 : 190) * U) return encode(f, back && d > 260 * U ? 6 : 5, 0);
-      r.plan = ready ? SUPER : PICK[f.ch][(o.hp + f.hp * 3 + f.combo) % PICK[f.ch].length]; r.i = 0; r.t = 0; r.wait = 0; continue;
+      r.plan = ready && f.ch !== 1 ? SUPER : PICK[f.ch][(o.hp + f.hp * 3 + f.combo) % PICK[f.ch].length]; r.i = 0; r.t = 0; r.wait = 0; continue;
     }
     if (b.until && r.t > 0) { if (f.st === S.BLOCK) r.wait = 1; else if (r.wait) { r.wait = 0; r.i++; r.t = 0; continue; } }
     if (r.t < b.n) { r.t++; return encode(f, b.dir, b.until ? (f.st === S.BLOCK && f.struck === 0 && f.t > 1 ? b.btn : 0) : r.t <= 2 ? b.btn : 0); }
@@ -131,6 +131,7 @@ export const createCpu = (me: number, seed: number, style: Style): Cpu => {
     const names = all.filter((n) => (OWNER[n] ?? w.p[me].ch) === w.p[me].ch), old = seen[0], belief = cloneWorld(w); belief.p[1 - me] = expect(old.p[1 - me], seen.length - 1);
     belief.p[1 - me].hp = w.p[1 - me].hp;
     const sit = situationOf(belief, me);
+    if (!style.only && w.p[1 - me].st !== S.AIRHIT && belief.p[1 - me].st === S.DOWN && belief.p[1 - me].t < 14) return !style.blind && tied(w) && sit !== "near" && pct() < 55 ? "reel" : Math.abs(w.p[0].x - w.p[1].x) > 190 * U ? "fwd" : "low";
     if (!style.only) for (const h of style.habits) if (h.situation === sit && pct() < h.rate) return h.plan;
     const foeCh = w.p[1 - me].ch, mine = w.p[me].ch, foes: Beat[][] = [], recall = (n: string) => { if (!style.learn || foeSeen.length < 3 || pct() > 70) return later(r, planOf(foeCh, n)); const q = foeSeen[r() % foeSeen.length]; return later(r, planOf(foeCh, q.plan), Math.max(0, q.wait + (r() % 3) - 1)); };
     const om = moveOf(old.p[1 - me]), chasing = !!om?.chain && old.p[1 - me].st === S.ATK && old.p[1 - me].contact > 0;

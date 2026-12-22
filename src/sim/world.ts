@@ -39,7 +39,7 @@ export const planted = (f: Fighter): boolean => {
   if (f.y > 0) return false;
   if (f.st === S.FREE || f.st === S.BLOCK || f.st === S.LAND) return true;
   const m = moveOf(f);
-  return f.st === S.ATK && !!m && (!!m.firm || (!!castOf(f).heavy && !m.go) || f.t < 4 || f.t > totalOf(m) - idiv(m.r, 3));
+  return f.st === S.ATK && !!m && (!!m.firm || !!m.low || (!!castOf(f).heavy && !m.go) || f.t < 4 || f.t > totalOf(m) - idiv(m.r, 3));
 };
 export const ropePath = (w: World): number[] => { const [a, b] = w.p, out = [a.x]; if (a.setT > 0) out.push(a.setX); if (b.setT > 0) out.push(b.setX); out.push(b.x); return out; };
 export const ropeSpan = (w: World): number => { const q = ropePath(w); let n = 0; for (let i = 1; i < q.length; i++) n += Math.abs(q[i] - q[i - 1]); return n; };
@@ -118,9 +118,9 @@ const haul = (w: World, i: number, extra: number) => {
   const dmg = Math.max(1, idiv(ROPE.dmg * RULE.scale[Math.min(f.combo - 1, RULE.scale.length - 1)], 100)), flying = o.y > 0;
   o.hp = Math.max(0, o.hp - dmg); f.comboDmg += dmg;
   o.guard = 0; o.crouch = 0; o.low = 0; o.mv = -1; o.root = 0; o.face = f.x >= o.x ? 1 : -1; o.vx = 0; o.waveV = 0;
-  if (!(f.setT > 0) && Math.abs(o.x - f.x) < ROPE.fling) {
-    const dir = o.x >= f.x ? -1 : 1, big = castOf(o).heavy ? 1 : 0;
-    f.face = dir; o.face = -dir; o.st = S.AIRHIT; o.t = 0; o.launched++; o.y = Math.max(1, o.y); o.stun = 99; o.vx = dir * ROPE.flingV[big]; o.vy = ROPE.flingUp[big]; o.drag = 40; o.dragV = 0;
+  if (!(f.setT > 0) && (flying || Math.abs(o.x - f.x) < ROPE.fling)) {
+    const dir = o.x >= f.x ? -1 : 1, big = castOf(o).heavy ? 1 : 0, more = Math.max(0, idiv(Math.abs(o.x - f.x) - 150 * U, 34));
+    f.face = dir; o.face = -dir; o.st = S.AIRHIT; o.t = 0; o.launched++; o.y = Math.max(1, o.y); o.stun = 99; o.vx = dir * (ROPE.flingV[big] + more); o.vy = ROPE.flingUp[big]; o.drag = 40; o.dragV = 0;
   } else if (flying || o.hp === 0) { o.st = S.AIRHIT; o.t = 0; o.launched++; o.y = Math.max(1, o.y); o.vy = 560; o.stun = 99; o.drag = 16; o.dragV = idiv(need, 16); }
   else { const n = clamp(idiv(Math.abs(need), 2600), 8, 16); setState(o, S.HIT); o.stun = n + extra; o.stunMax = o.stun; o.drag = n; o.dragV = idiv(need, n); }
   w.stop = Math.max(w.stop, 6); emit(w, "tug", i, f.x, 100 * U, o.face, 2, "rope", "haul"); emit(w, "hit", i, o.x, o.y + 100 * U, o.face, 1, "rope", "足が浮いたところを引かれた");

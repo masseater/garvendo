@@ -1,6 +1,6 @@
 export const U = 100;
 export const STAGE = { left: 200 * U, right: 1500 * U, center: 850 * U };
-export const ROPE = { rest: 370 * U, min: 210 * U, max: 600 * U, give: 34, reel: 120 * U, pay: 60 * U, hot: 26, hotMax: 75, cut: 240, slack: 60 * U, flat: 120 * U, wave: 1500, gap: 40 * U, haul: 14 * U, late: 6, near: 16 * U, dmg: 32, back: 940, lift: 1080, fling: 230 * U, flingV: [1720, 1660], flingUp: [1480, 1400] };
+export const ROPE = { rest: 370 * U, min: 210 * U, max: 600 * U, give: 34, reel: 120 * U, pay: 60 * U, hot: 26, hotMax: 75, cut: 150, slack: 60 * U, flat: 120 * U, wave: 1500, gap: 40 * U, haul: 14 * U, late: 6, near: 16 * U, dmg: 32, back: 940, lift: 1080, fling: 230 * U, flingV: [1720, 1660], flingUp: [1480, 1400] };
 export const RULE = {
   hp: 1000, seconds: 75, winsNeeded: 2, buffer: 7, together: 4, dashWindow: 12, prejump: 4, gravity: 78, landing: 3,
   counterDamage: 118, counterStun: 4, chip: 6,
