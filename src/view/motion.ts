@@ -1,4 +1,4 @@
-import { castOf, moveOf, totalOf } from "../sim/world.ts";
+import { castOf, flung, moveOf, totalOf } from "../sim/world.ts";
 import { PHASE, S, type Fighter, type World } from "../sim/types.ts";
 import { BOOKS, keyed, mix, ON, recoil, swing, THROWS, X, type Pose, type Zone } from "./pose.ts";
 import { U } from "../tuning.ts";
@@ -17,7 +17,12 @@ export const draw = (w: World, i: number, clock: number, blow: { z: Zone; w: num
     case S.LAND: return D(b.pre);
     case S.BLOCK: { const g = f.crouch ? b.guardLow : b.guard, k = Math.max(0, 1 - f.t / 7), p = g.slice(); p[X.px] -= k * 9; p[X.lean] -= k * 9; p[X.py] -= k * 5; return D(p); }
     case S.HIT: { const low = f.crouch && blow.z !== "yank" && blow.z !== "leg", t = f.t / Math.max(1, f.stun), p = low ? b.hitLo.slice() : recoil(f.ch, blow.z, blow.w), j = Math.max(0, 1 - f.t / 8) * (0.5 + blow.w * 0.3), s = blow.z === "head" && !low ? -1 : 1; p[X.lean] += s * j * 14; p[X.hd] += s * j * -12; p[X.px] -= j * 10; return D(t < 0.55 ? p : mix(p, idle, ease((t - 0.55) / 0.5))); }
-    case S.AIRHIT: { if (f.drag > 0) return D(mix(recoil(f.ch, "yank", 2), b.air, 0.25)); if (blow.z === "slam") return D(mix(recoil(f.ch, "slam", 2), b.down, ease(f.t / 9))); const p = mix(recoil(f.ch, blow.z, blow.w), b.air, out(f.t / 7)); if (f.vy < 0) return D(mix(p, b.down, ease(-f.vy / 1600))); const v = Math.sin(f.t * 0.55) * 16; p[X.nhy] += v; p[X.fhy] -= v; p[X.nfy] -= v * 0.8; p[X.ffy] += v * 0.8; p[X.lean] -= Math.min(18, f.t * 1.6); return D(p); }
+    case S.AIRHIT: {
+      const flail = (p: Pose, k: number) => { const v = Math.sin(f.t * 0.5), u = Math.cos(f.t * 0.43); p[X.nhx] += u * 14 * k; p[X.nhy] += v * 26 * k; if (p[X.fhx] !== ON) { p[X.fhx] -= v * 16 * k; p[X.fhy] -= u * 26 * k; } p[X.nfx] += v * 12 * k; p[X.nfy] -= u * 18 * k; p[X.ffx] -= u * 14 * k; p[X.ffy] += v * 20 * k; p[X.hd] += v * 9 * k; return D(p); };
+      if (flung(f)) return flail(mix(recoil(f.ch, "yank", 2), b.down, 0.25 + 0.4 * ease(f.t / 14)), 1);
+      if (f.drag > 0) return D(mix(recoil(f.ch, "yank", 2), b.air, 0.25)); if (blow.z === "slam") return D(mix(recoil(f.ch, "slam", 2), b.down, ease(f.t / 9)));
+      const p = mix(recoil(f.ch, blow.z, blow.w), b.air, out(f.t / 7)); p[X.lean] -= Math.min(18, f.t * 1.6); return flail(f.vy < 0 ? mix(p, b.down, ease(-f.vy / 1600)) : p, f.y > 40 * U ? 0.9 : 0.4);
+    }
     case S.THROWN: { const th = holding(w, 1 - i); return D(th ? keyed(th.foe, idle, w.p[1 - i].t - throwAt(w.p[1 - i])) : mix(recoil(f.ch, "gut", 1), b.air, 0.35 + 0.1 * Math.sin(f.t * 0.9))); }
     case S.DOWN: { const p = b.down.slice(); if (f.t < 6) p[X.py] += (6 - f.t) * 1.4; return D(p); }
     case S.RISE: return D(f.t < 9 ? mix(b.down, b.rise, out(f.t / 9)) : mix(b.rise, idle, ease((f.t - 9) / 9)));

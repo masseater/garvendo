@@ -8,29 +8,32 @@ export const random = (seed: number): Rand => {
   let s = seed | 0;
   return () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return (t ^ (t >>> 14)) >>> 0; };
 };
-type Beat = { dir: number; btn: number; n: number; link: boolean; sure?: boolean; until?: boolean };
+type Beat = { dir: number; btn: number; n: number; link: boolean; sure?: boolean; until?: boolean; fly?: boolean };
 const BTN: Record<string, number> = { A: IN.A, B: IN.B, C: IN.C, E: IN.E, T: IN.A | IN.B, S: IN.C | IN.E };
-const parse = (s: string): Beat[] => s.split(" ").map((tok) => {
+export const parse = (s: string): Beat[] => s.split(" ").map((tok) => {
   if (tok === "~") return { dir: 1, btn: 0, n: 44, link: false, until: true };
+  if (tok === "^") return { dir: 5, btn: 0, n: 15, link: false, fly: true };
   if (tok === "=") return { dir: 1, btn: IN.E, n: 44, link: false, until: true };
   const sure = tok.startsWith("!"), link = sure || tok.startsWith(">"), m = /^[>!]?(\d)([ABCETS]?)(?:\*(\d+))?$/.exec(tok);
   if (!m) throw new Error(tok);
   return { dir: Number(m[1]), btn: m[2] ? BTN[m[2]] : 0, n: Number(m[3] ?? 2), link, sure };
 });
+export const PICK = ["5A 5*3 !5B 5*3 !5C ^", "5B 5*3 !5C ^", "5A 5*3 !5B 5*3 !5C ^", "2C !9 5*4 5A !5A !5B 5*16"].map(parse);
+const NEAR = [196, CAST[1].moves[2].box[1] + 70, 154, 176];
 const AIR = "!9 5*4 5A !5A !5B 5*16", AIM = [["5A 5*3 >2A 5*3 >5B 5*3", "2A 5*3 >5B 5*3", `!2C ${AIR}`], ["5A 5*3 >2A 5*3 >5B 5*3", "2A 5*3 >5B 5*3", "!6B 5*3 !5C 1*4"], ["5A 5*3 >5B 5*3", "2A 5*3 >5B 5*3", `!6B 5*3 !2C ${AIR}`], ["5A 5*3 >2A 5*3 >5B 5*3", "2A 5*3 >5B 5*3", `!2C ${AIR}`]];
 const common = (ch: number): Record<string, string> => { const [FULL, LOW, END] = AIM[ch]; return {
   wait: "5*8", guard: "4*14", low: "1*14", fwd: "6*10", back: "4*9", dash: "6*2 5*2 6*2 5*8", backdash: "4*2 5*2 4*2 5*14",
   dashA: `6*2 5*2 6*2 5*5 ${FULL} ${END}`, dashT: "6*2 5*2 6*2 5*6 5T 5*6", jumpB: "9*4 5*22 5B 5*12", jumpBlate: "9*4 5*28 5B 5*8", jumpA: "9*4 5*16 5A 5*10", hop: "7*4 5*20", rise: "8*4 5*18 5B 5*8",
   jab: `${FULL} >6C 1*4`, jabThrow: "5A 5*11 5T 5*4", poke: "5B 5*3 >5C 1*4", pokeUp: `5B 5*3 ${ch === 1 ? END : `!6B 5*3 !2C ${AIR}`}`, lowUp: `${LOW} ${END}`, jumpLong: `9*4 5*22 5B 5*9 ${FULL} ${END}`, jabUp: `${FULL} ${END}`, jabPull: `${FULL} !6B 5*3 !4C 1*4`, pokePull: "5B 5*3 >4C 1*4", poke2: "5B 1*6", sweep: "2B 1*8", lowjab: "2A 5*3 >2B 1*6", overLong: `6B 5*3 ${ch === 1 ? "!5C 1*4" : `!2C ${AIR}`}`, over: "6B 1*8", throw: "5T 1*6",
-  backJab: `1*12 ${FULL} ${END}`, backThrow: "1*13 5T 5*4", afterJab: `~ ${FULL} ${END}`, afterPoke: "~ 5B 5*3 >5C 1*4", afterRise: ch === 1 ? "~ 2C 1*4" : `~ 2C ${AIR}`, afterWave: "~ 6E 1*3", yieldGuard: "= 1*4", yieldJab: `= ${FULL} ${END}`, yieldPoke: "= 5B 5*3 >5C 1*4", jabOver: "5A 5*3 >6B 1*8", pokeTug: `5B 5*3 >5E 5*15 ${FULL} ${END}`, jabTug: `${FULL} >5E 5*15 ${FULL} ${END}`, pokeReel: "5B 5*3 >4E 1*4", pokeWave: `5B 5*3 >6E 5*18 5E 5*15 ${FULL} ${END}`, sweepTug: `2B 5*8 5E 5*15 ${FULL} ${END}`,
-  pokeSnap: ch === 3 ? `5B 5*3 >4C 5*24 5E 5*15 ${FULL} ${END}` : `5B 5*3 !5C 5*${[28, 27, 25][ch]} 5E 5*17 ${FULL} ${END}`, jabSnap: ch === 3 ? `${FULL} !6B 5*3 !4C 5*24 5E 5*15 ${FULL} ${END}` : `${FULL} !5C 5*${[28, 27, 25][ch]} 5E 5*17 ${FULL} ${END}`, snapLift: ch === 1 ? `5B 5*3 !5C 5*27 5A 5*3 >5B 5*3 !5C 1*4` : `5B 5*3 !5C 5*24 2C ${AIR}`,
-  c5: "5C 1*6", c6: "6C 1*6", c2: ch === 1 ? "2C 1*6" : `2C ${AIR}`, c4: "4C 1*6", sup: "5S 5*8", strB: ">5B 5*3 >5C 1*6", strC: ">6C 1*8", strT: "1*2 5T 1*6", tug: `5E 5*15 ${FULL} ${END}`, tugThrow: "5E 5*17 5T 1*4", tugGuard: "5E 1*24", lateTug: `1*10 5E 5*15 ${FULL} ${END}`, wave: "6E 1*10", waveTug: `6E 5*20 5E 5*15 ${FULL} ${END}`, reel: "4E 1*8", reelJab: `4E 5*15 ${FULL} ${END}`, strain: "4*30 5S 5*6",
+  backJab: `1*12 ${FULL} ${END}`, backThrow: "1*13 5T 5*4", afterJab: `~ ${FULL} ${END}`, afterPoke: "~ 5B 5*3 >5C 1*4", afterRise: ch === 1 ? "~ 2C 1*4" : `~ 2C ${AIR}`, afterWave: "~ 6E 1*3", yieldGuard: "= 1*4", yieldJab: `= ${FULL} ${END}`, yieldPoke: "= 5B 5*3 >5C 1*4", jabOver: "5A 5*3 >6B 1*8", pokeTug: `5B 5*3 >5E ^ ${FULL} ${END}`, jabTug: `${FULL} >5E ^ ${FULL} ${END}`, pokeReel: "5B 5*3 >4E 1*4", pokeWave: `5B 5*3 >6E 5*18 5E ^ ${FULL} ${END}`, sweepTug: `2B 5*8 5E ^ ${FULL} ${END}`,
+  pokeSnap: ch === 3 ? `5B 5*3 >4C 5*24 5E ^ ${FULL} ${END}` : `5B 5*3 !5C 5*${[28, 27, 25][ch]} 5E ^ ${FULL} ${END}`, jabSnap: ch === 3 ? `${FULL} !6B 5*3 !4C 5*24 5E ^ ${FULL} ${END}` : `${FULL} !5C 5*${[28, 27, 25][ch]} 5E ^ ${FULL} ${END}`, snapLift: ch === 1 ? `5B 5*3 !5C 5*27 5A 5*3 >5B 5*3 !5C 1*4` : `5B 5*3 !5C 5*24 2C ${AIR}`,
+  c5: "5C 1*6", c6: "6C 1*6", c2: ch === 1 ? "2C 1*6" : `2C ${AIR}`, c4: "4C 1*6", sup: "5S 5*8", strB: ">5B 5*3 >5C 1*6", strC: ">6C 1*8", strT: "1*2 5T 1*6", tug: `5E ^ ${FULL} ${END}`, tugThrow: "5E 5*17 5T 1*4", tugGuard: "5E 1*24", lateTug: `1*10 5E ^ ${FULL} ${END}`, wave: "6E 1*10", waveTug: `6E 5*20 5E ^ ${FULL} ${END}`, reel: "4E 1*8", reelJab: `4E 5*15 ${FULL} ${END}`, strain: "4*30 5S 5*6",
 }; };
 const FULL = "5A 5*3 >2A 5*3 >5B 5*3", SIGNATURE: Record<string, string>[] = [
-  { ropeTug: `4C 5*3 >5E 5*15 ${FULL} !2C ${AIR}`, ropeWave: "4C 1*20 6E 1*4" },
-  { pinGrab: "2C 5*28 6*4 6C 1*4", pinSlam: "2C 5*31 5B 5*3 !5E 5*15 5A 5*3 >5B 5*3 !6B 5*3 !5C 1*4", pinCharge: "2C 5*26 4C 1*4" },
+  { ropeTug: `4C 5*3 >5E ^ ${FULL} !2C ${AIR}`, ropeWave: "4C 1*20 6E 1*4" },
+  { pinGrab: "2C 5*28 6*4 6C 1*4", pinSlam: "2C 5*31 5B 5*3 !5E ^ 5A 5*3 >5B 5*3 !6B 5*3 !5C 1*4", pinCharge: "2C 5*26 4C 1*4" },
   { rideJab: `4C 5*22 5A 5*3 >5B 5*3 !6B 5*3 !2C ${AIR}`, rideThrow: "4C 5*26 5T 1*4", tugDive: "5E 5*18 5B 5*16 5A 5*3 >5B 5*3 >6C 1*4" },
-  { zipJab: `6C 5*13 ${FULL} !2C ${AIR}`, zipThrow: "6C 5*14 5T 1*4", pegTug: `5C 5*16 5E 5*15 ${FULL} !2C ${AIR}`, pegGuard: "5C 1*10" },
+  { zipJab: `6C 5*13 ${FULL} !2C ${AIR}`, zipThrow: "6C 5*14 5T 1*4", pegTug: `5C 5*16 5E ^ ${FULL} !2C ${AIR}`, pegGuard: "5C 1*10" },
 ];
 export const OWNER: Record<string, number> = Object.fromEntries(SIGNATURE.flatMap((s, ch) => Object.keys(s).map((n) => [n, ch])));
 const BOOK = CAST.map((_, ch) => Object.fromEntries(Object.entries(Object.assign({}, common(ch), ...SIGNATURE) as Record<string, string>).map(([k, v]) => [k, parse(v)])) as Record<string, Beat[]>);
@@ -44,7 +47,7 @@ const encode = (f: Fighter, dir: number, btn: number) => {
 };
 export type Runner = { plan: Beat[]; i: number; t: number; wait: number; done: boolean };
 export const runner = (plan: Beat[]): Runner => ({ plan, i: 0, t: 0, wait: 0, done: false });
-export const play = (r: Runner, f: Fighter, held = false): number => {
+export const play = (r: Runner, f: Fighter, held = false, o?: Fighter): number => {
   if (held) return encode(f, r.i < r.plan.length ? r.plan[r.i].dir : 1, 0);
   for (;;) {
     if (r.i >= r.plan.length) { r.done = true; return encode(f, 1, 0); }
@@ -54,6 +57,12 @@ export const play = (r: Runner, f: Fighter, held = false): number => {
       if (!f.contact) { if (++r.wait > 14) r.done = true; return encode(f, 5, 0); }
       if (b.sure && f.contact !== 2) { r.done = true; return encode(f, 1, 0); }
       r.wait = 0;
+    }
+    if (b.fly && o && o.st === S.AIRHIT && r.t > 2) {
+      const d = Math.abs(o.x - f.x), back = o.drag === 0 && (o.x - f.x) * o.vx < 0;
+      if (r.wait++ > 90) { r.done = true; return encode(f, 1, 0); }
+      if (!back || d > NEAR[f.ch] * U || o.y + o.vy * 6 > (f.ch !== 1 ? 230 : 190) * U) return encode(f, back && d > 260 * U ? 6 : 5, 0);
+      r.plan = PICK[f.ch]; r.i = 0; r.t = 0; r.wait = 0; continue;
     }
     if (b.until && r.t > 0) { if (f.st === S.BLOCK) r.wait = 1; else if (r.wait) { r.wait = 0; r.i++; r.t = 0; continue; } }
     if (r.t < b.n) { r.t++; return encode(f, b.dir, b.until ? (f.st === S.BLOCK && f.struck === 0 && f.t > 1 ? b.btn : 0) : r.t <= 2 ? b.btn : 0); }
@@ -86,7 +95,7 @@ export const evaluate = (belief: World, me: number, plan: Beat[], foes: Beat[][]
     const w = cloneWorld(belief); if (blind) w.rules |= 1;
     w.stop = 0; w.freeze = 0;
     const h0 = w.p[me].hp, g0 = w.p[1 - me].hp, a = runner(plan), b = runner(foe);
-    for (let k = 0; k < depth || (k < depth * 3 && !a.done && w.p[me].combo > 1 && (w.p[1 - me].st === S.HIT || w.p[1 - me].st === S.AIRHIT)); k++) { const mine = play(a, w.p[me], w.stop > 0 || w.freeze > 0), other = play(b, w.p[1 - me], w.stop > 0 || w.freeze > 0); if (me === 0) step(w, mine, other); else step(w, other, mine); }
+    for (let k = 0; k < depth || (k < depth * 3 && !a.done && w.p[me].combo > 1 && (w.p[1 - me].st === S.HIT || w.p[1 - me].st === S.AIRHIT)); k++) { const mine = play(a, w.p[me], w.stop > 0 || w.freeze > 0, w.p[1 - me]), other = play(b, w.p[1 - me], w.stop > 0 || w.freeze > 0, w.p[me]); if (me === 0) step(w, mine, other); else step(w, other, mine); }
     const v = value(w, me, h0, g0, blind); total += v; worst = Math.min(worst, v);
   }
   return (total / foes.length) * 0.72 + worst * 0.28;
@@ -149,7 +158,7 @@ export const createCpu = (me: number, seed: number, style: Style): Cpu => {
       think--;
       const ready = f.st === S.FREE || f.st === S.BLOCK || f.st === S.RISE;
       if (ready && w.stop === 0 && (run.done || (think <= 0 && (name === "wait" || name === "guard" || name === "low" || name === "fwd" || name === "back")))) { const worth = w.p[me].hp - w.p[1 - me].hp; if (style.learn && tried) for (const k of Object.keys(memory)) if (k !== tried) memory[k] *= 0.985; if (style.learn && tried) memory[tried] = (memory[tried] ?? 0) * 0.72 + Math.max(-90, Math.min(90, worth - mark)) * 0.28; name = choose(w); mark = worth; tried = name; run = runner(planOf(f.ch, name)); think = style.think + (r() % 5); }
-      return play(run, f, w.stop > 0 || w.freeze > 0);
+      return play(run, f, w.stop > 0 || w.freeze > 0, w.p[1 - me]);
     },
   };
 };

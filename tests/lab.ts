@@ -24,12 +24,12 @@ export type Route = { w: World; path: string[]; hits: number; dmg: number; frame
 const moves = SLOTS.filter((s) => !["5E", "6E", "4E"].includes(s));
 export const extend = (r: Route, foeHold: (w: World) => number, alive: (w: World) => boolean): Route[] => {
   const out: Route[] = [];
-  for (const slot of moves) for (const lead of slot[0] === "j" ? (r.hits ? ["j", "J"] : ["j"]) : r.hits ? ["", "w", "d", "6E+", "5E+", "4E+"] : ["", "w", "d"]) {
+  for (const slot of moves) for (const lead of slot[0] === "j" ? (r.hits ? ["j", "J"] : ["j"]) : r.hits ? ["", "w", "d", "c", "C", "6E+", "5E+", "4E+"] : ["", "w", "d"]) {
     const w = cloneWorld(r.w); let began = false, ok = true, n = 0, k = 0, tugged = false; const f0 = w.p[0], n0 = f0.combo, run = f0.blockRun; void run;
-    for (; k < 90 && ok; k++) {
+    for (; k < (lead === "c" || lead === "C" ? 130 : 90) && ok; k++) {
       const p = w.p[0], free = p.st === S.FREE, on = k % 2 === 0; let v = 0; if (lead.endsWith("+") && moveOf(p)?.slot === lead.slice(0, 2)) tugged = true;
       if (!began && lead.endsWith("+") && !tugged) v = press(w, lead.slice(0, 2) as Slot, on);
-      else if (!began) { if (lead === "J") v = p.y > 0 ? press(w, slot, on) : IN.U; else if (lead === "j") v = p.y > 0 ? press(w, slot, on) : IN.U | (p.face > 0 ? IN.R : IN.L); else if (lead === "d" && (free || n > 0)) { const f = p.face > 0 ? IN.R : IN.L; v = n === 0 ? f : n === 1 ? 0 : n === 2 ? f : n > 6 ? press(w, slot, on) : 0; n++; } else if (lead === "w" && free && n < 6) { v = p.face > 0 ? IN.R : IN.L; n++; } else v = press(w, slot, on); }
+      else if (!began) { if (lead === "J") v = p.y > 0 ? press(w, slot, on) : IN.U; else if (lead === "j") v = p.y > 0 ? press(w, slot, on) : IN.U | (p.face > 0 ? IN.R : IN.L); else if (lead === "c" || lead === "C") { const q = w.p[1], reach = CAST[p.ch].moves[SLOTS.indexOf(slot)].box[1] + (lead === "c" ? 70 : 20), near = Math.abs(q.x - p.x) < reach * U && (q.x - p.x) * q.vx <= 0 && q.y < 200 * U; v = free && near && q.drag === 0 ? press(w, slot, on) : 0; } else if (lead === "d" && (free || n > 0)) { const f = p.face > 0 ? IN.R : IN.L; v = n === 0 ? f : n === 1 ? 0 : n === 2 ? f : n > 6 ? press(w, slot, on) : 0; n++; } else if (lead === "w" && free && n < 6) { v = p.face > 0 ? IN.R : IN.L; n++; } else v = press(w, slot, on); }
       const mv0 = p.mv, t0 = p.t; step(w, v, foeHold(w)); const m = moveOf(w.p[0]); if (!began && m?.slot === slot && (mv0 !== w.p[0].mv || w.p[0].t < t0)) began = true;
       if (!alive(w)) ok = false; if (began && w.p[0].struck > 0 && w.p[0].combo !== n0 && w.stop === 0) break; if (began && w.p[0].st === S.FREE) { ok = w.p[0].combo !== n0; break; }
     }
