@@ -179,7 +179,10 @@ const advance = (w: World, i: number, inp: number) => {
       if (f.t > totalOf(m) && f.y === 0) free(f);
       break;
     }
-    case S.BLOCK: f.vx = idiv(f.vx * 86, 100); if (f.t >= f.stun) { free(f); f.tinv = 4; } break;
+    case S.BLOCK:
+      f.vx = idiv(f.vx * 86, 100);
+      if (f.bE < 2 && !f.struck && lit(w)) { f.struck = 1; f.bE = 99; f.stun += LAMP.yieldStun; f.stunMax = f.stun; w.lampV = clamp(w.lampV - f.face * LAMP.yield, -4200, 4200); emit(w, "gust", i, f.x, f.y + 150 * U, -f.face, 1, "body", "yield"); }
+      if (f.t >= f.stun) { free(f); f.tinv = 4; } break;
     case S.HIT: f.vx = idiv(f.vx * 86, 100); if (f.t >= f.stun) { free(f); f.tinv = 6; f.launched = 0; } break;
     case S.THROWN: f.vx = 0; break;
     case S.DOWN: f.vx = idiv(f.vx * 80, 100); f.inv = 2; if (f.hp > 0 && f.t >= RULE.down && !(inp & IN.D && f.t < RULE.down + 20)) setState(f, S.RISE); break;
@@ -273,7 +276,7 @@ const apply = (w: World, c: Contact) => {
   if (blocked) {
     f.contact = Math.max(f.contact, 1);
     const heavy = o.blockRun > RULE.blockRunLimit;
-    setState(o, S.BLOCK); o.crouch = low ? 1 : 0; o.guard = 1; o.mv = -1; o.stun = last ? rest + m.onBlock : (m.gap ?? 1) + 12; o.stunMax = o.stun;
+    setState(o, S.BLOCK); o.crouch = low ? 1 : 0; o.guard = 1; o.mv = -1; o.stun = last ? rest + m.onBlock : (m.gap ?? 1) + 12; o.struck = 0; o.stunMax = o.stun;
     o.face = -dir; o.vx = dir * idiv(m.push * (heavy ? 260 : 110), 100);
     if (m.pull) o.vx = -dir * Math.min(1100, idiv(m.pull * U * 14, 200));
     if (heavy) o.blockRun = 0;

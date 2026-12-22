@@ -12,6 +12,7 @@ type Beat = { dir: number; btn: number; n: number; link: boolean; until?: boolea
 const BTN: Record<string, number> = { A: IN.A, B: IN.B, C: IN.C, E: IN.E, T: IN.A | IN.B, S: IN.C | IN.E };
 const parse = (s: string): Beat[] => s.split(" ").map((tok) => {
   if (tok === "~") return { dir: 1, btn: 0, n: 44, link: false, until: true };
+  if (tok === "=") return { dir: 1, btn: IN.E, n: 44, link: false, until: true };
   const link = tok.startsWith(">"), m = /^>?(\d)([ABCETS]?)(?:\*(\d+))?$/.exec(tok);
   if (!m) throw new Error(tok);
   return { dir: Number(m[1]), btn: m[2] ? BTN[m[2]] : 0, n: Number(m[3] ?? 2), link };
@@ -20,12 +21,12 @@ const COMMON: Record<string, string> = {
   wait: "5*8", guard: "4*14", low: "1*14", fwd: "6*10", back: "4*9", dash: "6*2 5*2 6*2 5*8", backdash: "4*2 5*2 4*2 5*14",
   dashA: "6*2 5*2 6*2 5*5 5A 5*3 >5B 5*3 >5C 1*4", dashT: "6*2 5*2 6*2 5*6 5T 5*6", jumpB: "9*4 5*22 5B 5*12", jumpBlate: "9*4 5*28 5B 5*8", jumpA: "9*4 5*16 5A 5*10", hop: "7*4 5*20", rise: "8*4 5*18 5B 5*8",
   jab: "5A 5*3 >5B 5*3 >6C 1*4", jabThrow: "5A 5*11 5T 5*4", poke: "5B 5*3 >5C 1*4", jabUp: "5A 5*3 >5B 5*3 >2C 1*4", jabPull: "5A 5*3 >5B 5*3 >4C 1*4", pokePull: "5B 5*3 >4C 1*4", poke2: "5B 1*6", sweep: "2B 1*8", lowjab: "2A 5*3 >2B 1*6", over: "6B 1*8", throw: "5T 1*6",
-  backJab: "1*12 5A 5*3 >5B 5*3 >5C 1*4", backThrow: "1*13 5T 5*4", afterJab: "~ 5A 5*3 >5B 5*3 >5C 1*4", afterPoke: "~ 5B 5*3 >5C 1*4", afterRise: "~ 2C 1*4", afterLamp: "~ 4E 1*3", jabOver: "5A 5*3 >6B 1*8", pokeL: "5B 5*3 >6E 1*3", pokeD: "5B 5*3 >5E 5*3 >5B 1*4", pokeH: "5B 5*3 >4E 1*3", jabL: "5A 5*3 >6E 1*3", pokeLink: "5B 5*3 >6E 5*15 5B 5*3 >5C 1*4", lampSup: "5E 5*14 5S 5*6",
+  backJab: "1*12 5A 5*3 >5B 5*3 >5C 1*4", backThrow: "1*13 5T 5*4", afterJab: "~ 5A 5*3 >5B 5*3 >5C 1*4", afterPoke: "~ 5B 5*3 >5C 1*4", afterRise: "~ 2C 1*4", afterLamp: "~ 4E 1*3", yieldGuard: "= 1*4", yieldPoke: "= 5*2 5B 5*3 >5C 1*4", yieldStep: "= 4*9", jabOver: "5A 5*3 >6B 1*8", pokeL: "5B 5*3 >6E 1*3", pokeD: "5B 5*3 >5E 5*3 >5B 1*4", pokeH: "5B 5*3 >4E 1*3", jabL: "5A 5*3 >6E 1*3", pokeLink: "5B 5*3 >6E 5*15 5B 5*3 >5C 1*4", lampSup: "5E 5*14 5S 5*6",
   c5: "5C 1*6", c6: "6C 1*6", c2: "2C 1*6", c4: "4C 1*6", sup: "5S 5*8", strB: ">5B 5*3 >5C 1*6", strC: ">6C 1*8", strT: "1*2 5T 1*6", gustL: "5E 1*8", gustF: "6E 1*8", gustB: "4E 1*8",
 };
 export const PLANS = Object.fromEntries(Object.entries(COMMON).map(([k, v]) => [k, parse(v)])) as Record<string, Beat[]>;
 export const PLAN_NAMES = Object.keys(COMMON).filter((n) => !n.startsWith("str"));
-const SYSTEM = new Set(["gustF", "gustB", "gustL", "pokeL", "pokeD", "pokeH", "jabL", "pokeLink", "lampSup", "afterLamp"]);
+const SYSTEM = new Set(["gustF", "gustB", "gustL", "pokeL", "pokeD", "pokeH", "jabL", "pokeLink", "lampSup", "afterLamp", "yieldGuard", "yieldPoke", "yieldStep"]);
 const FOES = ["low", "low", "guard", "jab", "sweep", "poke", "c5", "fwd", "throw", "jumpB", "wait", "c2", "back", "c4", "dashA"];
 const encode = (f: Fighter, dir: number, btn: number) => {
   const col = (dir - 1) % 3, row = Math.floor((dir - 1) / 3), r = f.face > 0;
@@ -44,7 +45,7 @@ export const play = (r: Runner, f: Fighter, held = false): number => {
       r.wait = 0;
     }
     if (b.until && r.t > 0) { if (f.st === S.BLOCK) r.wait = 1; else if (r.wait) { r.wait = 0; r.i++; r.t = 0; continue; } }
-    if (r.t < b.n) { r.t++; return encode(f, b.dir, r.t <= 2 ? b.btn : 0); }
+    if (r.t < b.n) { r.t++; return encode(f, b.dir, b.until ? (f.st === S.BLOCK && f.struck === 0 && f.t > 1 ? b.btn : 0) : r.t <= 2 ? b.btn : 0); }
     r.i++; r.t = 0;
   }
 };
@@ -55,7 +56,7 @@ export const STYLES: Style[] = [
   { name: "荷揚げ", note: "ガードの後に必ず手を出す。攻めを一拍止めると当たる", delay: 23, noise: 34, depth: 30, samples: 1, think: 16, guardMiss: 26, habits: [{ situation: "blocked", plan: "jab", rate: 70 }, { situation: "near", plan: "throw", rate: 18 }] },
   { name: "夜番", note: "灯りを背負うと長い技を振る。影の先を下段で踏む", delay: 20, noise: 20, depth: 34, samples: 2, think: 13, guardMiss: 14, habits: [{ situation: "lampBehind", plan: "poke2", rate: 42 }, { situation: "far", plan: "gustB", rate: 16 }] },
   { name: "船頭", note: "起き上がりに昇り技を出す。起き攻めで待てば隙だらけ", delay: 17, noise: 8, depth: 40, samples: 4, wide: 20, think: 11, guardMiss: 7, habits: [{ situation: "wake", plan: "c2", rate: 58 }, { situation: "air", plan: "c2", rate: 40 }] },
-  { name: "灯主", note: "よく出す手を覚えて返す。同じ手を続けない", delay: 15, noise: 3, depth: 60, samples: 5, wide: 99, recheck: 20, think: 7, guardMiss: 2, habits: [{ situation: "lead", plan: "backdash", rate: 14 }], learn: true },
+  { name: "灯主", note: "よく出す手を覚えて返す。同じ手を続けない", delay: 15, noise: 3, depth: 60, samples: 5, wide: 99, recheck: 20, grip: 0.18, think: 7, guardMiss: 2, habits: [{ situation: "lead", plan: "backdash", rate: 14 }], learn: true },
 ];
 const threat = (w: World, me: Fighter, you: Fighter) => {
   if (!lit(w)) return 0;

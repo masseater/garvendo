@@ -18,8 +18,8 @@ const section = async (name, taught, body) => {
 const confirm = async (t, id, n) => { await t.go(id); await t.see("人を選ぶ", "#pick"); for (let i = 0; i < n; i++) await t.press("Enter"); };
 const all = [
   ["手ほどき", false, async (t) => {
-    await t.see("題字", "#title", "手ほどき"); await t.press("Enter"); const plan = [["KeyG", 60], ["KeyA", 0], ["KeyS+KeyG", 60], ["KeyA+KeyJ", 60], ["KeyT", 30]];
-    for (let i = 0; i < 5; i++) { await t.see(`手ほどき ${i + 1}`, "#task", `${i + 1}/5`); const n = await t.ev(`(a,i,keys,gap)=>{let n=0;while(a.kind==="teach"&&a.lesson===i&&n++<9000){const g=window.garvendo;a.input.down.clear();const k=keys.split("+"),f=a.world.p[0];if(gap===0)a.input.down.add(k[0]);else if(i===4?g.superReady(a.world,f)&&n%gap<3:n%gap<3)for(const q of k)a.input.down.add(q);else if(k.length>1&&i===2)a.input.down.add(k[0]);a.tick();}a.input.down.clear();return n}`, i, plan[i][0], plan[i][1]); if (n >= 9000) throw new Error(`手ほどき ${i + 1} が終わらない`); }
+    await t.see("題字", "#title", "手ほどき"); await t.press("Enter"); const plan = [["KeyG", 60], ["KeyA+KeyJ", 1], ["KeyS+KeyG", 60], ["KeyA+KeyJ", 60], ["KeyT", 30]];
+    for (let i = 0; i < 5; i++) { await t.see(`手ほどき ${i + 1}`, "#task", `${i + 1}/5`); const n = await t.ev(`(a,i,keys,gap)=>{let n=0;while(a.kind==="teach"&&a.lesson===i&&n++<9000){const g=window.garvendo;a.input.down.clear();const k=keys.split("+"),f=a.world.p[0];if(gap===1){a.input.down.add(k[0]);if(f.st===6)a.input.down.add(k[1]);}else if(i===4?g.superReady(a.world,f)&&n%gap<3:n%gap<3)for(const q of k)a.input.down.add(q);else if(k.length>1&&i===2)a.input.down.add(k[0]);a.tick();}a.input.down.clear();return n}`, i, plan[i][0], plan[i][1]); if (n >= 9000) throw new Error(`手ほどき ${i + 1} が終わらない`); }
     await t.over([4, null]); await t.go("again"); await t.over([4, null]); await t.go("title"); await t.see("題字へ戻る", "#title");
   }],
   ["勝ち抜き", true, async (t) => {

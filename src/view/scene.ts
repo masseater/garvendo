@@ -3,27 +3,29 @@ import { PHASE, S, type Event, type Fighter, type World } from "../sim/types.ts"
 import { LAMP, U } from "../tuning.ts";
 import { at, Group, MAT, Mesh, STRIDE, stroke, type V } from "./geo.ts";
 import { Gpu, type Look } from "./gl.ts";
-import { draw, sweep } from "./motion.ts";
+import { draw, holding, sweep } from "./motion.ts";
 import { crescent, LANE, lay, limbOf, pointOf, silhouette, striking, type Limb } from "./umbra.ts";
 import { INK, IRON, LAMP_C, PAPER, RUST, DRESS, SEA, type Rgb } from "./palette.ts";
 import { PAINT, Pen, stepWear, wear, type Wear } from "./paint.ts";
-import { mix, X, type Pose } from "./pose.ts";
+import { mix, THROWS, X, type Pose, type Zone } from "./pose.ts";
 import { FRAMES, solve, type Joints } from "./rig.ts";
 import { makeStage } from "./stage.ts";
 import type { View } from "../app/hud.ts";
 type Fx = { k: "hit" | "block" | "shadow" | "dust" | "ring" | "gust" | "throw" | "warp"; x: number; y: number; dir: number; w: number; t: number; life: number; seed: number; c: Rgb };
-type Actor = { wear: Wear; pose: Pose | null; st: number; mv: number; j: Joints | null; arc: V[]; arcT: number; ch: number; flash: number; jolt: number; joltX: number };
+type Actor = { wear: Wear; pose: Pose | null; st: number; mv: number; j: Joints | null; arc: V[]; arcT: number; ch: number; flash: number; jolt: number; joltX: number; blow: { z: Zone; w: number }; off: V; fell: boolean; slot: number; f: Fighter | null };
+const actor = (ch: number): Actor => ({ wear: wear(ch), pose: null, st: -1, mv: -1, j: null, arc: [], arcT: 99, ch, flash: 0, jolt: 0, joltX: 0, blow: { z: "head", w: 1 }, off: [0, 0], fell: false, slot: -1, f: null });
 const r1 = (s: number) => { const x = Math.sin(s * 127.1) * 43758.5453; return x - Math.floor(x); };
-const BASE = 1067, FLOOR = 112;
+export const BASE = 865, FLOOR = 108;
+export const lampY = (w: World) => 298 - (LAMP.height - w.lampH) / U * 0.55;
 export class Scene {
-  stage: Mesh; body = new Mesh(80000); shade = new Mesh(60000); temp = new Mesh(60000); fx: Fx[] = []; actors: Actor[] = []; cam = { x: 850, y: BASE * 0.28125 - FLOOR, w: BASE }; overlay: ((m: Mesh, v: View) => void) | null = null; shot: { x: number; y: number; w: number } | null = null; shake = 0; clock = 0; skins: [number, number] = [0, 0]; boxes = false; darkness = 0; lampSwing = 0; lampVel = 0; lastLampV = 0; glow = 1; lead: 0 | 1 = 0; still = false; portrait: { ch: number; t: number; who: number } | null = null; stageId = -1; reduce = false;
+  stage: Mesh; body = new Mesh(80000); shade = new Mesh(60000); temp = new Mesh(60000); fx: Fx[] = []; actors: Actor[] = []; cam = { x: 850, y: BASE * 0.28125 - FLOOR, w: BASE }; overlay: ((m: Mesh, v: View) => void) | null = null; shot: { x: number; y: number; w: number } | null = null; shake = 0; clock = 0; skins: [number, number] = [0, 0]; boxes = false; darkness = 0; lampSwing = 0; lampVel = 0; lastLampV = 0; glow = 1; lead: 0 | 1 = 0; still = false; base = BASE; portrait: { ch: number; t: number; who: number } | null = null; stageId = -1; reduce = false;
   constructor(public gpu: Gpu, stage = 0) { this.stage = makeStage(stage); this.stageId = stage; }
   setStage(i: number) { if (i === this.stageId) return; this.gpu.drop(this.stage); this.stage = makeStage(i); this.stageId = i; }
-  reset(w: World, skins: [number, number]) { this.skins = skins; this.fx = []; this.actors = w.p.map((f) => ({ wear: wear(f.ch), pose: null, st: -1, mv: -1, j: null, arc: [], arcT: 99, ch: f.ch, flash: 0, jolt: 0, joltX: 0 })); this.darkness = 0; this.shake = 0; this.cam = { x: 850, y: BASE * 0.28125 - FLOOR, w: BASE }; }
+  reset(w: World, skins: [number, number]) { this.skins = skins; this.fx = []; this.actors = w.p.map((f) => actor(f.ch)); this.darkness = 0; this.shake = 0; this.cam = { x: 850, y: this.base * 0.28125 - FLOOR, w: this.base }; }
   events(w: World, ev: Event[]) {
     for (const e of ev) {
-      const x = e.x / U, y = e.y / U, c = e.who >= 0 && e.who < 2 ? DRESS[w.p[e.who].ch][this.skins[e.who]].main : PAPER, push = (k: Fx["k"], life: number, wt = e.w, yy = y) => this.fx.push({ k, x, y: yy, dir: e.dir || 1, w: wt, t: 0, life, seed: (w.f * 13 + x) % 997, c });
-      if (e.k === "hit") { if (e.via === "body") push("hit", 11 + e.w * 2); else push("shadow", 18 + e.w * 2, e.w, 0); this.shake = Math.max(this.shake, [1.5, 3, 6, 10][e.w]); const v = this.actors[1 - e.who]; if (v) { v.flash = 2; if (e.via !== "body") { v.jolt = 16 + e.w * 3; v.joltX = x; } } this.lead = e.who as 0 | 1; }
+      const x = e.x / U, y = e.y / U, c = e.who >= 0 && e.who < 2 ? DRESS[w.p[e.who].ch][this.skins[e.who]].main : PAPER, push = (k: Fx["k"], life: number, wt = e.w, yy = y, dx = 0) => this.fx.push({ k, x: x + dx, y: yy, dir: e.dir || 1, w: wt, t: 0, life, seed: (w.f * 13 + x) % 997, c });
+      if (e.k === "hit") { if (e.via === "body") push("hit", 11 + e.w * 2, e.w, this.actors[1 - e.who]?.st === S.THROWN ? 26 : y, this.actors[1 - e.who]?.off[0] ?? 0); else push("shadow", 18 + e.w * 2, e.w, 0); this.shake = Math.max(this.shake, [1.5, 3, 6, 10][e.w]); const v = this.actors[1 - e.who]; if (v) { v.flash = 2; const tall = castOf(w.p[1 - e.who]).height, k = y / tall; v.blow = { z: e.via !== "body" ? "yank" : k > 0.66 ? "head" : k > 0.3 ? "gut" : "leg", w: e.w }; if (e.via !== "body") { v.jolt = 16 + e.w * 3; v.joltX = x; } } this.lead = e.who as 0 | 1; }
       else if (e.k === "block") { push(e.via === "body" ? "block" : "shadow", 10, e.via === "body" ? e.w : 0, e.via === "body" ? y : 0); this.shake = Math.max(this.shake, [0.6, 1.2, 2.4, 4][e.w]); }
       else if (e.k === "land" || e.k === "dash" || e.k === "jump") push("dust", 14, e.k === "land" ? e.w : 0, 0);
       else if (e.k === "down") { push("dust", 20, 3, 0); this.shake = Math.max(this.shake, 5); }
@@ -39,37 +41,45 @@ export class Scene {
     this.lampVel += (w.lampV - this.lastLampV) * -0.00011 - this.lampSwing * 0.03; this.lampVel *= 0.965; this.lampSwing += this.lampVel; this.lastLampV = w.lampV;
     const hold = w.stop > 0 || w.freeze > 0;
     w.p.forEach((f, i) => {
-      let a = this.actors[i]; if (a.ch !== f.ch) a = this.actors[i] = { wear: wear(f.ch), pose: null, st: -1, mv: -1, j: null, arc: [], arcT: 99, ch: f.ch, flash: 0, jolt: 0, joltX: 0 };
+      let a = this.actors[i]; if (a.ch !== f.ch) a = this.actors[i] = actor(f.ch);
       if (a.flash > 0) a.flash--; if (a.jolt > 0) a.jolt--;
-      const d = draw(w, i, this.clock + i * 37), jolt = a.st !== f.st, fast = f.st === S.ATK || f.st === S.HIT || f.st === S.AIRHIT || f.st === S.BLOCK || f.mv >= 0;
-      a.pose = a.pose === null ? d.pose : fast && f.t > 2 ? d.pose : mix(a.pose, d.pose, jolt || fast ? 0.7 : 0.34); a.st = f.st;
-      const p = a.pose.slice(); if (hold && (f.st === S.HIT || f.st === S.AIRHIT || f.st === S.BLOCK)) p[X.px] += (w.stop % 2 ? 1 : -1) * Math.min(4, w.stop * 0.5);
-      const j = solve(FRAMES[f.ch], p), pen = this.pen(f, this.body, j); a.j = j; const mv = moveOf(f);
-      if (mv && mv.dmg > 0 && mv.level !== "throw" && (f.st === S.ATK || f.st === S.AIR)) { if (f.t === mv.s && !hold) { const l = limbOf(f.ch, mv.slot, j); a.arc = sweep(w, i).map((q) => { const v = pointOf(l, solve(FRAMES[f.ch], q)); return v; }); a.arcT = 0; } else if (!hold) a.arcT++; } else a.arcT = 99;
-      stepWear(f.ch, pen, j, a.wear, (w.lampV / U) * 0.32 + (f.vx / U) * -0.1, f.y > 0 ? Math.max(-0.4, Math.min(1.1, 0.35 - f.vy / 1500)) : 0, hold);
+      const d = draw(w, i, this.clock + i * 37, a.blow), jolt = a.st !== f.st, fast = f.st === S.ATK || f.st === S.HIT || f.st === S.AIRHIT || f.st === S.BLOCK || f.mv >= 0;
+      if (a.st === S.THROWN && f.st === S.AIRHIT) { a.fell = true; a.off = [a.off[0], a.off[1] - f.y / U]; } if (!hold || f.st !== S.AIRHIT) a.fell = false;
+      if (!a.fell) a.pose = a.pose === null ? d.pose : fast && f.t > 2 ? d.pose : mix(a.pose, d.pose, jolt || fast ? 0.7 : 0.34); a.st = f.st;
+      a.f = f; if (f.st !== S.THROWN && !a.fell) { a.off = [a.off[0] * 0.87, a.off[1] * 0.8]; if (Math.hypot(a.off[0], a.off[1]) < 1) a.off = [0, 0]; } const p = a.pose!.slice(); if (hold && (f.st === S.HIT || f.st === S.AIRHIT || f.st === S.BLOCK)) { const q = (w.stop % 2 ? 1 : -1) * Math.min(3 + a.blow.w * 2, w.stop * 0.8); p[X.px] += q; p[X.hd] += q * 1.2; }
+      const j = solve(FRAMES[f.ch], p); a.j = j; const mv = moveOf(f);
+      const live = mv && mv.dmg > 0 && mv.level !== "throw" && (f.st === S.ATK || f.st === S.AIR) && f.t >= mv.s && f.t < mv.s + mv.a;
+      if (!live) { a.arcT = 99; a.slot = -1; } else { const l = limbOf(f.ch, mv.slot, j), now = pointOf(l, j); if (a.slot !== f.mv) { a.slot = f.mv; a.arcT = 0; a.arc = sweep(w, i).map((q) => pointOf(l, solve(FRAMES[f.ch], q))); } else if (!hold) a.arcT++; const end = a.arc[a.arc.length - 1], dx = now[0] - end[0], dy = now[1] - end[1]; a.arc = a.arc.map((q) => [q[0] + dx, q[1] + dy]); }
     });
-    const [p, q] = w.p, a = Math.min(p.x, q.x) / U, b = Math.max(p.x, q.x) / U, mid = (a + b) / 2, lx = w.lampX / U, sup = w.freeze > 0, foc = w.p[this.lead], room = Math.max(BASE, b - a + 380), near = Math.max(mid - 740, Math.min(mid + 740, lx)), lo = Math.min(a - 190, w.dark ? a - 190 : near - 90), hi = Math.max(b + 190, w.dark ? b + 190 : near + 90), wide = Math.max(room, Math.min(1500, hi - lo)), tw = sup ? 780 : w.phase === PHASE.KO && w.phaseT < 60 ? 940 : wide;
+    w.p.forEach((f, i) => { const th = holding(w, i); if (!th) return; const o = w.p[1 - i], a = this.actors[i], v = this.actors[1 - i], j = a.j!, k = v.j!, t = f.t - moveOf(f)!.s - moveOf(f)!.a, m = th.grip === "tip" ? j.tip : th.grip === "anN" ? j.anN : [(j.haN[0] + j.haF[0]) / 2, (j.haN[1] + j.haF[1]) / 2 - (th.grip === "strings" ? 34 : 0)] as V; v.off = [0, 0]; const g = this.pen(f, this.body, j).w(m), h = this.pen(o, this.body, k).w(k[th.hang]), u = Math.min(1, t / th.me[0][0]); v.off = [(g[0] - h[0]) * u, (g[1] - h[1]) * u]; const sl = Math.max(0, Math.min(1, (t - 14) / 5)), my = this.pen(o, this.body, k).w(k.mid)[1]; v.off = [v.off[0], v.off[1] + (30 - my) * sl * sl]; });
+    w.p.forEach((f, i) => { const a = this.actors[i], j = a.j!, pen = this.pen(f, this.body, j);
+      stepWear(f.ch, pen, j, a.wear, (w.lampV / U) * 0.32 + (f.vx / U) * -0.1, f.y > 0 ? Math.max(-0.4, Math.min(1.1, 0.35 - f.vy / 1500)) : 0, hold && !(f.st === S.HIT || f.st === S.AIRHIT));
+    });
+    const [p, q] = w.p, a = Math.min(p.x, q.x) / U, b = Math.max(p.x, q.x) / U, mid = (a + b) / 2, lx = w.lampX / U, sup = w.freeze > 0, foc = w.p[this.lead], room = Math.max(this.base, b - a + 340), near = Math.max(mid - 740, Math.min(mid + 740, lx)), lo = Math.min(a - 170, w.dark ? a - 170 : near - 80), hi = Math.max(b + 170, w.dark ? b + 170 : near + 80), wide = Math.max(room, Math.min(1500, hi - lo)), tw = sup ? 700 : w.phase === PHASE.KO && w.phaseT < 60 ? 800 : wide;
     if (this.shot) { for (const q of ['x', 'y', 'w'] as const) this.cam[q] += (this.shot[q] - this.cam[q]) * 0.16; return; }
-    this.cam.w += (tw - this.cam.w) * (sup ? 0.2 : 0.09); const half = this.cam.w / 2, tx = sup ? foc.x / U + foc.face * 80 : Math.max(b + 190 - half, Math.min(a - 190 + half, (lo + hi) / 2));
-    this.cam.x += (Math.max(half - 60, Math.min(1760 - half, tx)) - this.cam.x) * (sup ? 0.2 : 0.12); this.cam.y += (this.cam.w * 0.28125 - (sup ? 84 : FLOOR) - this.cam.y) * 0.12;
+    this.cam.w += (tw - this.cam.w) * (sup ? 0.2 : 0.09); const half = this.cam.w / 2, tx = sup ? foc.x / U + foc.face * 40 : Math.max(b + 170 - half, Math.min(a - 170 + half, (lo + hi) / 2));
+    this.cam.x += (Math.max(half - 60, Math.min(1760 - half, tx)) - this.cam.x) * (sup ? 0.2 : 0.12); this.cam.y += (this.cam.w * 0.28125 - FLOOR - this.cam.y) * 0.12;
+    const lo2 = Math.min(a - 60, lx - 58), hi2 = Math.max(b + 60, lx + 58); if (hi2 - lo2 > this.cam.w) this.cam.w = hi2 - lo2; const hw = this.cam.w / 2; this.cam.x = Math.max(hi2 - hw, Math.min(lo2 + hw, this.cam.x)); this.cam.y = Math.max(this.cam.y, lampY(w) + 92 * (this.cam.w / BASE) - this.cam.w * 0.28125);
   }
   pen(f: Fighter, m: Mesh, j: Joints): Pen {
-    let y = f.y / U; const low = Math.min(j.anN[1], j.anF[1], j.pelvis[1] - 14); if (f.st === S.DOWN) y += Math.max(0, 6 - Math.min(low, j.head[1] - 18)); const mv = moveOf(f), sink = f.ch === 3 && mv?.slot === "6C" && f.st === S.ATK ? (f.t < mv.s ? Math.max(0.06, 1 - Math.max(0, f.t - mv.s + 7) / 7) : Math.min(1, 0.12 + (f.t - mv.s) / 6)) : 1; return new Pen(m, f.x / U, y, f.face, 2 - sink, sink);
+    let y = f.y / U; const low = Math.min(j.anN[1], j.anF[1], j.pelvis[1] - 14); if (f.st === S.DOWN) y += Math.max(0, 6 - Math.min(low, j.head[1] - 18)); const mv = moveOf(f), sink = f.ch === 3 && mv?.slot === "6C" && f.st === S.ATK ? (f.t < mv.s ? Math.max(0.06, 1 - Math.max(0, f.t - mv.s + 7) / 7) : Math.min(1, 0.12 + (f.t - mv.s) / 6)) : 1; const o = this.actors.find((a) => a.f === f)?.off ?? [0, 0]; return new Pen(m, f.x / U + o[0] - (f.ch === 1 ? f.face * 16 : 0), y + o[1], f.face, 2 - sink, sink);
   }
   private cast(w: World, i: number, sh: Mesh) {
     const f = w.p[i], a = this.actors[i], D = DRESS[f.ch][this.skins[i]]; if (!a?.j) return; const j = a.j, H = w.lampH / U, L = w.lampX / U, pen = this.pen(f, sh, j), W = (p: V) => pen.w(p), from = sh.n;
-    if (f.y > 0) { const k = Math.max(0.45, 1 - f.y / U / 420), x = L + ((f.x / U - L) * H) / (H - Math.min(200, f.y / U)) * 1, r = castOf(f).width * 1.7 * k, e = (g: number): V[] => Array.from({ length: 18 }, (_, n) => [x + Math.cos(n * 0.349) * (r + g), LANE.top - 34 + Math.sin(n * 0.349) * (r * 0.34 + g * 0.6)]); sh.poly(e(3), D.shadow, MAT.SHADOW); sh.poly(e(-1), PAPER, MAT.SHADOW); return; }
+    if (f.y > 0) { const k = Math.max(0.4, 1 - f.y / U / 380), x = L + ((f.x / U - L) * H) / (H - Math.min(200, f.y / U)), r = castOf(f).width * 1.5 * k, e = (g: number): V[] => Array.from({ length: 18 }, (_, n) => [x + Math.cos(n * 0.349) * (r + g), LANE.top - 30 + Math.sin(n * 0.349) * (r * 0.3 + g * 0.6)]); sh.poly(e(2.6), PAPER, MAT.SHADOW); sh.poly(e(0), D.shadow, MAT.SHADOW); return; }
     const ready = superReady(w, f) && w.phase === PHASE.FIGHT && f.st !== S.DOWN, mv = moveOf(f), hot = mv && mv.dmg > 0 && !mv.noShadow && f.st === S.ATK && isActive(mv, f.t);
     silhouette(sh, f.ch, j, W, ready ? LAMP_C : PAPER, MAT.SHADOW, ready ? 7 : 3); silhouette(sh, f.ch, j, W, D.shadow, MAT.SHADOW);
     if (hot) { const l: Limb = limbOf(f.ch, mv.slot, j); striking(sh, l, f.ch, j, W, PAPER, MAT.FLAT, 5); striking(sh, l, f.ch, j, W, RUST, MAT.FLAT, 0.5); }
-    const q = a.jolt / 20; lay(sh, from, L, H, LAMP.clampY / U, a.jolt > 0 ? (y) => (Math.floor(y / 17 + this.clock * 0.5) % 2 ? 1 : -1) * 13 * q : () => 0);
+    const q = a.jolt / 20; lay(sh, from, L, H, LAMP.clampY / U, a.jolt > 0 ? (y) => (Math.floor(y / 17 + this.clock * 0.5) % 2 ? 1 : -1) * 13 * q : () => 0, f.x / U, bodyHeight(f) / U);
     if (a.jolt > 5) { const x1 = f.x / U, tip = a.joltX, u = Math.min(1, (22 - a.jolt) / 7), n = 9, y0 = LANE.top - 40, z: V[] = []; for (let k = 0; k <= n; k++) { const t = k / n; if (t > u) break; z.push([tip + (x1 - tip) * t, y0 + (k % 2 ? 11 : -11) * (k === n ? 0 : 1) + t * 26]); } if (z.length > 1) { stroke(sh, z, z.map(() => 7), INK, MAT.FLAT, 1); stroke(sh, z, z.map(() => 3.6), LAMP_C, MAT.FLAT, 1); } const g0 = 1 - Math.max(0, 14 - a.jolt) / 14; for (const [g, c] of [[1.2, INK], [1, PAPER]] as const) for (let k = 0; k < 11; k++) { const an = k * 0.5712 + 0.2, l = (34 + r1(k * 3 + a.joltX) * 34) * g, r = 15 + (1 - g0) * 24, cy = LANE.top - 44; sh.tri([tip + Math.cos(an - 0.2 * g) * r, cy + Math.sin(an - 0.2 * g) * r * 0.55], [tip + Math.cos(an) * (r + l * g0), cy + Math.sin(an) * (r + l * g0) * 0.55], [tip + Math.cos(an + 0.2 * g) * r, cy + Math.sin(an + 0.2 * g) * r * 0.55], c, MAT.FLAT); } }
   }
-  private burst(m: Mesh, f: Fx) {
-    const q = f.t / f.life, sz = [30, 46, 68, 96][f.w], o: V = [f.x, f.y], open = 0.4 + f.w * 0.1, inner = sz * (0.34 + q * 0.95), n = 5 + f.w * 2;
-    for (const [g, c] of [[1.16, INK], [1, f.t < 3 ? PAPER : f.w > 1 ? LAMP_C : PAPER]] as const) for (let i = 0; i < n; i++) { const u = i / (n - 1) - 0.5, a = u * 3.7 + (r1(i + f.seed) - 0.5) * 0.2, l = inner + sz * (0.5 + r1(i * 3 + f.seed) * 0.8) * (1 - Math.abs(u) * 0.9) * (1 - q) * g, w = (0.05 + open * 0.13) * g, d = f.dir; m.tri([o[0] + Math.cos(a - w) * inner * d, o[1] + Math.sin(a - w) * inner], [o[0] + Math.cos(a) * l * 1.25 * d, o[1] + Math.sin(a) * l], [o[0] + Math.cos(a + w) * inner * d, o[1] + Math.sin(a + w) * inner], c, MAT.FLAT); }
-    if (f.w > 0) { const arc: V[] = []; for (let i = -4; i <= 4; i++) arc.push([o[0] + Math.cos(i * 0.3) * inner * 0.9 * f.dir, o[1] + Math.sin(i * 0.3) * inner * 0.9]); stroke(m, arc, arc.map((_, i) => (1 - Math.abs(i - 4) / 4.5) * (3 + f.w * 2) * (1 - q) + 0.2), INK, MAT.FLAT, 2); }
-    for (let i = 0; i < 2 + f.w * 3; i++) { const a = r1(i + f.seed) * 2.4 - 1.2, d = sz * (0.7 + q * 2.6) * (0.7 + r1(i * 7 + f.seed)), z = (1 - q) * (2.4 + f.w * 1.8), x = o[0] + Math.cos(a) * d * f.dir, y = o[1] + Math.sin(a) * d - q * q * 60; m.quad([x - z * 1.6, y], [x, y - z * 0.7], [x + z * 1.6, y], [x, y + z * 0.7], i % 2 ? RUST : INK, MAT.FLAT); }
+  private blast(m: Mesh, f: Fx) {
+    const q = f.t / f.life, sz = [44, 74, 118, 172][f.w], n = [7, 9, 11, 14][f.w], hub = sz * 0.34 * (0.7 + q * 0.7);
+    for (const [g, c] of [[1.12, INK], [1, f.w > 1 ? LAMP_C : PAPER]] as const) for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + r1(f.seed) * 6, fwd = 0.72 + 0.5 * Math.cos(a) * f.dir, l = hub + sz * (0.55 + r1(i * 3 + f.seed) * 0.6) * fwd * (1 - q * q) * g, w = (0.1 + f.w * 0.012) * g; m.tri([f.x + Math.cos(a - w) * hub, f.y + Math.sin(a - w) * hub], [f.x + Math.cos(a) * l * 1.2, f.y + Math.sin(a) * l], [f.x + Math.cos(a + w) * hub, f.y + Math.sin(a + w) * hub], c, MAT.FLAT); }
+  }
+  private spark(m: Mesh, f: Fx) {
+    const q = f.t / f.life, sz = [11, 15, 20, 26][f.w] * (f.t < 2 ? 1.35 : 1 - q), x = f.x - f.dir * 6, y = f.y; if (q < 0.7) for (const [g, c] of [[1.35, INK], [1, PAPER], [0.5, LAMP_C]] as const) { const p: V[] = []; for (let i = 0; i < 12; i++) { const a = i * 0.5236 + f.seed, r = sz * g * (i % 2 ? 0.42 : 1.15 + r1(i + f.seed) * 0.4); p.push([x + Math.cos(a) * r, y + Math.sin(a) * r]); } for (let i = 0; i < 12; i++) m.tri([x, y], p[i], p[(i + 1) % 12], c, MAT.FLAT); }
+    for (let i = 0; i < 3 + f.w * 3; i++) { const a = r1(i + f.seed) * 2.4 - 1.2, d = (26 + f.w * 16) * (0.6 + q * 2.6) * (0.7 + r1(i * 7 + f.seed)), z = (1 - q) * (2.2 + f.w * 1.5), px = f.x + Math.cos(a) * d * f.dir, py = f.y + Math.sin(a) * d - q * q * 60; m.quad([px - z * 1.6, py], [px, py - z * 0.7], [px + z * 1.6, py], [px, py + z * 0.7], i % 2 ? RUST : INK, MAT.FLAT); }
   }
   private effects(w: World, m: Mesh, floor: boolean) {
     for (const f of this.fx) {
@@ -80,7 +90,7 @@ export class Scene {
       }
       if (f.k === "shadow") for (let i = 0; i < 5; i++) { const x = f.x + (r1(i + f.seed) - 0.5) * 50, h = (26 + f.w * 14) * (0.6 + r1(i * 5 + f.seed)) * Math.sin(Math.min(1, q * 1.5) * 3.14); m.tri([x - 5, -16], [x + (r1(i) - 0.5) * 22, -16 + h * 0.6], [x + 5, -16], INK, MAT.FLAT); }
       if (f.k === "block") { for (let i = 0; i < 3; i++) { const r = 20 + i * 9 + q * 26 + f.w * 5, p: V[] = []; for (let a = -3; a <= 3; a++) p.push([f.x - f.dir * 14 + Math.cos(a * 0.3) * r * f.dir * -1 + f.dir * 30, f.y + Math.sin(a * 0.3) * r * 1.25]); stroke(m, p, [0.4, 2, 3.4, 3.8, 3.4, 2, 0.4].map((v) => v * (1 - q) + 0.9), INK, MAT.FLAT, 2); stroke(m, p, [0.2, 1.2, 2.2, 2.6, 2.2, 1.2, 0.2].map((v) => v * (1 - q)), i === 1 ? SEA : PAPER, MAT.FLAT, 2); } }
-      if (f.k === "dust") for (let i = 0; i < 4 + f.w * 2; i++) { const s = i % 2 ? 1 : -1, x = f.x + s * (12 + q * (34 + i * 9 + f.w * 8)), y = 2 + r1(i + f.seed) * 10 + q * 12, z = (6 + f.w * 2.4 + r1(i) * 6) * (1 - q) ; const p: V[] = []; for (let a = 0; a < 8; a++) p.push([x + Math.cos(a * 0.785) * z * 1.4, y + Math.sin(a * 0.785) * z]); m.poly(p, INK, MAT.LINE); m.poly(p.map(([a, b]) => [x + (a - x) * 0.72, y + (b - y) * 0.7 + 0.6]), PAPER, MAT.BODY); }
+      if (f.k === "dust") for (let i = 0; i < 2 + f.w; i++) { const s = i % 2 ? 1 : -1, x = f.x + s * (16 + q * (30 + i * 12 + f.w * 9)), z = (9 + f.w * 2 + r1(i + f.seed) * 5) * (1 - q * q), h = z * (0.7 + q * 0.5), at = (g: number): V[] => [[x + s * z * 2.2 * g, 0], [x + s * z * 1.5 * g, h * 0.5 * g], [x + s * z * 0.7 * g, h * 0.62 * g], [x + s * z * 0.1 * g, h * g], [x - s * z * 0.7 * g, h * 0.5 * g], [x - s * z * 1.1 * g, 0]]; m.poly(at(1), INK, MAT.LINE); m.poly(at(0.76), PAPER, MAT.BODY); }
       if (f.k === "gust") for (let i = 0; i < 5; i++) { const y = f.y - 70 + i * 40, x0 = f.x + f.dir * (30 + q * 420 + r1(i) * 60), p: V[] = []; for (let a = 0; a < 7; a++) p.push([x0 - f.dir * a * 26 * (1 - q * 0.4), y + q * 60 + Math.sin(a * 0.9 + i) * 8]); if (f.dir) stroke(m, p, [0.3, 1.8, 2.4, 2, 1.4, 0.8, 0.2].map((v) => v * (1 - q)), i % 2 ? PAPER : INK, MAT.FLAT, 2); }
       if (f.k === "throw") { const r = 20 + q * 50; for (let i = 0; i < 8; i++) { const a = i * 0.785 + 0.4; stroke(m, [[f.x + Math.cos(a) * r, f.y + Math.sin(a) * r], [f.x + Math.cos(a) * (r + 22 * (1 - q)), f.y + Math.sin(a) * (r + 22 * (1 - q))]], [3.4 * (1 - q), 0.4], f.w === 2 ? SEA : INK, MAT.FLAT, 1); } }
       if (f.k === "ring" && f.t < 26) { const r = 30 + q * 330; for (let i = 0; i < 26; i++) { const a = i * 0.2417; m.tri([f.x + Math.cos(a - 0.02) * (r + 60), f.y + Math.sin(a - 0.02) * (r + 60)], [f.x + Math.cos(a) * r, f.y + Math.sin(a) * r], [f.x + Math.cos(a + 0.02) * (r + 60), f.y + Math.sin(a + 0.02) * (r + 60)], INK, MAT.FLAT); } }
@@ -101,15 +111,16 @@ export class Scene {
     if (f.ch === 3 && t >= -4 && t < last) for (let k = 0; k < 4; k++) { const lt = t - k * (mv.gap ?? 7) + 4; if (lt < 0 || lt > 22) continue; const cx = x + d * (104 + k * 44), drop = Math.min(1, lt / 4), y0 = 470 - drop * 470 + (lt > 14 ? (lt - 14) * 40 : 0), wd = 27; m.poly([[cx - wd - 3, 500], [cx + wd + 3, 500], [cx + wd + 3, y0 + 14], [cx + 10, y0 - 4], [cx, y0 + 8], [cx - 12, y0 - 4], [cx - wd - 3, y0 + 14]], INK, MAT.FLAT); m.poly([[cx - wd, 500], [cx + wd, 500], [cx + wd, y0 + 16], [cx + 10, y0 + 1], [cx, y0 + 12], [cx - 12, y0 + 1], [cx - wd, y0 + 16]], k % 2 ? D.main : RUST, MAT.FLAT); for (const s of [-15, -4, 9, 19]) stroke(m, [[cx + s, y0 + 26], [cx + s + 2, 500]], [2.6, 0.8], INK, MAT.FLAT, 1); }
   }
   private trail(m: Mesh, f: Fighter, a: Actor, c: Rgb) {
-    const mv = moveOf(f); if (!mv || a.arcT > 6 || mv.slot === "SP" || mv.slot === "4C" && f.ch === 2 || a.arc.length < 3) return; const pen = this.pen(f, m, a.j!), w = 7 + mv.dmg * 0.17, q = a.arcT / 7;
+    const mv = moveOf(f); if (!mv || a.arcT > 5 || a.arc.length < 3 || Math.hypot(a.arc[0][0] - a.arc[8][0], a.arc[0][1] - a.arc[8][1]) < 46 || mv.slot === "SP" || mv.slot === "4C" && f.ch === 2 || a.arc.length < 3) return; const pen = this.pen(f, m, a.j!), w = 6 + mv.dmg * 0.12, q = a.arcT / 6;
     crescent(m, a.arc.map(pen.w), q * 0.9, w * (1 - q * 0.55), [[1.28, INK], [1, PAPER], [0.42, c]], MAT.FLAT);
   }
+  private strings(m: Mesh, i: number) { const a = this.actors[i], v = this.actors[1 - i]; if (!a.j || !v.j || !a.f || !v.f) return; const p = this.pen(a.f, m, a.j), q = this.pen(v.f, m, v.j); for (const [h, t] of [[a.j.haN, v.j.haN], [a.j.haF, v.j.haF], [a.j.haN, v.j.head], [a.j.haF, v.j.neck]] as const) { const s = p.w(h), e = q.w(t); stroke(m, [s, [(s[0] + e[0]) / 2 + 3, (s[1] + e[1]) / 2], e], [2.6, 2.6, 2.6], INK, MAT.FLAT, 4); stroke(m, [s, [(s[0] + e[0]) / 2 + 3, (s[1] + e[1]) / 2], e], [1, 1, 1], PAPER, MAT.FLAT, 4); } }
   private cord(m: Mesh, w: World, f: Fighter, a: Actor) {
     const mv = moveOf(f); if (!mv || f.st !== S.ATK || !a.j || w.dark > 0) return; const pull = mv.special === "lampBehind" || mv.special === "lower" || (mv.special === "gustB"); if (!pull || f.t < mv.s - 1 || f.t > mv.s + mv.a + 5) return;
-    const h = this.pen(f, m, a.j).w(f.ch === 0 ? a.j.tip : f.ch === 2 ? a.j.haN : a.j.haN), x = w.lampX / U, y = w.lampH / U + 30, mid: V = [(h[0] + x) / 2, (h[1] + y) / 2 - 6]; stroke(m, [h, mid, [x, y]], [3, 2.6, 2.6], INK, MAT.FLAT, 6); stroke(m, [h, mid, [x, y]], [1.2, 1, 1], LAMP_C, MAT.FLAT, 6);
+    const h = this.pen(f, m, a.j).w(f.ch === 0 ? a.j.tip : f.ch === 2 ? a.j.haN : a.j.haN), x = w.lampX / U, y = lampY(w) + 30, mid: V = [(h[0] + x) / 2, (h[1] + y) / 2 - 6]; stroke(m, [h, mid, [x, y]], [3, 2.6, 2.6], INK, MAT.FLAT, 6); stroke(m, [h, mid, [x, y]], [1.2, 1, 1], LAMP_C, MAT.FLAT, 6);
   }
   private lampArt(m: Mesh, w: World) {
-    const x = w.lampX / U, y = w.lampH / U, on = 1 - this.darkness, top: V = [x, 490], a = this.lampSwing, L = (px: number, py: number): V => at([x + Math.sin(a) * (490 - y) * 0.25, y], px, py, a * 0.7);
+    const x = w.lampX / U, y = lampY(w), on = 1 - this.darkness, top: V = [x, 490], a = this.lampSwing, L = (px: number, py: number): V => at([x + Math.sin(a) * (490 - y) * 0.25, y], px, py, a * 0.7);
     m.depth = 1; m.light = [x, y]; const g0 = new Group(); g0.form([[x - 26, 484], [x + 26, 484], [x + 20, 514], [x - 20, 514]], IRON, 0, 1); g0.put(m, 2.2); for (const s of [-15, 15]) { const p: V[] = []; for (let i = 0; i < 10; i++) p.push([x + s + Math.cos(i * 0.628) * 7, 510 + Math.sin(i * 0.628) * 7]); m.poly(p, INK, MAT.LINE); }
     stroke(m, [top, L(0, 34)], [1.8, 1.8], INK, MAT.LINE, 1);
     if (on > 0.5) for (let i = 0; i < 18; i++) { const an = i * 0.349 + 0.1, r0 = 34, r = 54 + (i % 3) * 16 + Math.sin(this.clock * 0.13 + i * 2) * 5, o = L(0, 0), sp = 0.07; m.tri([o[0] + Math.cos(an - sp) * r0, o[1] + Math.sin(an - sp) * r0], [o[0] + Math.cos(an) * r, o[1] + Math.sin(an) * r], [o[0] + Math.cos(an + sp) * r0, o[1] + Math.sin(an + sp) * r0], LAMP_C, MAT.FLAT); }
@@ -121,19 +132,20 @@ export class Scene {
     for (const f of w.p) { for (const h of hurtBoxes(f)) box(h, SEA); const h = hitBox(f); if (h) { box(h, RUST); } if (lit(w)) { const [a, b] = shadowSpan(w, f); box([a, b, (LANE.top - 96) * U, LANE.top * U], h ? RUST : SEA); } }
   }
   render(w: World, width: number, height: number, tone = 1) {
-    this.gpu.size(width, height); const b = this.body, sh = this.shade; b.reset(); sh.reset(); const lamp: V = [w.lampX / U, w.lampH / U]; b.light = lamp; sh.light = lamp; b.line = 2.5; b.depth = 1; sh.depth = 1;
+    this.gpu.size(width, height); const b = this.body, sh = this.shade; b.reset(); sh.reset(); const lamp: V = [w.lampX / U, lampY(w)]; b.light = lamp; sh.light = lamp; b.line = 2.5; b.depth = 1; sh.depth = 1;
     this.effects(w, sh, true);
     const order = this.lead === 0 ? [1, 0] : [0, 1];
     if (lit(w) || this.darkness < 0.5) for (const i of order) { this.cast(w, i, sh); if (w.p[i].setT > 0) this.planted(sh, w, i, DRESS[w.p[i].ch][this.skins[i]].shadow); }
     for (const i of order) this.cord(b, w, w.p[i], this.actors[i]);
     order.forEach((i, n) => {
       const f = w.p[i], a = this.actors[i]; if (!a?.j) return; const d = DRESS[f.ch][this.skins[i]], ready = superReady(w, f) && f.st !== S.DOWN && w.phase === PHASE.FIGHT, t = this.temp, pen = this.pen(f, t, a.j);
-      if (n) for (const e of this.fx) if (e.k === "hit") this.burst(b, e);
+      if (!n) for (const e of this.fx) if (e.k === "hit") this.blast(b, e);
       this.soot(w, b, i); this.trail(b, f, a, d.accent); if (ready) this.ember(b, this.pen(f, b, a.j), a.j, f);
       t.reset(); t.light = lamp; t.line = 2.5; PAINT[f.ch](pen, a.j, d, a.wear);
       if (this.darkness < 0.5) this.rim(b, t, ready ? 6 + Math.sin(this.clock * 0.25) * 1.6 : 3.2, ready ? LAMP_C : PAPER);
       if (a.flash > 0) for (let v = 0; v < t.n; v++) t.data[v * STRIDE + 10] = 1; b.append(t);
     });
+    for (const e of this.fx) if (e.k === "hit") this.spark(b, e); w.p.forEach((_, i) => { if (holding(w, i) === THROWS["3T"]) this.strings(b, i); });
     this.effects(w, b, false); this.lampArt(b, w); if (this.boxes) this.debug(b, w);
     const sx = this.reduce ? 0 : this.shake * Math.sin(this.clock * 2.4), sy = this.reduce ? 0 : this.shake * Math.cos(this.clock * 3.1) * 0.7, half = this.cam.w / 2; if (this.overlay) { const vh = (half * height) / width, u = (half * 2) / ((900 * width) / height); b.depth = 1; this.overlay(b, { x: this.cam.x - half + sx, y: this.cam.y + vh + sy, k: u, w: (900 * width) / height }); } const look: Look = { cam: [this.cam.x, this.cam.y, half, (half * height) / width], shake: [sx, sy], lamp: [lamp[0], lamp[1]], dark: this.darkness, time: this.clock / 60, flash: 0.85, boil: Math.floor(this.clock / 7) % 5, tone };
     this.gpu.draw([this.stage], [sh, b], look);

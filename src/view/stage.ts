@@ -60,7 +60,6 @@ const boiler = (m: Mesh) => {
 };
 const roofs = (m: Mesh) => {
   const s = new Scene(m, rnd(41)); m.depth = 0.15; m.rect(-900, 0, 3600, 800, mixC(DUSK, PAPER, 0.18), MAT.SKY, 0);
-  const moon: V[] = []; for (let a = 0; a < 30; a++) moon.push([1120 + Math.cos((a / 30) * 6.2832) * 74, 430 + Math.sin((a / 30) * 6.2832) * 74]); m.poly(moon, PAPER, S, 0.7);
   for (let i = 0; i < 9; i++) { const x = s.r() * 2000 - 100, y = 330 + s.r() * 250, w = 160 + s.r() * 260; s.shape([[x, y], [x + w * 0.3, y + 13], [x + w * 0.7, y + 8], [x + w, y - 2], [x + w * 0.6, y - 7]], PAPER, 0.1, 1.2); }
   const row = (d: number, base: number, hh: number, c: Rgb, n: number) => { m.depth = d; for (let i = 0; i < n; i++) { const w = 190 + s.r() * 120, x = -500 + (i * 3000) / n, h = base + s.r() * hh; m.rect(x, 0, w, h, c, S, -0.05); s.shape([[x - 12, h], [x + w + 12, h], [x + w * 0.66, h + 58], [x + w * 0.34, h + 58]], mixC(c, RUST, 0.4), -0.06, 2.2); for (let q = 0; q < 5; q++) s.line([[x + w * (0.12 + q * 0.19), h + 3], [x + w * (0.36 + q * 0.07), h + 54]], 0.8); const cw = 22, cx = x + w * (0.2 + s.r() * 0.5); s.box(cx, h + 26, cw, 74, mixC(RUST, SOOT, 0.3), 0, 2.2); s.box(cx - 4, h + 98, cw + 8, 8, SOOT, 0, 1.6); s.line([[cx + 10, h + 110], [cx + 26, h + 140], [cx + 12, h + 172], [cx + 40, h + 210]], 3.2, PAPER); for (let q = 0; q < 3; q++) if (s.r() > 0.3) { s.box(x + 22 + q * 56, h - 60, 24, 34, OCHRE, 0.35, 2.2); m.rect(x + 33 + q * 56, h - 60, 2, 34, INK, S, -2); } } };
   row(0.35, 90, 70, mixC(SLATE, PAPER, 0.35), 13); row(0.6, 30, 60, mixC(SEA, SLATE, 0.5), 10);
