@@ -1,0 +1,4 @@
+import { CAST } from "../src/sim/cast.ts";
+import { BOOKS } from "../src/view/pose.ts";
+import { FRAMES, solve } from "../src/view/rig.ts";
+CAST.forEach((c, i) => { console.log(c.id); for (const m of c.moves) { if (m.slot.endsWith("E") || m.dmg === 0) continue; const j = solve(FRAMES[i], BOOKS[i].acts[m.slot].K), pts: Record<string, readonly [number, number]> = { haN: j.haN, haF: j.haF, anN: [j.anN[0] + 12, j.anN[1]], anF: [j.anF[0] + 12, j.anF[1]] }; if (i === 0) pts.tip = j.tip; const e = Object.entries(pts).sort((a, b) => b[1][0] - a[1][0])[0], pad = i === 0 ? 20 : i === 1 ? 20 : 9, off = m.box[1] - (e[1][0] + pad), out = e[1][1] < m.box[2] - 12 || e[1][1] > m.box[3] + 12; if (Math.abs(off) > 14 || out) console.log(m.slot, m.name, "box", m.box.join(","), "art", e[0], Math.round(e[1][0] + pad), Math.round(e[1][1])); } });

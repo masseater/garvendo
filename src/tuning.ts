@@ -1,6 +1,6 @@
 export const U = 100;
 export const STAGE = { left: 200 * U, right: 1500 * U, center: 850 * U };
-export const LAMP = { height: 600 * U, lowest: 430 * U, lowTime: 300, drop: 1400, rise: 150, min: 40 * U, max: 1660 * U, friction: 8, clampY: 330 * U, dark: 240, gust: 2100, blockShare: 55, margin: 10 * U };
+export const LAMP = { height: 520 * U, lowest: 380 * U, lowTime: 300, drop: 1200, rise: 120, min: 40 * U, max: 1660 * U, friction: 8, clampY: 290 * U, dark: 240, gust: 2100, blockShare: 55, margin: 10 * U };
 export const RULE = {
   hp: 1000, seconds: 75, winsNeeded: 2, buffer: 7, together: 4, dashWindow: 12, prejump: 4, gravity: 78, landing: 3,
   shadowDamage: 72, counterDamage: 118, counterStun: 4, chip: 6,
