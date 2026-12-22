@@ -7,7 +7,7 @@ const BULK = [{ arm: 9.5, leg: 11.5, trunk: [15, 14, 18, 9], head: 19 }, { arm: 
 export type Limb = "haN" | "haF" | "anN" | "anF" | "tip" | "butt" | "both";
 export const limbOf = (ch: number, slot: string, j: Joints): Limb => {
   if (ch === 0) return slot === "5A" ? "butt" : "tip"; const foot: Limb = j.anF[0] > j.anN[0] ? "anF" : "anN";
-  if (ch === 2) return ["5A", "jA", "T"].includes(slot) ? "haN" : foot;
+  if (ch === 2) return ["5A", "jA", "T"].includes(slot) || (slot === "SP" && Math.max(j.haN[0], j.haF[0]) > j[foot][0]) ? "haN" : foot;
   if (ch === 1) return slot === "2C" ? foot : slot === "5A" ? "haF" : ["5C", "6B", "6C", "T", "SP", "jB"].includes(slot) ? "both" : "haN";
   return ["6B", "T", "2C"].includes(slot) ? "both" : "haN";
 };

@@ -32,7 +32,7 @@ export const CAST: Cast[] = [
     }),
   },
   {
-    id: "brunn", name: "ブルン", title: "石炭夫", height: 206, crouch: 146, width: 46, hp: 1050, walkF: 265, walkB: 215, dash: 640, dashT: 21, back: 520, backT: 25, jumpV: 1500, jumpX: 340,
+    id: "brunn", name: "ブルン", title: "石炭夫", height: 206, crouch: 146, width: 46, hp: 1090, walkF: 265, walkB: 215, dash: 640, dashT: 21, back: 520, backT: 25, jumpV: 1500, jumpX: 340,
     moves: build({
       "5A": { name: "平手", s: 7, a: 3, r: 12, box: [10, 130, 110, 164], dmg: 38, onHit: 4, onBlock: -2, level: "mid", push: 480, lamp: 380, stop: 8, chain: ["5B", "6B", ...SPECIALS] },
       "2A": { name: "膝裏", s: 7, a: 3, r: 11, box: [10, 134, 4, 54], dmg: 36, onHit: 3, onBlock: -2, level: "low", push: 420, lamp: 260, stop: 7, low: true, chain: ["2B", ...SPECIALS] },
@@ -51,7 +51,7 @@ export const CAST: Cast[] = [
     }),
   },
   {
-    id: "tecka", name: "テッカ", title: "煙突掃除", height: 160, crouch: 100, width: 28, hp: 1130, walkF: 430, walkB: 380, dash: 960, dashT: 15, back: 820, backT: 19, jumpV: 1600, jumpX: 560,
+    id: "tecka", name: "テッカ", title: "煙突掃除", height: 160, crouch: 100, width: 28, hp: 960, walkF: 430, walkB: 380, dash: 960, dashT: 15, back: 820, backT: 19, jumpV: 1600, jumpX: 560,
     moves: build({
       "5A": { name: "小突き", s: 5, a: 3, r: 10, box: [6, 94, 90, 128], dmg: 34, onHit: 5, onBlock: -2, level: "mid", push: 560, lamp: 220, stop: 6, chain: ["2A", "5B", "2B", "6B", ...SPECIALS] },
       "2A": { name: "足先", s: 5, a: 3, r: 9, box: [6, 98, 0, 28], dmg: 24, onHit: 4, onBlock: -1, level: "low", push: 380, lamp: 180, stop: 6, low: true, chain: ["5B", "2B", "6B", ...SPECIALS] },
@@ -70,7 +70,7 @@ export const CAST: Cast[] = [
     }),
   },
   {
-    id: "savo", name: "サヴォ", title: "人形遣い", height: 198, crouch: 122, width: 32, hp: 990, walkF: 330, walkB: 300, dash: 760, dashT: 19, back: 740, backT: 23, jumpV: 1540, jumpX: 420,
+    id: "savo", name: "サヴォ", title: "人形遣い", height: 198, crouch: 122, width: 32, hp: 990, walkF: 330, walkB: 300, dash: 840, dashT: 19, back: 740, backT: 23, jumpV: 1540, jumpX: 420,
     moves: build({
       "5A": { name: "指弾き", s: 5, a: 3, r: 9, box: [10, 138, 104, 156], dmg: 32, onHit: 4, onBlock: -1, level: "mid", push: 460, lamp: 260, stop: 7, chain: ["5B", "2B", "6B", ...SPECIALS] },
       "2A": { name: "袖払い", s: 6, a: 3, r: 10, box: [10, 132, 2, 48], dmg: 28, onHit: 3, onBlock: -2, level: "low", push: 430, lamp: 200, stop: 6, low: true, chain: ["2B", ...SPECIALS] },
