@@ -1,7 +1,7 @@
 import { add, angle, at, Group, lerp, loop, MAT, Mesh, mixV, ribbon, rot, smooth, stroke, type V } from "./geo.ts";
 import { BONE, INK, IRON, PAPER, SOOT, WOOD, type Dress, type Rgb } from "./palette.ts";
 import { FACE } from "./pose.ts";
-import { Chain, type Joints } from "./rig.ts";
+import { Chain, veiled, type Joints } from "./rig.ts";
 
 export class Pen {
   constructor(public m: Mesh, public x: number, public y: number, public f: number, public sx = 1, public sy = 1) {}
@@ -77,13 +77,18 @@ const odel: Paint = (pen, j, d, w) => {
   for (const y of [-2, 9, 20]) { pen.line([B(8, y), B(9, y)], [2.6, 2.6]); pen.line([B(8, y), B(8.6, y + 0.4)], [1.3, 1.3], d.accent); } pen.line([B(3, -10), B(3.5, 10), B(2, 28)], [0.6, 1.5, 0.8]);
   g = pen.group(); const C = (x: number, y: number) => at(j.chest, x, y, j.lean); g.form([C(-15, 8), C(-4, 14), C(9, 12), C(16, 3), C(9, -6), C(-3, -3), C(-14, -4)], d.sub, 0, 3); g.done(); pen.line([C(9, -5), C(3, 3), C(-2, 9)], [1.6, 1.2, 0.4]);
   g = pen.group(); g.limb([j.chest, j.neck, j.head], [6, 6.5, 6], d.skin); g.done(1.4);
+  const crown = () => {
   const P = face(pen, j.head, j.hang, 16.5, j.e, d.skin, { lash: true });
   g = pen.group(); g.form([P(0.7, 0.62), P(0.2, 0.74), P(-0.4, 0.42), P(-0.62, -0.32), P(-1, -0.42), P(-1.06, 0.4), P(-0.7, 0.9)], d.hair, 0, 3); g.done(1.5);
   g = pen.group(); g.form([P(1.62, 0.52), P(1.0, 0.7), P(0.2, 0.72), P(-0.9, 0.36), P(-2.15, -0.5), P(-2.0, 0.05), P(-1.12, 0.86), P(-0.86, 1.5), P(-0.1, 1.86), P(0.62, 1.58), P(0.86, 1.06)], d.accent, 0, 4); g.done(); pen.line([P(0.86, 1), P(0.1, 1.08), P(-0.96, 0.82)], [1, 1.7, 1]); pen.line([P(-0.2, 1.8), P(-0.36, 1.3)], [0.4, 1.3]); pen.line([P(0.34, 1.66), P(0.3, 1.24)], [0.4, 1.1]);
+  };
+  const arms = () => {
   pole(pen, j);
-  g = pen.group(); const r1 = fist(g, j.haF, j.elF, 6.6, d.skin); g.done(1.7); r1();
+  let g = pen.group(); const r1 = fist(g, j.haF, j.elF, 6.6, d.skin); g.done(1.7); r1();
   g = pen.group(); sleeve(g, j.shN, j.elN, j.haN, [10.5, 10, 9, 9, 8.5], d.main); g.done(); folds(pen, j.shN, j.elN, 9, 3); folds(pen, j.elN, j.haN, 8, 2);
   g = pen.group(); const cu = mixV(j.elN, j.haN, 0.8); g.limb([cu, mixV(j.elN, j.haN, 0.95)], [9.5, 9.5], d.sub); g.done(1.5); g = pen.group(); const r2 = fist(g, j.haN, j.elN, 7, d.skin); g.done(1.7); r2();
+  };
+  if (veiled(j, 19)) { arms(); crown(); } else { crown(); arms(); }
 };
 const pole = (pen: Pen, j: Joints) => {
   let g = pen.group(); g.limb([j.butt, j.haN, j.tip], [2.7, 2.9, 2.5], WOOD, true, true, 3); g.done(2);
@@ -105,11 +110,16 @@ const brunn: Paint = (pen, j, d, w) => {
   const tw = w.towel.p; g = pen.group(); g.raw(tw as unknown as V[], [7.5, 8, 8.5, 9], BONE, true, false); g.done(); 
   g = pen.group(); g.limb([C(-26, 14), C(-6, 20), C(16, 14)], [10, 12, 10], BONE); g.done(); pen.line([C(-18, 20), C(-10, 12)], [0.4, 1.3]); pen.line([C(4, 22), C(6, 12)], [0.4, 1.3]);
   g = pen.group(); g.limb([C(0, 10), j.neck, j.head], [14, 13, 11], d.skin); g.done(1.4);
+  const crown = () => {
   const P = face(pen, j.head, j.hang, 17, j.e, d.skin, { beard: d.hair });
   g = pen.group(); g.form([P(-0.32, 0.2), P(-0.1, 0.3), P(-0.02, -0.05), P(-0.2, -0.28), P(-0.4, -0.1)], d.skin, 0.2, 3); g.done(1.4);
   g = pen.group(); g.form([P(1.5, 0.62), P(0.9, 0.66), P(-0.2, 0.62), P(-1.08, 0.38), P(-1.3, 0.85), P(-0.8, 1.36), P(0.3, 1.42), P(1.02, 1.12)], d.accent, 0, 4); g.done(); pen.line([P(1.36, 0.72), P(0.7, 0.86), P(-0.1, 0.8)], [0.8, 1.6, 0.4], d.sub);
+  };
+  const arms = () => {
   arm(j.shN, j.elN, j.haN, d.skin, true);
   g = pen.group(); g.form([at(j.shN, -17, -10, j.lean), at(j.shN, -19, 10, j.lean), at(j.shN, -2, 20, j.lean), at(j.shN, 17, 10, j.lean), at(j.shN, 15, -9, j.lean), at(j.shN, 0, -14, j.lean)], d.sub, 0, 4); g.done(); pen.line([at(j.shN, 12, -8, j.lean), at(j.shN, 2, -4, j.lean)], [1.3, 0.3]);
+  };
+  if (veiled(j, 23)) { arms(); crown(); } else { crown(); arms(); }
 };
 const tecka: Paint = (pen, j, d, w) => {
   const dk = d.main.map((v) => v * 0.74) as unknown as Rgb, s1 = w.scarfA.p, s2 = w.scarfB.p, C = (x: number, y: number) => at(j.chest, x, y, j.lean);
@@ -122,12 +132,18 @@ const tecka: Paint = (pen, j, d, w) => {
   g = pen.group(); g.limb([j.chest, j.neck, j.head], [5, 5, 5], d.skin); g.done(1.3);
   const hr = w.hair.p, P0 = (x: number, y: number) => at(j.head, x * 17.5, y * 17.5, j.hang), hd: V = pen.l(hr[2] as unknown as V), sw: V = [Math.max(-14, Math.min(14, hd[0] - P0(-1.4, 0.4)[0])), Math.max(-12, Math.min(12, hd[1] - P0(-1.4, 0.4)[1]))], H = (x: number, y: number, k = 1) => add(P0(x, y), sw[0] * k, sw[1] * k);
   g = pen.group(); g.form([H(-0.1, 1.5, 0.3), H(-0.9, 1.75, 0.8), H(-0.95, 1.2, 0.3), H(-1.85, 1.15), H(-1.35, 0.55, 0.4), H(-2.1, 0.1), H(-1.3, -0.1, 0.4), H(-1.6, -0.85), H(-0.7, -0.7, 0.2), P0(-0.2, 0.1), P0(0.5, 0.9)], d.hair, 0, 2); g.done();
+  const crown = () => {
   const P = face(pen, j.head, j.hang, 17.5, j.e, d.skin, { young: true });
   g = pen.group(); g.form([P(1.08, 0.6), P(0.8, 0.86), P(0.64, 0.5), P(0.42, 0.84), P(0.12, 0.42), P(-0.1, 0.76), P(-0.44, 0.0), P(-0.72, 0.5), H(-1.0, 1.15, 0.2), H(-0.35, 1.78, 0.6), H(0.1, 1.38, 0.2), H(0.66, 1.86, 0.6), H(0.72, 1.28, 0.2), H(1.36, 1.4, 0.5), P(1.06, 0.92)], d.hair, 0, 1); g.done(1.7); pen.line([P(-0.4, 1.1), P(-0.1, 0.8)], [0.4, 1.4], PAPER); pen.line([P(0.4, 1.3), P(0.5, 0.95)], [0.4, 1.2], PAPER);
   pen.line([P(0.6, -0.12), P(0.78, -0.16)], [1.6, 0.6]);
+  };
+  const arms = () => {
+  g = pen.group(); g.limb(seg3(j.shN, j.elN, j.haN), [7.6, 7.2, 6, 6, 5], d.main); g.done(1.9); folds(pen, j.shN, j.elN, 6, 2); g = pen.group(); r = fist(g, j.haN, j.elN, 6.4, d.skin); g.done(1.6); r(); g = pen.group(); g.limb([mixV(j.elN, j.haN, 0.68), mixV(j.elN, j.haN, 0.86)], [6.2, 5.8], d.sub); g.done(1.1);
+  };
+  if (veiled(j, 20)) { arms(); crown(); } else crown();
   g = pen.group(); g.raw(s1 as unknown as V[], [6, 7, 7, 7.5, 8, 8.5, 9], d.accent, true, false); g.done(1.9); stroke(pen.m, s1.slice(1).map((p) => [p[0], p[1] + 2] as V), [0.3, 1.2, 1.2, 1, 0.8, 0.3]);
   g = pen.group(); g.limb([C(-11, 7), C(-1, 12), C(11, 8)], [7, 8, 7], d.accent); g.done(1.9); pen.line([C(-6, 14), C(0, 6)], [0.4, 1.3]); pen.line([C(5, 15), C(6, 6)], [0.4, 1.3]);
-  g = pen.group(); g.limb(seg3(j.shN, j.elN, j.haN), [7.6, 7.2, 6, 6, 5], d.main); g.done(1.9); folds(pen, j.shN, j.elN, 6, 2); g = pen.group(); r = fist(g, j.haN, j.elN, 6.4, d.skin); g.done(1.6); r(); g = pen.group(); g.limb([mixV(j.elN, j.haN, 0.68), mixV(j.elN, j.haN, 0.86)], [6.2, 5.8], d.sub); g.done(1.1);
+  if (!veiled(j, 20)) arms();
 };
 const savo: Paint = (pen, j, d, w) => {
   const dk = d.main.map((v) => v * 0.72) as unknown as Rgb, C = (x: number, y: number) => at(j.chest, x, y, j.lean);
@@ -140,11 +156,16 @@ const savo: Paint = (pen, j, d, w) => {
   g = pen.group(); g.raw(w.tailA.p as unknown as V[], [9, 11, 11, 9, 3.5], d.main, true, true); g.limb([j.pelvis, j.mid, j.chest, mixV(j.chest, j.neck, 0.5)], [10.5, 10, 14, 7.5], d.main); g.done(); stroke(pen.m, w.tailA.p.slice(1).map((p) => [p[0] + pen.f * 3, p[1]] as V), [0.3, 1.4, 1.2, 0.4]);
   pen.fill([C(2, 8), C(14, 2), C(13, -14), at(j.mid, 10, -8, j.lean), at(j.mid, 5, -4, j.lean)], d.sub, MAT.BODY, 2); pen.line([C(2, 8), C(4, -14), at(j.mid, 6, -10, j.lean)], [1.4, 1.8, 0.8]); for (const y of [-6, -16, -26]) pen.line([C(9, y), C(9.6, y)], [1.7, 1.7]);
   g = pen.group(); g.limb([j.chest, j.neck, j.head], [4.6, 4.2, 4.6], d.skin); g.done(1.4); g = pen.group(); for (const [x, y, r] of [[-9, 8, 6], [-2, 12, 6.4], [6, 11, 6], [12, 6, 5]] as const) g.form([C(x - r, y), C(x, y + r * 0.8), C(x + r, y), C(x, y - r * 0.9)], d.sub, 0, 3); g.done(1.7);
+  const crown = () => {
   const P = face(pen, j.head, j.hang, 15.5, j.e, d.skin, { mask: true });
   pen.fill([P(0.26, -0.12), P(0.46, -0.1), P(0.36, -0.62)], d.main, MAT.LINE); pen.fill([P(0.3, 0.34), P(0.5, 0.32), P(0.42, 0.62)], d.main, MAT.LINE);
   g = pen.group(); g.form([P(-0.1, 0.55), P(-0.45, 0.1), P(-0.42, -0.5), P(-0.8, -0.86), P(-1.3, -0.5), P(-1.24, 0.3), P(-0.7, 0.86)], d.hair, 0, 3); g.done(1.5);
   g = pen.group(); g.form([P(-1.02, 0.86), P(-0.98, 2.1), P(-0.72, 3.25), P(0.55, 3.3), P(0.72, 2.2), P(0.84, 0.96)], d.main, 0, 1); g.done(); g = pen.group(); g.limb([P(-0.98, 1.16), P(0.86, 1.2)], [3.2, 3.2], d.accent); g.done(1.1); g = pen.group(); g.form([P(-1.9, 0.98), P(-1.0, 0.72), P(0, 0.72), P(1.0, 0.72), P(1.7, 0.9), P(1.0, 1.0), P(0, 1.02), P(-1, 1.04)], d.main, 0, 3); g.done(); pen.line([P(-0.6, 2.9), P(-0.7, 1.5)], [0.4, 1.8], PAPER);
+  };
+  const arms = () => {
   arm(j.shN, j.elN, j.haN, d.main, w.cuffN, true);
+  };
+  if (veiled(j, 19)) { arms(); crown(); } else { crown(); arms(); }
 };
 export const PAINT: Paint[] = [odel, brunn, tecka, savo];
 export const wear = (ch: number): Wear => [

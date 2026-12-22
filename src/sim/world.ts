@@ -325,7 +325,7 @@ const thrown = (w: World, i: number) => {
     free(f); free(o); f.stun = o.stun = 18; setState(f, S.BLOCK); setState(o, S.BLOCK); f.vx = -f.face * 1100; o.vx = f.face * 1100; o.bA = o.bB = 99; emit(w, "tech", 1 - i, idiv(f.x + o.x, 2), 110 * U); return;
   }
   if (k === 20) {
-    o.hp = Math.max(0, o.hp - m.dmg); f.combo = 1; f.comboDmg = m.dmg; f.comboT = 0; setState(o, S.AIRHIT); o.launched = RULE.juggleMax; o.y = Math.max(o.y, 60 * U); o.vy = 640; o.vx = f.face * m.push; o.stun = 99; f.grab = 0;
+    o.hp = Math.max(0, o.hp - m.dmg); f.combo = 1; f.comboDmg = m.dmg; f.comboT = 0; setState(o, S.AIRHIT); o.launched = RULE.juggleMax; o.y = Math.max(o.y, 40 * U); o.vy = 380; o.vx = f.face * m.push; o.stun = 99; f.grab = 0;
     w.stop = m.stop; w.lampV = clamp(w.lampV + f.face * m.lamp, -4200, 4200); emit(w, "hit", i, o.x, 90 * U, f.face, 3, "body", m.slot === "T" ? "投げられた" : "掴み技");
   }
 };

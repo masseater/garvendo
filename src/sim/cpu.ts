@@ -24,9 +24,16 @@ const COMMON: Record<string, string> = {
   backJab: "1*12 5A 5*3 >5B 5*3 >5C 1*4", backThrow: "1*13 5T 5*4", afterJab: "~ 5A 5*3 >5B 5*3 >5C 1*4", afterPoke: "~ 5B 5*3 >5C 1*4", afterRise: "~ 2C 1*4", afterLamp: "~ 4E 1*3", yieldGuard: "= 1*4", yieldPoke: "= 5*2 5B 5*3 >5C 1*4", yieldStep: "= 4*9", jabOver: "5A 5*3 >6B 1*8", pokeL: "5B 5*3 >6E 1*3", pokeD: "5B 5*3 >5E 5*3 >5B 1*4", pokeH: "5B 5*3 >4E 1*3", jabL: "5A 5*3 >6E 1*3", pokeLink: "5B 5*3 >6E 5*15 5B 5*3 >5C 1*4", lampSup: "5E 5*14 5S 5*6",
   c5: "5C 1*6", c6: "6C 1*6", c2: "2C 1*6", c4: "4C 1*6", sup: "5S 5*8", strB: ">5B 5*3 >5C 1*6", strC: ">6C 1*8", strT: "1*2 5T 1*6", gustL: "5E 1*8", gustF: "6E 1*8", gustB: "4E 1*8",
 };
-export const PLANS = Object.fromEntries(Object.entries(COMMON).map(([k, v]) => [k, parse(v)])) as Record<string, Beat[]>;
-export const PLAN_NAMES = Object.keys(COMMON).filter((n) => !n.startsWith("str"));
-const SYSTEM = new Set(["gustF", "gustB", "gustL", "pokeL", "pokeD", "pokeH", "jabL", "pokeLink", "lampSup", "afterLamp", "yieldGuard", "yieldPoke", "yieldStep"]);
+const SIGNATURE: Record<string, string>[] = [
+  { pullPoke: "4E 5*24 5C 1*4", pullLong: "4E 5*24 5B 5*3 >6C 1*4" },
+  { rootGrab: "2C 5*28 6*4 6C 1*4", rootSlam: "2C 5*31 5B 5*3 >5C 1*4" },
+  { kickSlide: "4C 5*21 6C 1*4", kickPoke: "4C 5*21 5B 5*3 >5C 1*4" },
+  { warpJab: "6C 5*13 5A 5*3 >5B 5*3 >2C 1*4", warpThrow: "6C 5*14 5T 1*4", setPoke: "5C 5*16 5B 5*3 >4C 1*4" },
+];
+export const OWNER: Record<string, number> = Object.fromEntries(SIGNATURE.flatMap((s, ch) => Object.keys(s).map((n) => [n, ch])));
+export const PLANS = Object.fromEntries(Object.entries(Object.assign({}, COMMON, ...SIGNATURE) as Record<string, string>).map(([k, v]) => [k, parse(v)])) as Record<string, Beat[]>;
+export const PLAN_NAMES = Object.keys(PLANS).filter((n) => !n.startsWith("str"));
+const SYSTEM = new Set(["gustF", "gustB", "gustL", "pokeL", "pokeD", "pokeH", "jabL", "pokeLink", "lampSup", "afterLamp", "yieldGuard", "yieldPoke", "yieldStep", ...Object.keys(OWNER)]);
 const FOES = ["low", "low", "guard", "jab", "sweep", "poke", "c5", "fwd", "throw", "jumpB", "wait", "c2", "back", "c4", "dashA"];
 const encode = (f: Fighter, dir: number, btn: number) => {
   const col = (dir - 1) % 3, row = Math.floor((dir - 1) / 3), r = f.face > 0;
@@ -52,7 +59,7 @@ export const play = (r: Runner, f: Fighter, held = false): number => {
 export type Habit = { situation: "blocked" | "wake" | "far" | "near" | "air" | "lead" | "lampBehind"; plan: string; rate: number };
 export type Style = { name: string; note: string; delay: number; noise: number; depth: number; samples: number; think: number; guardMiss: number; habits: Habit[]; blind?: boolean; only?: string[]; ban?: string[]; learn?: boolean; wide?: number; recheck?: number; grip?: number };
 export const STYLES: Style[] = [
-  { name: "見習い", note: "跳びたがる。落とせば勝てる", delay: 26, noise: 60, depth: 24, samples: 1, think: 20, guardMiss: 45, habits: [{ situation: "far", plan: "jumpB", rate: 34 }, { situation: "near", plan: "jab", rate: 30 }], ban: ["sup", "c2"] },
+  { name: "見習い", note: "跳びたがる。落とせば勝てる", delay: 26, noise: 95, depth: 24, samples: 1, think: 27, guardMiss: 62, habits: [{ situation: "far", plan: "jumpB", rate: 34 }, { situation: "near", plan: "jab", rate: 30 }], ban: ["sup", "c2"] },
   { name: "荷揚げ", note: "ガードの後に必ず手を出す。攻めを一拍止めると当たる", delay: 23, noise: 34, depth: 30, samples: 1, think: 16, guardMiss: 26, habits: [{ situation: "blocked", plan: "jab", rate: 70 }, { situation: "near", plan: "throw", rate: 18 }] },
   { name: "夜番", note: "灯りを背負うと長い技を振る。影の先を下段で踏む", delay: 20, noise: 20, depth: 34, samples: 2, think: 13, guardMiss: 14, habits: [{ situation: "lampBehind", plan: "poke2", rate: 42 }, { situation: "far", plan: "gustB", rate: 16 }] },
   { name: "船頭", note: "起き上がりに昇り技を出す。起き攻めで待てば隙だらけ", delay: 17, noise: 8, depth: 40, samples: 4, wide: 20, think: 11, guardMiss: 7, habits: [{ situation: "wake", plan: "c2", rate: 58 }, { situation: "air", plan: "c2", rate: 40 }] },
@@ -106,9 +113,9 @@ export type Cpu = { next: (w: World) => number; last: () => string };
 export const createCpu = (me: number, seed: number, style: Style): Cpu => {
   const r = random(seed), pct = () => r() % 100, seen: World[] = [];
   let run = runner(PLANS.wait), name = "wait", think = 0, foeSeen: { plan: string; wait: number }[] = [], lastFoe = -1, idle = 0, mark = 0, tried = ""; const memory: Record<string, number> = {};
-  const names = (style.only ?? PLAN_NAMES).filter((n) => !(style.blind && SYSTEM.has(n)) && !style.ban?.includes(n));
+  const all = (style.only ?? PLAN_NAMES).filter((n) => !(style.blind && SYSTEM.has(n)) && !style.ban?.includes(n));
   const choose = (w: World) => {
-    const old = seen[0], belief = cloneWorld(w); belief.p[1 - me] = expect(old.p[1 - me], seen.length - 1);
+    const names = all.filter((n) => (OWNER[n] ?? w.p[me].ch) === w.p[me].ch), old = seen[0], belief = cloneWorld(w); belief.p[1 - me] = expect(old.p[1 - me], seen.length - 1);
     belief.p[1 - me].hp = w.p[1 - me].hp;
     const sit = situationOf(belief, me);
     if (!style.only) for (const h of style.habits) if (h.situation === sit && pct() < h.rate) return h.plan;

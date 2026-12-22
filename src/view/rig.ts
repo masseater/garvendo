@@ -7,7 +7,7 @@ export const FRAMES: Frame[] = [
   { thigh: 38, shin: 40, torso: 42, upper: 30, fore: 32, neck: 10, head: 18, hip: 5, sh: 8 },
   { thigh: 52, shin: 54, torso: 52, upper: 52, fore: 54, neck: 16, head: 15, hip: 5, sh: 8 },
 ];
-export type Joints = { pelvis: V; mid: V; chest: V; neck: V; head: V; hang: number; lean: number; shN: V; shF: V; elN: V; elF: V; haN: V; haF: V; hipN: V; hipF: V; knN: V; knF: V; anN: V; anF: V; w: number; tip: V; butt: V; e: number };
+export type Joints = { pelvis: V; mid: V; chest: V; neck: V; head: V; hang: number; lean: number; shN: V; shF: V; elN: V; elF: V; haN: V; haF: V; hipN: V; hipF: V; knN: V; knF: V; anN: V; anF: V; w: number; tip: V; butt: V; e: number; ward?: boolean };
 const RAD = Math.PI / 180;
 const ik = (a: V, b: V, l1: number, l2: number, side: number): [V, V] => {
   let d = dist(a, b); const max = (l1 + l2) * 1.14, full = l1 + l2;
@@ -15,16 +15,18 @@ const ik = (a: V, b: V, l1: number, l2: number, side: number): [V, V] => {
   const s = d > full ? d / full : 1, p = l1 * s, q = l2 * s, dd = Math.max(1, d), x = (p * p - q * q + dd * dd) / (2 * dd), h = Math.sqrt(Math.max(0, p * p - x * x)), ux = (b[0] - a[0]) / dd, uy = (b[1] - a[1]) / dd;
   return [[a[0] + ux * x - uy * h * side, a[1] + uy * x + ux * h * side], b];
 };
-export const solve = (f: Frame, p: Pose): Joints => {
+export const veiled = (j: Joints, r: number) => { if (j.ward) return false; const c = j.head; return [[j.shN, j.elN], [j.elN, j.haN]].some(([a, b]) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((c[0] - a[0]) * dx + (c[1] - a[1]) * dy) / Math.max(1, dx * dx + dy * dy))); return Math.hypot(a[0] + dx * t - c[0], a[1] + dy * t - c[1]) < r; }); };
+export const solve = (f: Frame, p: Pose, ground = false): Joints => {
   const leg = f.thigh + f.shin, arm = f.upper + f.fore, L = leg / 100, A = arm / 100;
   const pelvis: V = [p[X.px] * L, leg * 0.96 + 7 + p[X.py] * L], lean = -p[X.lean] * RAD, bend = p[X.bend] * RAD;
   const mid = at(pelvis, 0, f.torso * 0.5, lean + bend * 0.5), chest = at(mid, 0, f.torso * 0.5, lean - bend * 0.7);
   const cl = lean - bend * 0.5, neck = at(chest, f.neck > 20 ? 12 : 1, f.neck, cl * 0.7), hang = p[X.hd] * RAD + cl * 0.55, head = at(neck, f.head * 0.16, f.head * 0.82, hang);
   const tw = p[X.tw] / 14, shN = at(chest, -f.sh * 0.55 + tw * 7, -2, cl), shF = at(chest, f.sh * 0.8 - tw * 7, -1, cl), hipN: V = add(pelvis, -f.hip * 0.6 + tw * 2, -2), hipF: V = add(pelvis, f.hip * 0.7 - tw * 2, -1);
-  const w = p[X.w] * RAD, nt: V = [chest[0] + p[X.nhx] * A, chest[1] + p[X.nhy] * A], [elN, haN] = ik(shN, nt, f.upper, f.fore, -1);
-  const ft: V = p[X.fhx] === ON ? [haN[0] + Math.cos(w) * 34, haN[1] + Math.sin(w) * 34] : [chest[0] + p[X.fhx] * A, chest[1] + p[X.fhy] * A], [elF, haF] = ik(shF, ft, f.upper, f.fore, -1);
+  const w0 = p[X.w] * RAD, nt: V = [chest[0] + p[X.nhx] * A, chest[1] + p[X.nhy] * A], [elN, haN] = ik(shN, nt, f.upper, f.fore, -1);
+  const ft: V = p[X.fhx] === ON ? [haN[0] + Math.cos(w0) * 34, haN[1] + Math.sin(w0) * 34] : [chest[0] + p[X.fhx] * A, chest[1] + p[X.fhy] * A], [elF, haF] = ik(shF, ft, f.upper, f.fore, -1);
   const [knN, anN] = ik(hipN, [p[X.nfx] * L, p[X.nfy] * L + 9], f.thigh, f.shin, 1), [knF, anF] = ik(hipF, [p[X.ffx] * L, p[X.ffy] * L + 9], f.thigh, f.shin, 1);
-  const len = p[X.L], tip: V = [haN[0] + Math.cos(w) * len, haN[1] + Math.sin(w) * len], bl = lerp(150, 60, Math.min(1, Math.max(0, (len - 50) / 110))), butt: V = [haN[0] - Math.cos(w) * bl, haN[1] - Math.sin(w) * bl];
+  const len = p[X.L]; let w = p[X.w] * RAD; if (ground && f.pole && haN[1] + Math.sin(w) * (len + 16) < 5) w = Math.cos(w) < 0 ? Math.PI - Math.asin(Math.max(-1, (5 - haN[1]) / (len + 16))) : Math.asin(Math.max(-1, (5 - haN[1]) / (len + 16)));
+  const tip: V = [haN[0] + Math.cos(w) * len, haN[1] + Math.sin(w) * len], bl = lerp(150, 60, Math.min(1, Math.max(0, (len - 50) / 110))), butt: V = [haN[0] - Math.cos(w) * bl, haN[1] - Math.sin(w) * bl];
   return { pelvis, mid, chest, neck, head, hang, lean: cl, shN, shF, elN, elF, haN, haF, hipN, hipF, knN, knF, anN, anF, w, tip, butt, e: p[X.e] };
 };
 export class Chain {
