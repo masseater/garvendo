@@ -20,7 +20,7 @@ const run = (j: Job): Out => {
       if (e.k === "swing" || e.k === "super") {
         const f = w.p[e.who], o = w.p[1 - e.who], mv = e.k === "super" ? 12 : slotIndex[e.note as keyof typeof slotIndex]; out.swings[e.who * 16 + mv]++;
         const mr = e.who ? qr : pr, or = e.who ? pr : qr, foeAtk = o.st === S.ATK && Math.abs(o.x - f.x) < 330 * U;
-        const scene = or - mr > 30 ? "逆転" : o.st === S.HIT || o.st === S.BLOCK || o.st === S.DOWN || o.st === S.RISE ? "攻め" : foeAtk || f.blockRun > 0 ? "守り" : "立ち回り";
+        const scene = or - mr > 30 ? "逆転" : o.st === S.HIT || o.st === S.AIRHIT || o.st === S.BLOCK || o.st === S.DOWN || o.st === S.RISE ? "攻め" : foeAtk || f.blockRun > 0 ? "守り" : "立ち回り";
         const m = CAST[f.ch].moves[mv]; let use = "";
         if (e.k === "super") use = "長い影で超必殺"; else if (e.note === "6E") use = "灯を送る"; else if (e.note === "5E") use = "灯を下げる"; else if (e.note === "4E" || m.special === "lampBehind") use = "灯を背負う"; else if (m.special === "lampAcross") use = "灯を相手の裏へ"; else if (m.special === "plant" || m.special === "warp") use = "影を置く・渡る";
         else if (lit(w) && m.dmg > 0 && !m.noShadow) { const dir = f.face, reach = (Math.abs(project(w, f.x + dir * m.box[1] * U, m.box[3] * U) - f.x) + 0) / U, d = Math.abs(o.x - f.x) / U; if (d > m.box[1] + CAST[o.ch].width && (reach > d - 15 || shadowSpan(w, o)[dir > 0 ? 0 : 1] * dir < (f.x + dir * m.box[1] * U) * dir)) use = m.level === "low" ? "相手の影を踏む" : "自分の影で届かせる"; }
