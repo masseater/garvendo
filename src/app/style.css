@@ -40,7 +40,7 @@ button:focus { outline: none; }
 #pick .opts { display: flex; gap: .5rem; justify-content: center; }
 #pick .opts .row { padding: .3rem 1.2rem .15rem; } #pick .opts .big { font-size: 2.1rem; }
 #pick .choice p { font-size: 1.1rem; margin-top: .5rem; min-height: 1.8rem; }
-.call { top: 5.4rem; padding: .16rem 1.1rem; font-size: 1.5rem; } .call.l { left: 2.1rem; } .call.r { right: 2.1rem; }
+.call { top: 5.4rem; padding: .16rem 1.1rem; font-size: 2rem; } .call.l { left: 2.1rem; } .call.r { right: 2.1rem; }
 #stop, #side { position: absolute; }
 #stop { left: 0; top: 0; bottom: 0; width: 34rem; padding: 4rem 2.5rem 2rem 3.6rem; overflow: hidden; }
 #stop h1 { font-size: 3.4rem; margin-bottom: 1.4rem; }

@@ -1,6 +1,6 @@
 import { bodyHeight, castOf, flung, hitBox, hurtBoxes, moveOf, planted, ropeSpan, superReady, tied } from "../sim/world.ts";
 import { PHASE, S, type Event, type Fighter, type World } from "../sim/types.ts";
-import { ROPE, U } from "../tuning.ts";
+import { ROPE, RULE, U } from "../tuning.ts";
 import { MAT, Mesh, STRIDE, stroke, type V } from "./geo.ts";
 import { Gpu, type Look } from "./gl.ts";
 import { letters, measure } from "./type.ts";
@@ -14,6 +14,13 @@ import { Chain, FRAMES, solve, type Joints } from "./rig.ts";
 import { makeStage } from "./stage.ts";
 import type { View } from "../app/hud.ts";
 type Fx = { k: "hit" | "block" | "dust" | "ring" | "gust" | "throw" | "word" | "dig" | "snap"; x: number; y: number; dir: number; w: number; t: number; life: number; seed: number; c: Rgb; s?: string ; at?: number };
+const reeling = (f: Fighter) => f.st === S.HIT || f.st === S.AIRHIT;
+const haulable = (w: World, i: number) => {
+  const f = w.p[i], o = w.p[1 - i];
+  if (!tied(w) || w.phase !== PHASE.FIGHT || planted(f) || f.inv > 0 || [S.DOWN, S.RISE, S.THROWN, S.KO].includes(f.st as never) || f.launched >= RULE.juggleMax) return false;
+  if (reeling(f)) return !reeling(o) && o.tugs < RULE.tugs;
+  return ![S.HIT, S.AIRHIT, S.DOWN, S.RISE, S.THROWN, S.KO].includes(o.st as never);
+};
 type Actor = { wear: Wear; pose: Pose | null; st: number; mv: number; j: Joints | null; arc: V[]; arcT: number; ch: number; flash: number; blow: { z: Zone; w: number }; off: V; fell: boolean; slot: number; f: Fighter | null; lift: number };
 const actor = (ch: number): Actor => ({ wear: wear(ch), pose: null, st: -1, mv: -1, j: null, arc: [], arcT: 99, ch, flash: 0, blow: { z: "head", w: 1 }, off: [0, 0], fell: false, slot: -1, f: null, lift: 0 });
 const r1 = (s: number) => { const x = Math.sin(s * 127.1) * 43758.5453; return x - Math.floor(x); };
@@ -52,7 +59,7 @@ export class Scene {
       const d = draw(w, i, this.clock + i * 37, a.blow), jolt = a.st !== f.st, fast = f.st === S.ATK || f.st === S.HIT || f.st === S.AIRHIT || f.st === S.BLOCK || f.mv >= 0;
       if (a.st === S.THROWN && f.st === S.AIRHIT) { a.fell = true; a.off = [a.off[0], a.off[1] - f.y / U]; } if (!hold || f.st !== S.AIRHIT) a.fell = false;
       if (!a.fell) a.pose = a.pose === null ? d.pose : fast && f.t > 2 ? d.pose : mix(a.pose, d.pose, jolt || fast ? 0.7 : 0.34); a.st = f.st;
-      if (!hold) a.lift += ((f.y === 0 && f.st !== S.HIT && (f.st === S.ATK || f.st === S.DASH) && !planted(f) ? 32 : f.st === S.HIT && a.blow.w > 0 ? 30 * Math.sin(Math.PI * Math.min(1, f.t / (f.stun * 0.75))) : 0) - a.lift) * 0.5; a.f = f; if (f.st !== S.THROWN && !a.fell) { a.off = [a.off[0] * 0.87, a.off[1] * 0.8]; if (Math.hypot(a.off[0], a.off[1]) < 1) a.off = [0, 0]; } const p = a.pose!.slice(); if (hold && (f.st === S.HIT || f.st === S.AIRHIT || f.st === S.BLOCK)) { const q = (w.stop % 2 ? 1 : -1) * Math.min(3 + a.blow.w * 2, w.stop * 0.8); p[X.px] += q; p[X.hd] += q * 1.2; }
+      if (!hold) a.lift += ((f.y === 0 && f.st !== S.HIT && (f.st === S.ATK || f.st === S.DASH) && haulable(w, i) ? 32 : f.st === S.HIT && a.blow.w > 0 ? 30 * Math.sin(Math.PI * Math.min(1, f.t / (f.stun * 0.75))) : 0) - a.lift) * 0.5; a.f = f; if (f.st !== S.THROWN && !a.fell) { a.off = [a.off[0] * 0.87, a.off[1] * 0.8]; if (Math.hypot(a.off[0], a.off[1]) < 1) a.off = [0, 0]; } const p = a.pose!.slice(); if (hold && (f.st === S.HIT || f.st === S.AIRHIT || f.st === S.BLOCK)) { const q = (w.stop % 2 ? 1 : -1) * Math.min(3 + a.blow.w * 2, w.stop * 0.8); p[X.px] += q; p[X.hd] += q * 1.2; }
       let j = solve(FRAMES[f.ch], p, f.y === 0); const mv = moveOf(f);
       if (mv && mv.dmg > 0 && mv.level !== "throw" && (f.st === S.ATK || f.st === S.AIR) && f.t >= mv.s && f.t < mv.s + mv.a + 6 && !(f.ch === 3 && mv.slot === "4C") && !mv.line) {
         const o = w.p[1 - i], l = limbOf(f.ch, mv.slot, j), gap = ((o.x - f.x) * f.face) / U - castOf(o).width * 0.45, over = pointOf(l, j)[0] + (l === "tip" ? 10 : 0) - gap, fade = Math.max(0, Math.min(1, (mv.s + mv.a + 6 - f.t) / 5));
@@ -109,7 +116,7 @@ export class Scene {
       if (floor) {
         continue;
       }
-      if (f.k === "word") { const z = 46 + Math.max(0, 5 - f.t) * 9, t = f.s ?? "", wide = measure(t, z), half = this.cam.w / 2, y = Math.min(f.y, this.cam.y + this.cam.w * 0.28125 * 0.68 - z - 8) + q * 8, sit = f.w === 1, fit = (v: number) => Math.max(this.cam.x - half + 20, Math.min(this.cam.x + half - 20 - wide, v)), clash = (v: number) => w.p.reduce((n, o) => n + (((o.y + bodyHeight(o)) / U + 16 > y) ? Math.max(0, wide / 2 + 62 - Math.abs(v + wide / 2 - o.x / U)) : 0), 0), spots = [f.x - wide / 2, ...w.p.flatMap((o) => [o.x / U + 66, o.x / U - 66 - wide])].map(fit); if (sit) f.at = fit(f.x - wide / 2); else if (f.at === undefined || clash(f.at) > 24) f.at = spots.reduce((v, u) => (clash(u) < clash(v) - 12 ? u : v)); const x = f.at; if (f.t < f.life - 4 || f.t % 2) { letters(m, t, x, y, z, INK, MAT.FLAT, 7, 0.12); letters(m, t, x, y, z, LAMP_C, MAT.FLAT, 0, 0.12); } }
+      if (f.k === "word") { const z = 46 + Math.max(0, 5 - f.t) * 9, t = f.s ?? "", wide = measure(t, z), half = this.cam.w / 2, y = Math.min(f.y, this.cam.y + this.cam.w * 0.28125 * 0.68 - z - 8) + q * 8, sit = f.w === 1, edge = sit ? 20 : this.cam.w * 0.145, fit = (v: number) => Math.max(this.cam.x - half + edge, Math.min(this.cam.x + half - edge - wide, v)), clash = (v: number) => w.p.reduce((n, o) => n + (((o.y + bodyHeight(o)) / U + 16 > y) ? Math.max(0, wide / 2 + 62 - Math.abs(v + wide / 2 - o.x / U)) : 0), 0), spots = [f.x - wide / 2, ...w.p.flatMap((o) => [o.x / U + 66, o.x / U - 66 - wide])].map(fit); if (sit) f.at = fit(f.x - wide / 2); else if (f.at === undefined || clash(f.at) > 24) f.at = spots.reduce((v, u) => (clash(u) < clash(v) - 12 ? u : v)); const x = f.at; if (f.t < f.life - 4 || f.t % 2) { letters(m, t, x, y, z, INK, MAT.FLAT, 7, 0.12); letters(m, t, x, y, z, LAMP_C, MAT.FLAT, 0, 0.12); } }
       if (f.k === "dig") { for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const x = f.x + s * (22 + i * 9), h = (10 + r1(i + f.seed) * 20) * (1 - q); stroke(m, [[x, 2], [x + s * (8 + h * 0.6), 4 + h]], [4.4 * (1 - q), 0.6], INK, MAT.FLAT, 1); } }
       if (f.k === "snap") for (let i = 0; i < 9; i++) { const a = i * 0.698 + 0.2, r = 40 + q * 80; stroke(m, [[f.x + Math.cos(a) * r, f.y + Math.sin(a) * r], [f.x + Math.cos(a) * (r + 46 * (1 - q)), f.y + Math.sin(a) * (r + 46 * (1 - q))]], [5 * (1 - q), 0.5], i % 2 ? RUST : INK, MAT.FLAT, 1); }
       if (f.k === "block") { for (let i = 0; i < 3; i++) { const r = 20 + i * 9 + q * 26 + f.w * 5, p: V[] = []; for (let a = -3; a <= 3; a++) p.push([f.x - f.dir * 14 + Math.cos(a * 0.3) * r * f.dir * -1 + f.dir * 30, f.y + Math.sin(a * 0.3) * r * 1.25]); stroke(m, p, [0.4, 2, 3.4, 3.8, 3.4, 2, 0.4].map((v) => v * (1 - q) + 0.9), INK, MAT.FLAT, 2); stroke(m, p, [0.2, 1.2, 2.2, 2.6, 2.2, 1.2, 0.2].map((v) => v * (1 - q)), i === 1 ? SEA : PAPER, MAT.FLAT, 2); } }
@@ -146,16 +153,16 @@ export class Scene {
     const big = w.p.findIndex((f) => f.ch === 1), order = big >= 0 && w.p[1 - big].ch !== 1 ? [big, 1 - big] : this.lead === 0 ? [1, 0] : [0, 1];
     for (const i of order) this.feet(sh, w, i);
     for (const e of this.fx) if (e.k === "hit") this.blast(b, e); for (const i of order) { const a = this.actors[i]; if (a?.j) this.trail(b, w.p[i], a, DRESS[w.p[i].ch][this.skins[i]].accent); if (w.p[i].ch === 3) this.grand(w, b, i as 0 | 1); }
-    const near = w.cut === 0 && w.hot < 12 && this.tug[1] === 0 && Math.hypot(w.p[0].x - w.p[1].x, w.p[0].y - w.p[1].y) < 150 * U; if (near) this.cable(w, b);
+    const near = w.cut === 0 && w.hot < 12 && this.tug[1] === 0 && Math.hypot(w.p[0].x - w.p[1].x, w.p[0].y - w.p[1].y) < 150 * U;
     order.forEach((i) => {
-      const f = w.p[i], a = this.actors[i]; if (!a?.j) return; const d = DRESS[f.ch][this.skins[i]], ready = superReady(w, f) && f.st !== S.DOWN && w.phase === PHASE.FIGHT, t = this.temp, pen = this.pen(f, t, a.j), loose = tied(w) && w.phase === PHASE.FIGHT && !planted(f) && f.inv === 0 && f.st !== S.DOWN && f.st !== S.RISE && f.st !== S.THROWN && f.st !== S.KO && (f.y > 0 || f.st === S.HIT || ![S.HIT, S.AIRHIT, S.DOWN, S.RISE, S.THROWN, S.KO].includes(w.p[1 - i].st as never));
+      const f = w.p[i], a = this.actors[i]; if (!a?.j) return; const d = DRESS[f.ch][this.skins[i]], ready = superReady(w, f) && f.st !== S.DOWN && w.phase === PHASE.FIGHT, t = this.temp, pen = this.pen(f, t, a.j), loose = haulable(w, i);
       this.soot(w, b, i); if (ready) this.ember(b, this.pen(f, b, a.j), a.j, f);
       t.reset(); t.light = lamp; t.line = 2.5; PAINT[f.ch](pen, a.j, d, a.wear);
       if (this.darkness < 0.5) this.rim(b, t, loose ? 7.5 : 3.2, loose ? LAMP_C : PAPER);
       if (a.flash > 0) for (let v = 0; v < t.n; v++) t.data[v * STRIDE + 10] = 1; b.append(t);
     });
     if (near) { const p = this.belt(w, 0), q = this.belt(w, 1), d = q[0] >= p[0] ? 1 : -1; Rope.knot(b, p, d); Rope.knot(b, q, -d); }
-    if (!near) this.cable(w, b); for (const e of this.fx) if (e.k === "hit") this.spark(b, e); w.p.forEach((_, i) => { if (holding(w, i) === THROWS["3T"]) this.strings(b, i); });
+    this.cable(w, b); for (const e of this.fx) if (e.k === "hit") this.spark(b, e); w.p.forEach((_, i) => { if (holding(w, i) === THROWS["3T"]) this.strings(b, i); });
     w.p.forEach((_, i) => this.reel(w, b, i)); this.effects(w, b, false); if (this.boxes) this.debug(b, w);
     const sx = this.reduce ? 0 : this.shake * Math.sin(this.clock * 2.4), sy = this.reduce ? 0 : this.shake * Math.cos(this.clock * 3.1) * 0.7, half = this.cam.w / 2; if (this.overlay) { const vh = (half * height) / width, u = (half * 2) / ((900 * width) / height); b.depth = 1; this.overlay(b, { x: this.cam.x - half + sx, y: this.cam.y + vh + sy, k: u, w: (900 * width) / height }); } const look: Look = { cam: [this.cam.x, this.cam.y, half, (half * height) / width], shake: [sx, sy], lamp: [lamp[0], lamp[1]], dark: this.darkness, time: this.clock / 60, flash: 0.6, boil: Math.floor(this.clock / 7) % 5, tone };
     this.gpu.draw([this.stage], [sh, b], look);
