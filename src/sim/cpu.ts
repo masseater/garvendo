@@ -18,7 +18,13 @@ export const parse = (s: string): Beat[] => s.split(" ").map((tok) => {
   if (!m) throw new Error(tok);
   return { dir: Number(m[1]), btn: m[2] ? BTN[m[2]] : 0, n: Number(m[3] ?? 2), link, sure };
 });
-export const PICK = ["5A 5*3 !5B 5*3 !5C ^", "5B 5*3 !5C ^", "5A 5*3 !5B 5*3 !5C ^", "2C !9 5*4 5A !5A !5B 5*16"].map(parse);
+const LIFT = "!9 5*4 5A !5A !5B 5*16", SUPER = parse("5S 5*8");
+export const PICK = [
+  ["5A 5*3 !5B 5*3 !5C ^", "5A 5*3 !5B 5*3 !5E ^", `2C ${LIFT}`, `5B 5*3 !2C ${LIFT}`, "5B 5*3 !5E ^", "5A 5*3 !5B 5*3 !6C 1*4"],
+  ["5B 5*3 !5C ^", "5B 5*3 !5E ^", "5B 5*3 !4C ^", "5C ^", "2B 1*4"],
+  ["5A 5*3 !5B 5*3 !5C ^", "5A 5*3 !5B 5*3 !5E ^", `2C ${LIFT}`, "5B 5*3 !5E ^", `5B 5*3 !2C ${LIFT}`, "9*4 5*4 5A !5B 5*10"],
+  [`2C ${LIFT}`, "5A 5*3 !5B 5*3 !5E ^", "5B 5*3 !4C ^", "5B 5*3 !5E ^", "5A 5*3 !5B 5*3 !4C ^"],
+].map((q) => q.map(parse));
 const NEAR = [196, CAST[1].moves[2].box[1] + 70, 154, 176];
 const AIR = "!9 5*4 5A !5A !5B 5*16", AIM = [["5A 5*3 >2A 5*3 >5B 5*3", "2A 5*3 >5B 5*3", `!2C ${AIR}`], ["5A 5*3 >2A 5*3 >5B 5*3", "2A 5*3 >5B 5*3", "!6B 5*3 !5C 1*4"], ["5A 5*3 >5B 5*3", "2A 5*3 >5B 5*3", `!6B 5*3 !2C ${AIR}`], ["5A 5*3 >2A 5*3 >5B 5*3", "2A 5*3 >5B 5*3", `!2C ${AIR}`]];
 const common = (ch: number): Record<string, string> => { const [FULL, LOW, END] = AIM[ch]; return {
@@ -47,7 +53,7 @@ const encode = (f: Fighter, dir: number, btn: number) => {
 };
 export type Runner = { plan: Beat[]; i: number; t: number; wait: number; done: boolean };
 export const runner = (plan: Beat[]): Runner => ({ plan, i: 0, t: 0, wait: 0, done: false });
-export const play = (r: Runner, f: Fighter, held = false, o?: Fighter): number => {
+export const play = (r: Runner, f: Fighter, held = false, o?: Fighter, ready = false): number => {
   if (held) return encode(f, r.i < r.plan.length ? r.plan[r.i].dir : 1, 0);
   for (;;) {
     if (r.i >= r.plan.length) { r.done = true; return encode(f, 1, 0); }
@@ -62,7 +68,7 @@ export const play = (r: Runner, f: Fighter, held = false, o?: Fighter): number =
       const d = Math.abs(o.x - f.x), back = o.drag === 0 && (o.x - f.x) * o.vx < 0;
       if (r.wait++ > 90) { r.done = true; return encode(f, 1, 0); }
       if (!back || d > NEAR[f.ch] * U || o.y + o.vy * 6 > (f.ch !== 1 ? 230 : 190) * U) return encode(f, back && d > 260 * U ? 6 : 5, 0);
-      r.plan = PICK[f.ch]; r.i = 0; r.t = 0; r.wait = 0; continue;
+      r.plan = ready ? SUPER : PICK[f.ch][(o.hp + f.hp * 3 + f.combo) % PICK[f.ch].length]; r.i = 0; r.t = 0; r.wait = 0; continue;
     }
     if (b.until && r.t > 0) { if (f.st === S.BLOCK) r.wait = 1; else if (r.wait) { r.wait = 0; r.i++; r.t = 0; continue; } }
     if (r.t < b.n) { r.t++; return encode(f, b.dir, b.until ? (f.st === S.BLOCK && f.struck === 0 && f.t > 1 ? b.btn : 0) : r.t <= 2 ? b.btn : 0); }
@@ -86,7 +92,7 @@ const value = (w: World, me: number, h0: number, g0: number, blind: boolean): nu
   if (f.st === S.ATK) { const m = moveOf(f)!; if (!f.contact && f.t >= m.s) v -= 9; }
   const wall = Math.min(f.x - STAGE.left, STAGE.right - f.x) / U; if (wall < 90) v -= (90 - wall) / 7;
   const ideal = CAST[f.ch].moves[2].box[1] + 30; v -= Math.abs(d - ideal) * 0.02;
-  if (!blind) { if (superReady(w, f)) v += o.st === S.HIT || o.st === S.AIRHIT ? 10 : 3; if (f.setT > 0) v += 9; if (o.setT > 0) v -= 9; }
+  if (!blind) { if (superReady(w, f)) v += o.st === S.HIT || o.st === S.AIRHIT ? 18 : 7; if (f.setT > 0) v += 9; if (o.setT > 0) v -= 9; }
   return v;
 };
 export const evaluate = (belief: World, me: number, plan: Beat[], foes: Beat[][], depth: number, blind: boolean): number => {
@@ -95,7 +101,7 @@ export const evaluate = (belief: World, me: number, plan: Beat[], foes: Beat[][]
     const w = cloneWorld(belief); if (blind) w.rules |= 1;
     w.stop = 0; w.freeze = 0;
     const h0 = w.p[me].hp, g0 = w.p[1 - me].hp, a = runner(plan), b = runner(foe);
-    for (let k = 0; k < depth || (k < depth * 3 && !a.done && w.p[me].combo > 1 && (w.p[1 - me].st === S.HIT || w.p[1 - me].st === S.AIRHIT)); k++) { const mine = play(a, w.p[me], w.stop > 0 || w.freeze > 0, w.p[1 - me]), other = play(b, w.p[1 - me], w.stop > 0 || w.freeze > 0, w.p[me]); if (me === 0) step(w, mine, other); else step(w, other, mine); }
+    for (let k = 0; k < depth || (k < depth * 3 && !a.done && w.p[me].combo > 1 && (w.p[1 - me].st === S.HIT || w.p[1 - me].st === S.AIRHIT)); k++) { const mine = play(a, w.p[me], w.stop > 0 || w.freeze > 0, w.p[1 - me], superReady(w, w.p[me])), other = play(b, w.p[1 - me], w.stop > 0 || w.freeze > 0, w.p[me], superReady(w, w.p[1 - me])); if (me === 0) step(w, mine, other); else step(w, other, mine); }
     const v = value(w, me, h0, g0, blind); total += v; worst = Math.min(worst, v);
   }
   return (total / foes.length) * 0.72 + worst * 0.28;
@@ -158,7 +164,7 @@ export const createCpu = (me: number, seed: number, style: Style): Cpu => {
       think--;
       const ready = f.st === S.FREE || f.st === S.BLOCK || f.st === S.RISE;
       if (ready && w.stop === 0 && (run.done || (think <= 0 && (name === "wait" || name === "guard" || name === "low" || name === "fwd" || name === "back")))) { const worth = w.p[me].hp - w.p[1 - me].hp; if (style.learn && tried) for (const k of Object.keys(memory)) if (k !== tried) memory[k] *= 0.985; if (style.learn && tried) memory[tried] = (memory[tried] ?? 0) * 0.72 + Math.max(-90, Math.min(90, worth - mark)) * 0.28; name = choose(w); mark = worth; tried = name; run = runner(planOf(f.ch, name)); think = style.think + (r() % 5); }
-      return play(run, f, w.stop > 0 || w.freeze > 0, w.p[1 - me]);
+      return play(run, f, w.stop > 0 || w.freeze > 0, w.p[1 - me], !style.ban?.includes("sup") && superReady(w, f));
     },
   };
 };

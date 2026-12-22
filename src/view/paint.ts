@@ -122,7 +122,7 @@ const brunn: Paint = (pen, j, d, w) => {
   if (veiled(j, 23)) { arms(); crown(); } else { crown(); arms(); }
 };
 const tecka: Paint = (pen, j, d, w) => {
-  const dk = d.main.map((v) => v * 0.74) as unknown as Rgb, s1 = w.scarfA.p, s2 = w.scarfB.p, C = (x: number, y: number) => at(j.chest, x, y, j.lean);
+  const dk = d.main.map((v) => v * 0.74) as unknown as Rgb, lying = Math.abs(j.lean) > 1.05 && pen.w(j.chest)[1] < 60, lay = (q: readonly (readonly [number, number])[], k: number): V[] => q.map((v, i) => (lying ? [q[0][0] + (v[0] - q[0][0]) * k, v[1] + (i ? 5 + Math.sin(i * 1.7 + k * 9) * 8 : 0)] : [v[0], v[1]])), s1 = lay(w.scarfA.p, 0.6), s2 = lay(w.scarfB.p, 0.34), C = (x: number, y: number) => at(j.chest, x, y, j.lean);
   let g = pen.group(); g.raw(s2 as unknown as V[], [5, 6, 6.5, 6.5, 7, 7.5], d.accent, true, false); g.done(1.8);
   const br: V = C(-27, 6), ra = j.lean + 0.5; g = pen.group(); g.limb([C(12, -46), br], [2.1, 2.1], WOOD); g.done(1.6); g = pen.group(); const star: V[] = []; for (let i = 0; i < 26; i++) { const a = (i / 26) * Math.PI * 2, r = i % 2 ? 19 : 13; star.push(at(br, Math.cos(a) * r, Math.sin(a) * r * 0.86, ra)); } g.form(star, SOOT, 0, 1); g.done(1.4); pen.line([add(br, -1, 0), add(br, 1, 0)], [3.6, 3.6], d.sub);
   g = pen.group(); g.limb(seg3(j.shF, j.elF, j.haF), [6.8, 6.4, 5.6, 5.6, 4.6], dk); g.done(1.9); g = pen.group(); let r = fist(g, j.haF, j.elF, 5.8, d.skin); g.done(1.6); r();
@@ -178,7 +178,8 @@ const hang = (ch: number, pen: Pen, j: Joints, w: Wear, air: number): [Chain, V,
   const f = pen.f, W = pen.w, d = (x: number, y: number, open = 0): V => { const r = rot(x, y, j.lean * 0.35 - open * air); return [r[0] * f, r[1]]; };
   if (ch === 0) return [[w.coatB, W(at(j.pelvis, -7, 4, j.lean)), d(-0.42, -0.9, 0.7), 0, 0.55], [w.coatM, W(at(j.pelvis, 0, 3, j.lean)), d(-0.04, -1, 0.35), 0, 0.5], [w.coatF, W(at(j.pelvis, 8, 4, j.lean)), d(0.3, -0.95, -0.25), 0, 0.5], [w.hair, W(at(j.head, -14, -4, j.hang)), d(-0.4, -0.9, 0.9), 0, 0.8]];
   if (ch === 1) return [[w.towel, W(at(j.chest, -24, 10, j.lean)), d(-0.3, -0.95, 0.5), 0, 0.7]];
-  if (ch === 2) return [[w.scarfA, W(at(j.chest, -9, 9, j.lean)), d(-0.95, -0.12, 0.3), -f * 0.16, 0.7], [w.scarfB, W(at(j.chest, -7, 11, j.lean)), d(-0.85, 0.12, 0.3), -f * 0.13, 0.7], [w.hair, W(at(j.head, -8, 7, j.hang)), d(-1, 0), 0, 0.5]];
+  const flat = Math.abs(j.lean) > 0.9 && pen.w(j.chest)[1] < 50;
+  if (ch === 2) return [[w.scarfA, W(at(j.chest, -9, 9, j.lean)), flat ? [-f * 0.3, -0.5] : d(-0.95, -0.12, 0.3), flat ? 0 : -f * 0.16, flat ? 1.6 : 0.7], [w.scarfB, W(at(j.chest, -7, 11, j.lean)), flat ? [f * 0.2, -0.6] : d(-0.85, 0.12, 0.3), flat ? 0 : -f * 0.13, flat ? 1.6 : 0.7], [w.hair, W(at(j.head, -8, 7, j.hang)), d(-1, 0), 0, 0.5]];
   return [[w.tailA, W(at(j.pelvis, -7, 6, j.lean)), d(-0.3, -0.95, 0.8), 0, 0.55], [w.tailB, W(at(j.pelvis, -2, 6, j.lean)), d(-0.12, -1, 0.5), 0, 0.5], [w.cuffN, W(mixV(j.elN, j.haN, 0.86)), [0, -1], 0, 0.8], [w.cuffF, W(mixV(j.elF, j.haF, 0.86)), [0, -1], 0, 0.8]];
 };
 export const stepWear = (ch: number, pen: Pen, j: Joints, w: Wear, wind: number, air: number, held: boolean) => { for (const [c, a, d, own, lim] of hang(ch, pen, j, w, air)) if (held) c.carry(a); else c.step(a, d, wind * 0.1 + own, 3, lim); };

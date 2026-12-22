@@ -246,7 +246,11 @@ const move = (w: World, i: number) => {
 export const flung = (f: Fighter) => f.st === S.AIRHIT && f.drag > 0 && f.dragV === 0;
 const separate = (w: World) => {
   const [a, b] = w.p;
-  if (a.st === S.THROWN || b.st === S.THROWN || a.st === S.DOWN || b.st === S.DOWN) return;
+  if (a.st === S.THROWN || b.st === S.THROWN) return;
+  for (const [f, o] of [[a, b], [b, a]]) if (o.st === S.DOWN) {
+    const room = (castOf(f).width + castOf(o).width + RULE.lying) * U, gap = f.x - o.x, dir = sign(gap) || -f.face; if (f.y > 0 || f.st === S.DOWN || f.st === S.AIRHIT || Math.abs(gap) >= room) return;
+    f.x = clamp(f.x + dir * Math.min(900, room - Math.abs(gap)), STAGE.left, STAGE.right); return;
+  }
   if (flung(a) || flung(b)) return;
   const ma = moveOf(a), mb = moveOf(b);
   if (ma?.slot === "6C" && a.ch === 2 && a.st === S.ATK) return;
@@ -383,7 +387,7 @@ const tether = (w: World, x0: number, x1: number) => {
       for (const i of [0, 1]) { const f = w.p[i]; f.x = clamp(f.x + toward(w, i) * idiv(k * g[i], s), STAGE.left, STAGE.right); }
     }
   }
-  const tight = w.rope - ropeSpan(w) < ROPE.near; w.hot = clamp(w.hot + (tight ? 1 : -3), 0, ROPE.hotMax);
+  const tight = w.rope - ropeSpan(w) < ROPE.near; w.hot = clamp(w.hot + (tight ? 1 : -2), 0, ROPE.hotMax);
   if (w.hot === ROPE.hot && tight) emit(w, "reel", -1, idiv(w.p[0].x + w.p[1].x, 2), 100 * U, 0, 3, "rope", "hot");
 };
 const nextRound = (w: World) => {

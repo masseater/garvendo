@@ -26,7 +26,6 @@ export class Rope {
     for (let n = 0; n < 2; n++) for (let i = 1; i < line.length - 1; i++) { const p = line[i - 1], q = line[i + 1], c = line[i]; line[i] = [c[0] * 0.5 + (p[0] + q[0]) * 0.25, c[1] * 0.5 + (p[1] + q[1]) * 0.25]; }
     if (shock > 0) { const j = line.map(([x, y], i): V => [x, y + r(i * 3 + Math.floor(clock / 2) * 11) * 20 * shock]); stroke(m, j, j.map((_, i) => (10 + r(i) * 9) * shock + 4), INK, MAT.FLAT, 1); stroke(m, j, j.map((_, i) => (6.5 + r(i) * 7) * shock + 2), LAMP_C, MAT.FLAT, 1); stroke(m, line, w(2.6 * shock + 1), PAPER, MAT.FLAT, 1); return; }
     const hot = Math.max(0, Math.min(1, heat)), c: Rgb = [HEMP[0] + (RUST[0] - HEMP[0]) * hot, HEMP[1] + (RUST[1] - HEMP[1]) * hot, HEMP[2] + (RUST[2] - HEMP[2]) * hot];
-    if (hot >= 1) stroke(m, line, w(11 + Math.sin(clock * 0.3) * 1.5), LAMP_C, MAT.FLAT, 2);
     const thin = 1 - hot * 0.22; stroke(m, line, line.map((_, i) => (7.4 + Math.sin(i * 1.3) * 0.5) * thin), INK, MAT.FLAT, 2); stroke(m, line, line.map((_, i) => (4.9 + Math.sin(i * 1.3) * 0.5) * thin), c, MAT.FLAT, 2);
     Rope.twist(m, line, hot > 0.6 ? INK : DARK);
     if (hot > 0.5) for (let k = 0; k < 7; k++) { const i = 2 + Math.floor((r(k * 7) + 0.5) * (line.length - 4)), [x, y] = line[i], s = r(k) > 0 ? 1 : -1; stroke(m, [[x, y + s * 4], [x + r(k + 3) * 18, y + s * (12 + r(k + 9) * 8)]], [1.8, 0.4], INK, MAT.FLAT, 1); }
