@@ -15,3 +15,8 @@ for (const [a, me] of CAST.entries()) for (const [b, foe] of CAST.entries()) {
   it(`${me.name} が離れて踏み込んだ ${foe.name} を引くと、手元まで引きずる`, () => { const r = pull(a, b, 340, 0, true); expect(r.notes[0]).toBe("tug:haul"); expect(r.far).toBe(0); expect((r.w.p[1].x - r.w.p[0].x) / U).toBeLessThan(260); });
   it(`${me.name} が立っている ${foe.name} を引いても、${foe.name} は${me.heavy ? "引きずられるだけ" : "動かない"}`, () => { const r = pull(a, b, 340, 0); expect(r.notes[0]).toBe(me.heavy ? "tug:drag" : "tug:self"); });
 }
+for (const [a, me] of CAST.entries()) it(`${me.name} が飛んでいる相手を続けて引けるのは2回まで`, () => {
+  const w = arena(a, 2, 150), q = w.p[1]; q.st = S.AIR; q.y = 60 * U; q.vy = 400; let hauls = 0;
+  for (let k = 0; k < 400; k++) { if (q.st === S.AIRHIT && q.y < 60 * U) { q.y = 200 * U; q.vy = 0; } step(w, press(w, "5E", w.p[0].st === S.FREE && k % 3 === 0), 0); hauls += w.ev.filter((e) => e.k === "tug" && e.note === "haul").length; }
+  expect(hauls).toBe(2);
+});

@@ -112,7 +112,7 @@ const fresh = (w: World, i: number) => { const f = w.p[i], o = w.p[1 - i]; if (o
 const spot = (w: World, i: number) => { const f = w.p[i], o = w.p[1 - i], dir = o.x >= f.x ? 1 : -1, front = f.x + dir * ((castOf(f).width + castOf(o).width) * U + ROPE.gap); return f.setT > 0 && (f.setX - f.x) * dir > 0 ? f.setX : front; };
 const haul = (w: World, i: number, extra: number) => {
   const f = w.p[i], o = w.p[1 - i]; fresh(w, i);
-  if (o.launched >= RULE.juggleMax) return;
+  if (o.launched >= RULE.juggleMax || f.tugs >= RULE.tugs) return;
   let need = clamp(spot(w, i), STAGE.left, STAGE.right) - o.x; if (sign(need) !== toward(w, 1 - i)) need = 0; if (castOf(o).heavy) need = idiv(need * 7, 10);
   f.combo++; f.contact = 2; f.tugs++;
   const dmg = Math.max(1, idiv(ROPE.dmg * RULE.scale[Math.min(f.combo - 1, RULE.scale.length - 1)], 100)), flying = o.y > 0;

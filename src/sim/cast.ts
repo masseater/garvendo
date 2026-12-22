@@ -13,26 +13,26 @@ const toss = (name: string, dmg: number, reach = 92): Spec => ({ name, s: 5, a: 
 
 export const CAST: Cast[] = [
   {
-    id: "odel", name: "オデル", title: "灯台守", height: 212, crouch: 132, width: 34, hp: 1030, walkF: 280, walkB: 250, dash: 720, dashT: 19, back: 640, backT: 23, jumpV: 1560, jumpX: 430,
+    id: "odel", name: "オデル", title: "灯台守", height: 212, crouch: 132, width: 34, hp: 1050, walkF: 280, walkB: 250, dash: 720, dashT: 19, back: 640, backT: 23, jumpV: 1560, jumpX: 430,
     moves: build({
       "5A": { name: "柄打ち", s: 7, a: 3, r: 12, box: [10, 128, 116, 172], dmg: 34, onHit: 4, onBlock: -2, level: "mid", push: 520, stop: 7, firm: true, chain: ["2A", "5B", "2B", "6B", ...SPECIALS] },
       "2A": { name: "石突き", s: 7, a: 3, r: 10, box: [10, 132, 4, 50], dmg: 30, onHit: 3, onBlock: -3, level: "low", push: 460, stop: 6, firm: true, low: true, chain: ["5B", "2B", ...SPECIALS] },
-      "5B": { name: "長突き", s: 12, a: 4, r: 22, box: [20, 172, 128, 166], dmg: 70, onHit: 2, onBlock: -8, level: "mid", push: 900, stop: 11, chain: SPECIALS, onlyHit: ["6B"] },
+      "5B": { name: "長突き", s: 12, a: 4, r: 22, box: [20, 172, 108, 166], dmg: 70, onHit: 2, onBlock: -8, level: "mid", push: 900, stop: 11, chain: SPECIALS, onlyHit: ["6B"] },
       "2B": { name: "足払い", s: 11, a: 4, r: 23, box: [20, 200, 0, 32], dmg: 66, onHit: 0, onBlock: -9, level: "low", push: 720, stop: 10, low: true, down: true },
       "6B": { name: "打ち下ろし", s: 22, a: 4, r: 19, box: [16, 204, 20, 200], dmg: 72, onHit: 4, onBlock: -9, level: "over", push: 640, stop: 11, go: [[8, 20, 260]], onlyHit: SPECIALS },
       jA: { name: "空中柄打ち", s: 6, a: 6, r: 10, box: [0, 132, -6, 104], dmg: 36, onHit: 10, onBlock: 4, level: "over", push: 460, stop: 7 },
       jB: { name: "空中薙ぎ", s: 10, a: 5, r: 16, box: [0, 176, -24, 104], dmg: 50, onHit: 13, onBlock: 6, level: "over", push: 620, stop: 10 },
-      T: toss("鉤投げ", 110),
-      "5C": { name: "一本突き", s: 17, a: 5, r: 24, box: [20, 234, 148, 186], dmg: 70, onHit: 2, onBlock: -9, level: "mid", push: 1100, stop: 12, blow: [1500, 820] },
-      "6C": { name: "波越え", s: 18, a: 6, r: 20, box: [10, 200, 70, 134], dmg: 60, onHit: 2, onBlock: -11, level: "mid", push: 820, stop: 11, go: [[7, 20, 900]] },
-      "2C": { name: "跳ね上げ", s: 8, a: 8, r: 27, box: [-10, 112, 90, 330], dmg: 74, onHit: 0, onBlock: -18, level: "mid", push: 500, stop: 12, launch: [150, 1500], airInv: [1, 14] },
-      "4C": { name: "縄払い", s: 20, a: 4, r: 28, box: [10, 150, 0, 60], dmg: 56, onHit: 3, onBlock: -8, level: "low", push: 300, stop: 9, line: "flat", firm: true },
-      SP: { name: "大時化", s: 11, a: 12, r: 38, box: [20, 340, 70, 200], dmg: 62, line: "any", hits: 3, gap: 4, onHit: 0, onBlock: -24, level: "mid", push: 700, stop: 8, down: true, inv: [1, 12], freeze: 42 },
+      T: toss("鉤投げ", 126),
+      "5C": { name: "一本突き", s: 17, a: 5, r: 24, box: [20, 234, 126, 186], dmg: 84, onHit: 2, onBlock: -9, level: "mid", push: 1100, stop: 12, blow: [1500, 820] },
+      "6C": { name: "波越え", s: 18, a: 6, r: 24, box: [10, 200, 70, 134], dmg: 48, onHit: 2, onBlock: -11, level: "mid", push: 820, stop: 11, go: [[7, 20, 900]] },
+      "2C": { name: "跳ね上げ", s: 8, a: 8, r: 27, box: [-10, 112, 90, 330], dmg: 86, onHit: 0, onBlock: -18, level: "mid", push: 500, stop: 12, launch: [150, 1500], airInv: [1, 14] },
+      "4C": { name: "縄払い", s: 20, a: 4, r: 28, box: [10, 150, 0, 60], dmg: 66, onHit: 3, onBlock: -8, level: "low", push: 300, stop: 9, line: "flat", firm: true },
+      SP: { name: "大時化", s: 11, a: 12, r: 38, box: [20, 340, 70, 200], dmg: 70, line: "any", hits: 3, gap: 4, onHit: 0, onBlock: -24, level: "mid", push: 700, stop: 8, down: true, inv: [1, 12], freeze: 42 },
       "5E": tug("引く", "pull"), "6E": tug("波打ち", "wave", 10, 20), "4E": tug("巻き取る", "reel", 6, 15),
     }),
   },
   {
-    id: "brunn", name: "ブルン", title: "石炭夫", height: 206, crouch: 146, width: 46, hp: 1200, heavy: true, walkF: 300, walkB: 215, dash: 640, dashT: 21, back: 520, backT: 25, jumpV: 1500, jumpX: 340,
+    id: "brunn", name: "ブルン", title: "石炭夫", height: 206, crouch: 146, width: 46, hp: 1190, heavy: true, walkF: 300, walkB: 215, dash: 640, dashT: 21, back: 520, backT: 25, jumpV: 1500, jumpX: 340,
     moves: build({
       "5A": { name: "平手", s: 6, a: 3, r: 12, box: [10, 130, 110, 164], dmg: 40, onHit: 4, onBlock: -2, level: "mid", push: 480, stop: 8, firm: true, chain: ["2A", "5B", "6B", ...SPECIALS] },
       "2A": { name: "膝裏", s: 7, a: 3, r: 11, box: [10, 134, 4, 54], dmg: 36, onHit: 3, onBlock: -2, level: "low", push: 420, stop: 7, firm: true, low: true, chain: ["5B", "2B", ...SPECIALS] },
@@ -55,7 +55,7 @@ export const CAST: Cast[] = [
     moves: build({
       "5A": { name: "小突き", s: 5, a: 3, r: 10, box: [6, 94, 90, 128], dmg: 30, onHit: 5, onBlock: -2, level: "mid", push: 560, stop: 6, firm: true, chain: ["2A", "5B", "2B", "6B", ...SPECIALS] },
       "2A": { name: "足先", s: 5, a: 3, r: 9, box: [6, 98, 0, 28], dmg: 24, onHit: 4, onBlock: -1, level: "low", push: 380, stop: 6, firm: true, low: true, chain: ["2A", "5B", "2B", "6B", ...SPECIALS] },
-      "5B": { name: "回し蹴り", s: 9, a: 4, r: 18, box: [6, 124, 86, 136], dmg: 64, onHit: 4, onBlock: -6, level: "mid", push: 760, stop: 10, chain: SPECIALS, onlyHit: ["6B"] },
+      "5B": { name: "回し蹴り", s: 9, a: 4, r: 18, box: [6, 124, 86, 136], dmg: 61, onHit: 4, onBlock: -6, level: "mid", push: 760, stop: 10, chain: SPECIALS, onlyHit: ["6B"] },
       "2B": { name: "滑り払い", s: 9, a: 4, r: 21, box: [6, 124, 0, 30], dmg: 56, onHit: 0, onBlock: -9, level: "low", push: 620, stop: 9, low: true, down: true, go: [[4, 12, 300]] },
       "6B": { name: "踵落とし", s: 21, a: 4, r: 16, box: [0, 114, 10, 160], dmg: 58, onHit: 4, onBlock: -8, level: "over", push: 460, stop: 10, go: [[5, 17, 460]], onlyHit: SPECIALS },
       jA: { name: "空中膝", s: 5, a: 8, r: 8, box: [-8, 60, -10, 50], dmg: 32, onHit: 11, onBlock: 5, level: "over", push: 340, stop: 7 },
@@ -70,7 +70,7 @@ export const CAST: Cast[] = [
     }),
   },
   {
-    id: "savo", name: "サヴォ", title: "人形遣い", height: 198, crouch: 122, width: 28, hp: 980, walkF: 330, walkB: 300, dash: 840, dashT: 19, back: 740, backT: 23, jumpV: 1540, jumpX: 420,
+    id: "savo", name: "サヴォ", title: "人形遣い", height: 198, crouch: 122, width: 28, hp: 1000, walkF: 330, walkB: 300, dash: 840, dashT: 19, back: 740, backT: 23, jumpV: 1540, jumpX: 420,
     moves: build({
       "5A": { name: "指弾き", s: 5, a: 3, r: 9, box: [10, 122, 104, 156], dmg: 40, onHit: 4, onBlock: -1, level: "mid", push: 460, stop: 7, firm: true, chain: ["2A", "5B", "2B", "6B", ...SPECIALS] },
       "2A": { name: "袖払い", s: 6, a: 3, r: 10, box: [10, 132, 2, 48], dmg: 33, onHit: 3, onBlock: -2, level: "low", push: 430, stop: 6, firm: true, low: true, chain: ["5B", "2B", ...SPECIALS] },

@@ -1,14 +1,14 @@
 import { CAST } from "./cast.ts";
 import { RULE, STAGE, U } from "../tuning.ts";
 import { IN, PHASE, S, type Fighter, type World } from "./types.ts";
-import { castOf, cloneWorld, moveOf, step, superReady, tied, totalOf } from "./world.ts";
+import { castOf, cloneWorld, moveOf, planted, step, superReady, tied, totalOf } from "./world.ts";
 
 export type Rand = () => number;
 export const random = (seed: number): Rand => {
   let s = seed | 0;
   return () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return (t ^ (t >>> 14)) >>> 0; };
 };
-type Beat = { dir: number; btn: number; n: number; link: boolean; sure?: boolean; until?: boolean; fly?: boolean };
+type Beat = { dir: number; btn: number; n: number; link: boolean; sure?: boolean; until?: boolean; fly?: boolean; snare?: boolean; reach?: number };
 const BTN: Record<string, number> = { A: IN.A, B: IN.B, C: IN.C, E: IN.E, T: IN.A | IN.B, S: IN.C | IN.E };
 export const parse = (s: string): Beat[] => s.split(" ").map((tok) => {
   if (tok === "~") return { dir: 1, btn: 0, n: 44, link: false, until: true };
@@ -70,6 +70,8 @@ export const play = (r: Runner, f: Fighter, held = false, o?: Fighter, ready = f
       if (!back || d > NEAR[f.ch] * U || o.y + o.vy * 6 > (f.ch !== 1 ? 230 : 190) * U) return encode(f, back && d > 260 * U ? 6 : 5, 0);
       r.plan = ready && f.ch !== 1 ? SUPER : PICK[f.ch][(o.hp + f.hp * 3 + f.combo) % PICK[f.ch].length]; r.i = 0; r.t = 0; r.wait = 0; continue;
     }
+    if (b.snare && o && (o.y > 0 || (!planted(o) && o.t >= 6))) { r.i++; r.t = 0; continue; }
+    if (b.reach && o && Math.abs(o.x - f.x) <= b.reach) { r.i++; r.t = 0; continue; }
     if (b.until && r.t > 0) { if (f.st === S.BLOCK) r.wait = 1; else if (r.wait) { r.wait = 0; r.i++; r.t = 0; continue; } }
     if (r.t < b.n) { r.t++; return encode(f, b.dir, b.until ? (f.st === S.BLOCK && f.struck === 0 && f.t > 1 ? b.btn : 0) : r.t <= 2 ? b.btn : 0); }
     r.i++; r.t = 0;
@@ -95,12 +97,14 @@ const value = (w: World, me: number, h0: number, g0: number, blind: boolean): nu
   if (!blind) { if (superReady(w, f)) v += o.st === S.HIT || o.st === S.AIRHIT ? 18 : 7; if (f.setT > 0) v += 9; if (o.setT > 0) v -= 9; }
   return v;
 };
-export const evaluate = (belief: World, me: number, plan: Beat[], foes: Beat[][], depth: number, blind: boolean): number => {
+type Foe = Beat[] & { lead?: { mv: number; t: number } };
+export const evaluate = (belief: World, me: number, plan: Beat[], foes: Foe[], depth: number, blind: boolean): number => {
   let total = 0, worst = 1e9;
   for (const foe of foes) {
     const w = cloneWorld(belief); if (blind) w.rules |= 1;
     w.stop = 0; w.freeze = 0;
-    const h0 = w.p[me].hp, g0 = w.p[1 - me].hp, a = runner(plan), b = runner(foe);
+    const h0 = w.p[me].hp, g0 = w.p[1 - me].hp, a = runner(plan), b = runner(foe), q = w.p[1 - me];
+    if (foe.lead && q.st === S.FREE) { q.st = S.ATK; q.mv = foe.lead.mv; q.t = foe.lead.t; q.struck = 0; q.contact = 0; b.i = 1; }
     for (let k = 0; k < depth || (k < depth * 3 && !a.done && w.p[me].combo > 1 && (w.p[1 - me].st === S.HIT || w.p[1 - me].st === S.AIRHIT)); k++) { const mine = play(a, w.p[me], w.stop > 0 || w.freeze > 0, w.p[1 - me], superReady(w, w.p[me])), other = play(b, w.p[1 - me], w.stop > 0 || w.freeze > 0, w.p[me], superReady(w, w.p[1 - me])); if (me === 0) step(w, mine, other); else step(w, other, mine); }
     const v = value(w, me, h0, g0, blind); total += v; worst = Math.min(worst, v);
   }
@@ -121,7 +125,10 @@ const expect = (o: Fighter, n: number): Fighter => {
   else if (f.st === S.DASH || f.st === S.BACKDASH || f.st === S.FREE) f.x += f.vx * Math.min(n, 8);
   f.x = Math.max(STAGE.left, Math.min(STAGE.right, f.x)); return f;
 };
+const slack = (o: Fighter, n: number) => { const m = moveOf(o); return o.y > 0 ? 0 : o.st === S.FREE ? o.t + n : m && o.st === S.ATK ? o.t + n - totalOf(m) : o.st === S.HIT || o.st === S.BLOCK ? o.t + n - o.stun : 0; };
 const later = (r: Rand, plan: Beat[], n = [0, 0, 0, 5, 10, 16][r() % 6]): Beat[] => { return n ? [{ dir: [5, 6, 1, 6][r() % 4], btn: 0, n, link: false }, ...plan] : plan; };
+const LEAD: Record<string, string> = { jab: "5A", lowjab: "2A", poke: "5B", sweep: "2B", over: "6B", throw: "T", c5: "5C", c6: "6C", c4: "4C" };
+const SNARE: Beat[] = [{ dir: 1, btn: 0, n: 90, link: false, snare: true }, { dir: 5, btn: IN.E, n: 4, link: false }, { dir: 1, btn: 0, n: 24, link: false }];
 export type Cpu = { next: (w: World) => number; last: () => string };
 export const createCpu = (me: number, seed: number, style: Style): Cpu => {
   const r = random(seed), pct = () => r() % 100, seen: World[] = [];
@@ -133,7 +140,7 @@ export const createCpu = (me: number, seed: number, style: Style): Cpu => {
     const sit = situationOf(belief, me);
     if (!style.only && w.p[1 - me].st !== S.AIRHIT && belief.p[1 - me].st === S.DOWN && belief.p[1 - me].t < 14) return !style.blind && tied(w) && sit !== "near" && pct() < 55 ? "reel" : Math.abs(w.p[0].x - w.p[1].x) > 190 * U ? "fwd" : "low";
     if (!style.only) for (const h of style.habits) if (h.situation === sit && pct() < h.rate) return h.plan;
-    const foeCh = w.p[1 - me].ch, mine = w.p[me].ch, foes: Beat[][] = [], recall = (n: string) => { if (!style.learn || foeSeen.length < 3 || pct() > 70) return later(r, planOf(foeCh, n)); const q = foeSeen[r() % foeSeen.length]; return later(r, planOf(foeCh, q.plan), Math.max(0, q.wait + (r() % 3) - 1)); };
+    const foeCh = w.p[1 - me].ch, mine = w.p[me].ch, free = slack(old.p[1 - me], seen.length - 1), foes: Foe[] = [], recall = (n: string): Foe => { if (!style.learn || foeSeen.length < 3 || pct() > 70) return later(r, planOf(foeCh, n)); const q = foeSeen[r() % foeSeen.length]; if (foeSeen.filter((x) => x.plan === q.plan).length * 3 > foeSeen.length) { if (q.plan === "tug") return SNARE; const m = CAST[foeCh].moves.find((x) => x.slot === LEAD[q.plan]); if (m && free > q.wait) return Object.assign([...planOf(foeCh, q.plan)], { lead: { mv: CAST[foeCh].moves.indexOf(m), t: (free - q.wait) % totalOf(m) } }); if (m) return [{ dir: 5, btn: 0, n: 60, link: false, reach: (m.box[1] + 24) * U }, ...planOf(foeCh, q.plan)]; } return later(r, planOf(foeCh, q.plan), Math.max(0, q.wait + (r() % 3) - 1)); };
     const om = moveOf(old.p[1 - me]), chasing = !!om?.chain && old.p[1 - me].st === S.ATK && old.p[1 - me].contact > 0;
     const guess = (i: number) => chasing && i % 2 === 0 ? PLANS[["strB", "strC", "strT"][(i >> 1) % 3]] : recall(FOES[r() % FOES.length]);
     for (let i = 0; i < style.samples; i++) foes.push(guess(i));
