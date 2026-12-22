@@ -66,7 +66,7 @@ const value = (w: World, me: number, h0: number, g0: number, blind: boolean): nu
   if (f.st === S.ATK) { const m = moveOf(f)!; if (!f.contact && f.t >= m.s) v -= 9; }
   const wall = Math.min(f.x - STAGE.left, STAGE.right - f.x) / U; if (wall < 90) v -= (90 - wall) / 7;
   const ideal = CAST[f.ch].moves[2].box[1] + 30; v -= Math.abs(d - ideal) * 0.02;
-  if (!blind) { v += Math.max(-22, Math.min(22, (threat(w, f, o) - threat(w, o, f)) * 0.075)); if (superReady(w, f)) v += 4; if (superReady(w, o)) v -= 4; if (f.setT > 0) v += 7; }
+  if (!blind) { v += Math.max(-22, Math.min(22, (threat(w, f, o) - threat(w, o, f)) * 0.075)); if (superReady(w, f)) v += 4; if (superReady(w, o)) v -= 4; if (f.setT > 0) v += 15; }
   return v;
 };
 export const evaluate = (belief: World, me: number, plan: Beat[], foes: Beat[][], depth: number, blind: boolean): number => {
@@ -89,7 +89,7 @@ export const situationOf = (w: World, me: number): Habit["situation"] | "mid" =>
 export type Cpu = { next: (w: World) => number; last: () => string };
 export const createCpu = (me: number, seed: number, style: Style): Cpu => {
   const r = random(seed), pct = () => r() % 100, seen: World[] = [];
-  let run = runner(PLANS.wait), name = "wait", think = 0, foeSeen: string[] = [], lastFoe = -1;
+  let run = runner(PLANS.wait), name = "wait", think = 0, foeSeen: string[] = [], lastFoe = -1, mark = 0, tried = ""; const memory: Record<string, number> = {};
   const names = (style.only ?? PLAN_NAMES).filter((n) => !(style.blind && SYSTEM.has(n)) && !style.ban?.includes(n));
   const choose = (w: World) => {
     const old = seen[0], belief = cloneWorld(w); belief.p[1 - me] = { ...old.p[1 - me] };
@@ -103,7 +103,7 @@ export const createCpu = (me: number, seed: number, style: Style): Cpu => {
     let best = names[0], bv = -1e9;
     for (const n of pool) {
       if (n === "sup" && !superReady(w, w.p[me])) continue;
-      const v = evaluate(belief, me, PLANS[n], foes, style.depth, style.blind ?? false) + (pct() / 100) * style.noise;
+      const v = evaluate(belief, me, PLANS[n], foes, style.depth, style.blind ?? false) + (pct() / 100) * style.noise + (style.learn ? (memory[n] ?? 0) * 0.55 : 0);
       if (v > bv) { bv = v; best = n; }
     }
     if ((best === "guard" || best === "low") && pct() < style.guardMiss) best = best === "low" ? "guard" : "wait";
@@ -112,14 +112,14 @@ export const createCpu = (me: number, seed: number, style: Style): Cpu => {
   return {
     last: () => name,
     next: (w) => {
-      if (w.phase !== PHASE.FIGHT) { seen.length = 0; return 0; }
+      if (w.phase !== PHASE.FIGHT) { seen.length = 0; tried = ""; return 0; }
       if (w.stop === 0 && w.freeze === 0) { seen.push(cloneWorld(w)); if (seen.length > style.delay) seen.shift(); } else if (seen.length === 0) seen.push(cloneWorld(w));
       const f = w.p[me], om = moveOf(seen[0].p[1 - me]);
       if (style.learn && om && seen[0].p[1 - me].mv !== lastFoe) { const map: Record<string, string> = { "5A": "jab", "2A": "lowjab", "5B": "poke", "2B": "sweep", "6B": "over", T: "throw", jB: "jumpB", jA: "jumpA", "5C": "c5", "6C": "c6", "2C": "c2", "4C": "c4", SP: "sup", "5E": "gustL", "6E": "gustF", "4E": "gustB" }; foeSeen.push(map[om.slot]); if (foeSeen.length > 40) foeSeen = foeSeen.slice(-40); }
       lastFoe = seen[0].p[1 - me].mv;
       think--;
       const ready = f.st === S.FREE || f.st === S.BLOCK || f.st === S.RISE;
-      if (ready && w.stop === 0 && (run.done || (think <= 0 && (name === "wait" || name === "guard" || name === "low" || name === "fwd" || name === "back")))) { name = choose(w); run = runner(PLANS[name]); think = style.think + (r() % 5); }
+      if (ready && w.stop === 0 && (run.done || (think <= 0 && (name === "wait" || name === "guard" || name === "low" || name === "fwd" || name === "back")))) { const worth = w.p[me].hp - w.p[1 - me].hp; if (style.learn && tried) for (const k of Object.keys(memory)) if (k !== tried) memory[k] *= 0.985; if (style.learn && tried) memory[tried] = (memory[tried] ?? 0) * 0.72 + Math.max(-90, Math.min(90, worth - mark)) * 0.28; name = choose(w); mark = worth; tried = name; run = runner(PLANS[name]); think = style.think + (r() % 5); }
       return play(run, f);
     },
   };

@@ -262,11 +262,11 @@ const apply = (w: World, c: Contact) => {
   const can = (o.st === S.FREE || o.st === S.BLOCK) && o.y === 0 && away;
   const low = o.st === S.BLOCK ? (o.prev & IN.D) !== 0 : o.crouch === 1;
   const wrong = c.via === "body" && ((m.level === "low" && !low) || (m.level === "over" && low));
-  const shadowed = c.via === "body" ? 100 : c.via === "set" ? 60 : RULE.shadowDamage;
+  const shadowed = c.via === "body" ? 100 : c.via === "set" ? 80 : RULE.shadowDamage;
   const blocked = can && !wrong;
   const lampPush = idiv(m.lamp * (blocked ? LAMP.blockShare : 100), 100);
   if (lit(w)) w.lampV = clamp(w.lampV + dir * lampPush, -4200, 4200);
-  const rest = m.a - 1 + m.r;
+  const rest = m.a + m.r - (m.hits ? (m.hits - 1) * (m.gap ?? 1) : 0);
   if (blocked) {
     f.contact = Math.max(f.contact, 1);
     const heavy = o.blockRun > RULE.blockRunLimit;

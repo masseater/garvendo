@@ -41,7 +41,8 @@ else {
   for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) for (let i = 0; i < Math.max(2, N >> 1); i++) { const s = i * 91 + a * 7 + b * 13; jobs.push(i % 2 ? { kind: "blind", a, b, sa: blind, sb: top, seed: s } : { kind: "blind~", a, b, sa: top, sb: blind, seed: s }); }
   for (const n of PLAN_NAMES) if (!["wait", "guard", "low", "fwd", "back", "dash", "backdash", "hop"].includes(n)) for (let a = 0; a < 4; a++) for (let i = 0; i < Math.max(4, N >> 2); i++) jobs.push({ kind: "spam:" + n, a, b: i % 4, sa: { ...top, only: [n, "fwd", "low"], noise: 0 }, sb: top, seed: i * 31 + a });
   for (let l = 0; l < 4; l++) for (let i = 0; i < N; i++) jobs.push({ kind: "level:" + l, a: i % 4, b: (i >> 2) % 4, sa: STYLES[l], sb: STYLES[l + 1], seed: i * 17 + l });
-  const parts: Job[][] = [[], [], [], []]; jobs.forEach((j, i) => parts[i % 4].push(j));
+  const only = process.env.KINDS?.split(","), chosen = only ? jobs.filter((j) => only.some((k) => j.kind.startsWith(k))) : jobs;
+  const parts: Job[][] = [[], [], [], []]; chosen.forEach((j, i) => parts[i % 4].push(j));
   const t = performance.now();
   const res = (await Promise.all(parts.map((p) => new Promise<Out[]>((ok, no) => { const w = new Worker(new URL(import.meta.url), { workerData: p }); w.on("message", ok); w.on("error", no); })))).flat();
   const rate = (xs: Out[], me = 0) => { const d = xs.filter((x) => x.r < 2); return d.length ? +(d.filter((x) => x.r === me).length / d.length).toFixed(3) : NaN; };
@@ -57,5 +58,6 @@ else {
   const spam = Object.fromEntries([...new Set(res.filter((x) => x.kind.startsWith("spam")).map((x) => x.kind))].map((k) => [k, CAST.map((_, a) => rate(res.filter((x) => x.kind === k && x.a === a)))]));
   const report = { matches: res.length, seconds: +((performance.now() - t) / 1000).toFixed(1), names: ids, matrix, total, mirrorP1: rate(pair.filter((x) => x.a === x.b)), roundSeconds: +(pair.reduce((s, x) => s + x.f, 0) / rounds / 60).toFixed(1), leadChangesPerRound: +(pair.reduce((s, x) => s + x.lead, 0) / rounds).toFixed(2), comebackRate: +(pair.reduce((s, x) => s + x.back, 0) / Math.max(1, pair.reduce((s, x) => s + x.down, 0))).toFixed(3), maxComboDamage: Math.max(...pair.map((x) => x.maxCombo)), withoutShadowWinRate: +(bl.filter(Boolean).length / bl.length).toFixed(3), withoutShadowMatches: bl.length, spam, levelUpperWins: [0, 1, 2, 3].map((l) => +(1 - rate(res.filter((x) => x.kind === "level:" + l))).toFixed(3)), hits, notes, scene: share, swings: Object.fromEntries(swings) };
   if (process.argv[3]) writeFileSync(process.argv[3], JSON.stringify(report, null, 1));
-  console.log(JSON.stringify(report, null, 1).replace(/\n\s{3,}/g, " ").replace(/\n\s*([\]}])/g, "$1"));
+  if (process.env.BRIEF) console.log(JSON.stringify({ t: report.seconds, matrix, total, round: report.roundSeconds, lead: report.leadChangesPerRound, back: report.comebackRate, blind: report.withoutShadowWinRate, spam, lv: report.levelUpperWins }).replaceAll('"spam', '\n"spam'));
+  else console.log(JSON.stringify(report, null, 1).replace(/\n\s{3,}/g, " ").replace(/\n\s*([\]}])/g, "$1"));
 }

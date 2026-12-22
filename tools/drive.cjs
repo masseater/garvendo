@@ -4,4 +4,4 @@ const [, , file, W = 1600, H = 900] = process.argv;
 await p.evaluate("window.garvendo.app.hold=true");
 const key = async (k, n = 3) => { await p.keyboard.down(k); await run(n); await p.keyboard.up(k); await run(2); };
 const app = (f, ...a) => p.evaluate(`(${f})(window.garvendo.app, ...${JSON.stringify(a)})`); const run = (n) => p.evaluate((n) => { const a = window.garvendo.app; for (let i = 0; i < n; i++) a.tick(); a.draw(); }, n);
-try { await new (Object.getPrototypeOf(async () => {}).constructor)("p", "key", "app", "run", fs.readFileSync(file, "utf8"))(p, key, app, run); } catch (e) { console.log("FAIL", e.message); } if (errs.length) console.log("ERRORS", errs.slice(0, 5)); await b.close(); })();
+try { await new (Object.getPrototypeOf(async () => {}).constructor)("p", "key", "app", "run", "require", fs.readFileSync(file, "utf8"))(p, key, app, run, require); } catch (e) { console.log("FAIL", e.message); } if (errs.length) console.log("ERRORS", errs.slice(0, 5)); await b.close(); })();
