@@ -1,0 +1,16 @@
+const { chromium } = require("playwright"), fs = require("fs"), dir = process.argv[2];
+(async () => {
+  const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 800, height: 600 } }); p.on("pageerror", (e) => console.log("ERR", e.message)); await p.goto("http://localhost:5200/sheet.html"); await p.waitForFunction("window.ready", null, { polling: 100 });
+  const urls = await p.evaluate(async () => {
+    const { CAST, slotIndex } = await import("/src/sim/cast.ts"), { COMMAND } = await import("/src/app/words.ts"), src = document.querySelector("canvas"), out = [], U = 100;
+    const label = (x, t, px, py, s) => { x.font = `bold ${s}px serif`; const n = x.measureText(t).width; x.fillStyle = "#1d1712"; x.fillRect(px, py, n + s * 0.9, s * 1.5); x.fillStyle = "#efe3c6"; x.fillText(t, px + s * 0.45, py + s * 1.1); };
+    const stand = (ch) => { setup(ch, (ch + 1) % 4, ch, 900, 300, [0, 0]); run(20); }, pose = (ch, q) => { const m = CAST[ch].moves[slotIndex[q]]; setup(ch, (ch + 1) % 4, ch, 900, 300, [0, 0]); start(q); for (let i = 0; i < m.s + 1; i++) { world().freeze = 0; run(1); } return m; };
+    const line = document.createElement("canvas"); line.width = 1920; line.height = 1080; const lx = line.getContext("2d");
+    for (let ch = 0; ch < 4; ch++) { stand(ch); const f = world().p[0]; shot(480, 1080, { x: f.x / U + 10, y: 150, w: 250 }); lx.drawImage(src, ch * 480, 0, 480, 1080); lx.fillStyle = "#1d1712"; if (ch) lx.fillRect(ch * 480 - 4, 0, 8, 1080); label(lx, `${CAST[ch].name}　${CAST[ch].title}`, ch * 480 + 24, 24, 34); } out.push(["0-4人", line.toDataURL("image/png")]);
+    for (let ch = 0; ch < 4; ch++) {
+      const c = document.createElement("canvas"); c.width = 1200; c.height = 1800; const x = c.getContext("2d"); stand(ch); let f = world().p[0]; shot(1200, 900, { x: f.x / U + 60, y: 105, w: 400 }); x.drawImage(src, 0, 0, 1200, 900); label(x, `${CAST[ch].name}　${CAST[ch].title}`, 28, 28, 46);
+      ["5B", "2B", "6B", "jB", "5C", "6C", "2C", "4C", "SP"].forEach((q, i) => { const m = pose(ch, q); f = world().p[0]; shot(800, 600, { x: f.x / U + 80, y: 100 + (f.y / U) * 0.8, w: 440 }); const px = (i % 3) * 400, py = 900 + Math.floor(i / 3) * 300; x.drawImage(src, px, py, 400, 300); label(x, `${COMMAND[q]}　${m.name}`, px + 10, py + 10, 20); x.strokeStyle = "#1d1712"; x.lineWidth = 6; x.strokeRect(px, py, 400, 300); });
+      out.push([`${ch + 1}-${CAST[ch].name}`, c.toDataURL("image/png")]);
+    } return out;
+  }); fs.mkdirSync(dir, { recursive: true }); for (const [n, u] of urls) fs.writeFileSync(`${dir}/${n}.png`, Buffer.from(u.split(",")[1], "base64")); await b.close();
+})();

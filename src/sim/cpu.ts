@@ -8,32 +8,34 @@ export const random = (seed: number): Rand => {
   let s = seed | 0;
   return () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return (t ^ (t >>> 14)) >>> 0; };
 };
-type Beat = { dir: number; btn: number; n: number; link: boolean; until?: boolean };
+type Beat = { dir: number; btn: number; n: number; link: boolean; sure?: boolean; until?: boolean };
 const BTN: Record<string, number> = { A: IN.A, B: IN.B, C: IN.C, E: IN.E, T: IN.A | IN.B, S: IN.C | IN.E };
 const parse = (s: string): Beat[] => s.split(" ").map((tok) => {
   if (tok === "~") return { dir: 1, btn: 0, n: 44, link: false, until: true };
   if (tok === "=") return { dir: 1, btn: IN.E, n: 44, link: false, until: true };
-  const link = tok.startsWith(">"), m = /^>?(\d)([ABCETS]?)(?:\*(\d+))?$/.exec(tok);
+  const sure = tok.startsWith("!"), link = sure || tok.startsWith(">"), m = /^[>!]?(\d)([ABCETS]?)(?:\*(\d+))?$/.exec(tok);
   if (!m) throw new Error(tok);
-  return { dir: Number(m[1]), btn: m[2] ? BTN[m[2]] : 0, n: Number(m[3] ?? 2), link };
+  return { dir: Number(m[1]), btn: m[2] ? BTN[m[2]] : 0, n: Number(m[3] ?? 2), link, sure };
 });
-const COMMON: Record<string, string> = {
+const AIR = "!9 5*4 5A !5A !5B 5*16", AIM = [["5A 5*3 >2A 5*3 >5B 5*3", "2A 5*3 >5B 5*3", `!2C ${AIR}`], ["5A 5*3 >2A 5*3 >5B 5*3", "2A 5*3 >5B 5*3", "!6B 5*3 !5C 1*4"], ["5A 5*3 >5B 5*3", "2A 5*3 >5B 5*3", `!6B 5*3 !2C ${AIR}`], ["5A 5*3 >2A 5*3 >5B 5*3", "2A 5*3 >5B 5*3", `!2C ${AIR}`]];
+const common = (ch: number): Record<string, string> => { const [FULL, LOW, END] = AIM[ch]; return {
   wait: "5*8", guard: "4*14", low: "1*14", fwd: "6*10", back: "4*9", dash: "6*2 5*2 6*2 5*8", backdash: "4*2 5*2 4*2 5*14",
-  dashA: "6*2 5*2 6*2 5*5 5A 5*3 >5B 5*3 >5C 1*4", dashT: "6*2 5*2 6*2 5*6 5T 5*6", jumpB: "9*4 5*22 5B 5*12", jumpBlate: "9*4 5*28 5B 5*8", jumpA: "9*4 5*16 5A 5*10", hop: "7*4 5*20", rise: "8*4 5*18 5B 5*8",
-  jab: "5A 5*3 >5B 5*3 >6C 1*4", jabThrow: "5A 5*11 5T 5*4", poke: "5B 5*3 >5C 1*4", jabUp: "5A 5*3 >5B 5*3 >2C 1*4", jabPull: "5A 5*3 >5B 5*3 >4C 1*4", pokePull: "5B 5*3 >4C 1*4", poke2: "5B 1*6", sweep: "2B 1*8", lowjab: "2A 5*3 >2B 1*6", over: "6B 1*8", throw: "5T 1*6",
-  backJab: "1*12 5A 5*3 >5B 5*3 >5C 1*4", backThrow: "1*13 5T 5*4", afterJab: "~ 5A 5*3 >5B 5*3 >5C 1*4", afterPoke: "~ 5B 5*3 >5C 1*4", afterRise: "~ 2C 1*4", afterLamp: "~ 4E 1*3", yieldGuard: "= 1*4", yieldPoke: "= 5*2 5B 5*3 >5C 1*4", yieldStep: "= 4*9", jabOver: "5A 5*3 >6B 1*8", pokeL: "5B 5*3 >6E 1*3", pokeD: "5B 5*3 >5E 5*3 >5B 1*4", pokeH: "5B 5*3 >4E 1*3", jabL: "5A 5*3 >6E 1*3", pokeLink: "5B 5*3 >6E 5*15 5B 5*3 >5C 1*4", lampSup: "5E 5*14 5S 5*6",
-  c5: "5C 1*6", c6: "6C 1*6", c2: "2C 1*6", c4: "4C 1*6", sup: "5S 5*8", strB: ">5B 5*3 >5C 1*6", strC: ">6C 1*8", strT: "1*2 5T 1*6", gustL: "5E 1*8", gustF: "6E 1*8", gustB: "4E 1*8",
-};
-const SIGNATURE: Record<string, string>[] = [
+  dashA: `6*2 5*2 6*2 5*5 ${FULL} ${END}`, dashT: "6*2 5*2 6*2 5*6 5T 5*6", jumpB: "9*4 5*22 5B 5*12", jumpBlate: "9*4 5*28 5B 5*8", jumpA: "9*4 5*16 5A 5*10", hop: "7*4 5*20", rise: "8*4 5*18 5B 5*8",
+  jab: `${FULL} >6C 1*4`, jabThrow: "5A 5*11 5T 5*4", poke: "5B 5*3 >5C 1*4", pokeUp: `5B 5*3 ${ch === 1 ? END : `!6B 5*3 !2C ${AIR}`}`, lowUp: `${LOW} ${END}`, jumpLong: `9*4 5*22 5B 5*9 ${FULL} ${END}`, jabUp: `${FULL} ${END}`, jabPull: `${FULL} !6B 5*3 !4C 1*4`, pokePull: "5B 5*3 >4C 1*4", poke2: "5B 1*6", sweep: "2B 1*8", lowjab: "2A 5*3 >2B 1*6", overLong: `6B 5*3 ${ch === 1 ? "!5C 1*4" : `!2C ${AIR}`}`, over: "6B 1*8", throw: "5T 1*6",
+  backJab: `1*12 ${FULL} ${END}`, backThrow: "1*13 5T 5*4", afterJab: `~ ${FULL} ${END}`, afterPoke: "~ 5B 5*3 >5C 1*4", afterRise: ch === 1 ? "~ 2C 1*4" : `~ 2C ${AIR}`, afterLamp: "~ 4E 1*3", yieldGuard: "= 1*4", yieldPoke: "= 5*2 5B 5*3 >5C 1*4", yieldStep: "= 4*9", jabOver: "5A 5*3 >6B 1*8", pokeL: "5B 5*3 >6E 1*3", pokeD: "5B 5*3 >5E 5*3 >5B 1*4", pokeH: "5B 5*3 >4E 1*3", jabL: "5A 5*3 >6E 1*3", pokeLink: `5B 5*3 >6E 6*15 ${FULL} ${END}`, jabLink: `${FULL} !6E 6*15 ${FULL} ${END}`, lampSup: "5E 5*14 5S 5*6",
+  c5: "5C 1*6", c6: "6C 1*6", c2: ch === 1 ? "2C 1*6" : `2C ${AIR}`, c4: "4C 1*6", sup: "5S 5*8", strB: ">5B 5*3 >5C 1*6", strC: ">6C 1*8", strT: "1*2 5T 1*6", gustL: "5E 1*8", gustF: "6E 1*8", gustB: "4E 1*8",
+}; };
+const FULL = "5A 5*3 >2A 5*3 >5B 5*3", SIGNATURE: Record<string, string>[] = [
   { pullPoke: "4E 5*24 5C 1*4", pullLong: "4E 5*24 5B 5*3 >6C 1*4" },
-  { rootGrab: "2C 5*28 6*4 6C 1*4", rootSlam: "2C 5*31 5B 5*3 >5C 1*4" },
-  { kickSlide: "4C 5*21 6C 1*4", kickPoke: "4C 5*21 5B 5*3 >5C 1*4" },
-  { warpJab: "6C 5*13 5A 5*3 >5B 5*3 >2C 1*4", warpThrow: "6C 5*14 5T 1*4", setPoke: "5C 5*16 5B 5*3 >4C 1*4" },
+  { rootGrab: "2C 5*28 6*4 6C 1*4", rootSlam: "2C 5*31 5B 5*3 !6E 6*15 5A 5*3 >5B 5*3 !6B 5*3 !5C 1*4" },
+  { kickSlide: "4C 5*21 6C 1*4", kickPoke: `4C 5*21 5A 5*3 >5B 5*3 !6B 5*3 !2C ${AIR}`, kickLong: `5B 5*3 !6B 5*3 !4C 6*14 5A 5*3 >5B 5*3 !6B 5*3 !2C ${AIR}` },
+  { warpJab: `6C 5*13 ${FULL} !2C ${AIR}`, warpThrow: "6C 5*14 5T 1*4", setPoke: "5C 5*16 5B 5*3 >4C 1*4" },
 ];
 export const OWNER: Record<string, number> = Object.fromEntries(SIGNATURE.flatMap((s, ch) => Object.keys(s).map((n) => [n, ch])));
-export const PLANS = Object.fromEntries(Object.entries(Object.assign({}, COMMON, ...SIGNATURE) as Record<string, string>).map(([k, v]) => [k, parse(v)])) as Record<string, Beat[]>;
+const BOOK = CAST.map((_, ch) => Object.fromEntries(Object.entries(Object.assign({}, common(ch), ...SIGNATURE) as Record<string, string>).map(([k, v]) => [k, parse(v)])) as Record<string, Beat[]>);
+export const PLANS = BOOK[0], planOf = (ch: number, n: string) => BOOK[ch][n];
 export const PLAN_NAMES = Object.keys(PLANS).filter((n) => !n.startsWith("str"));
-const SYSTEM = new Set(["gustF", "gustB", "gustL", "pokeL", "pokeD", "pokeH", "jabL", "pokeLink", "lampSup", "afterLamp", "yieldGuard", "yieldPoke", "yieldStep", ...Object.keys(OWNER)]);
+const SYSTEM = new Set(["gustF", "gustB", "gustL", "pokeL", "pokeD", "pokeH", "jabL", "pokeLink", "jabLink", "lampSup", "afterLamp", "yieldGuard", "yieldPoke", "yieldStep", ...Object.keys(OWNER)]);
 const FOES = ["low", "low", "guard", "jab", "sweep", "poke", "c5", "fwd", "throw", "jumpB", "wait", "c2", "back", "c4", "dashA"];
 const encode = (f: Fighter, dir: number, btn: number) => {
   const col = (dir - 1) % 3, row = Math.floor((dir - 1) / 3), r = f.face > 0;
@@ -49,6 +51,7 @@ export const play = (r: Runner, f: Fighter, held = false): number => {
     if (b.link && r.t === 0) {
       if (f.st !== S.ATK && f.st !== S.AIR) { r.done = true; return encode(f, 1, 0); }
       if (!f.contact) { if (++r.wait > 14) r.done = true; return encode(f, 5, 0); }
+      if (b.sure && f.contact !== 2) { r.done = true; return encode(f, 1, 0); }
       r.wait = 0;
     }
     if (b.until && r.t > 0) { if (f.st === S.BLOCK) r.wait = 1; else if (r.wait) { r.wait = 0; r.i++; r.t = 0; continue; } }
@@ -88,7 +91,7 @@ export const evaluate = (belief: World, me: number, plan: Beat[], foes: Beat[][]
     const w = cloneWorld(belief); if (blind) w.rules |= 1;
     w.stop = 0; w.freeze = 0;
     const h0 = w.p[me].hp, g0 = w.p[1 - me].hp, a = runner(plan), b = runner(foe);
-    for (let k = 0; k < depth; k++) { const mine = play(a, w.p[me], w.stop > 0 || w.freeze > 0), other = play(b, w.p[1 - me], w.stop > 0 || w.freeze > 0); if (me === 0) step(w, mine, other); else step(w, other, mine); }
+    for (let k = 0; k < depth || (k < depth * 3 && !a.done && w.p[me].combo > 1 && (w.p[1 - me].st === S.HIT || w.p[1 - me].st === S.AIRHIT)); k++) { const mine = play(a, w.p[me], w.stop > 0 || w.freeze > 0), other = play(b, w.p[1 - me], w.stop > 0 || w.freeze > 0); if (me === 0) step(w, mine, other); else step(w, other, mine); }
     const v = value(w, me, h0, g0, blind, grip); total += v; worst = Math.min(worst, v);
   }
   return (total / foes.length) * 0.72 + worst * 0.28;
@@ -119,7 +122,7 @@ export const createCpu = (me: number, seed: number, style: Style): Cpu => {
     belief.p[1 - me].hp = w.p[1 - me].hp;
     const sit = situationOf(belief, me);
     if (!style.only) for (const h of style.habits) if (h.situation === sit && pct() < h.rate) return h.plan;
-    const foes: Beat[][] = [], recall = (n: string) => { if (!style.learn || foeSeen.length < 3 || pct() > 70) return later(r, PLANS[n]); const q = foeSeen[r() % foeSeen.length]; return later(r, PLANS[q.plan], Math.max(0, q.wait + (r() % 3) - 1)); };
+    const foeCh = w.p[1 - me].ch, mine = w.p[me].ch, foes: Beat[][] = [], recall = (n: string) => { if (!style.learn || foeSeen.length < 3 || pct() > 70) return later(r, planOf(foeCh, n)); const q = foeSeen[r() % foeSeen.length]; return later(r, planOf(foeCh, q.plan), Math.max(0, q.wait + (r() % 3) - 1)); };
     const om = moveOf(old.p[1 - me]), chasing = !!om?.chain && old.p[1 - me].st === S.ATK && old.p[1 - me].contact > 0;
     const guess = (i: number) => chasing && i % 2 === 0 ? PLANS[["strB", "strC", "strT"][(i >> 1) % 3]] : recall(FOES[r() % FOES.length]);
     for (let i = 0; i < style.samples; i++) foes.push(guess(i));
@@ -127,13 +130,13 @@ export const createCpu = (me: number, seed: number, style: Style): Cpu => {
     const scored: { n: string; v: number }[] = [];
     for (const n of pool) {
       if (n === "sup" && !superReady(w, w.p[me])) continue;
-      const v = evaluate(belief, me, PLANS[n], foes, style.depth, style.blind ?? false, style.grip) + (pct() / 100) * style.noise + (style.learn ? (memory[n] ?? 0) * 0.55 : 0);
+      const v = evaluate(belief, me, planOf(mine, n), foes, style.depth, style.blind ?? false, style.grip) + (pct() / 100) * style.noise + (style.learn ? (memory[n] ?? 0) * 0.55 : 0);
       scored.push({ n, v });
     }
     scored.sort((a, b) => b.v - a.v);
     if (style.recheck && scored.length > 1) {
       const more = Array.from({ length: style.recheck }, (_, i) => guess(i)), few = scored.slice(0, 7);
-      for (const c of few) c.v = (c.v * style.samples + evaluate(belief, me, PLANS[c.n], more, style.depth, style.blind ?? false, style.grip) * style.recheck * 1.6) / (style.samples + style.recheck * 1.6);
+      for (const c of few) c.v = (c.v * style.samples + evaluate(belief, me, planOf(mine, c.n), more, style.depth, style.blind ?? false, style.grip) * style.recheck * 1.6) / (style.samples + style.recheck * 1.6);
       scored.splice(0, few.length, ...few.sort((a, b) => b.v - a.v));
     }
     let best = scored[0]?.n ?? names[0];
@@ -150,7 +153,7 @@ export const createCpu = (me: number, seed: number, style: Style): Cpu => {
       lastFoe = seen[0].p[1 - me].mv; if (seen[0].p[1 - me].st === S.FREE) idle = seen[0].p[1 - me].t;
       think--;
       const ready = f.st === S.FREE || f.st === S.BLOCK || f.st === S.RISE;
-      if (ready && w.stop === 0 && (run.done || (think <= 0 && (name === "wait" || name === "guard" || name === "low" || name === "fwd" || name === "back")))) { const worth = w.p[me].hp - w.p[1 - me].hp; if (style.learn && tried) for (const k of Object.keys(memory)) if (k !== tried) memory[k] *= 0.985; if (style.learn && tried) memory[tried] = (memory[tried] ?? 0) * 0.72 + Math.max(-90, Math.min(90, worth - mark)) * 0.28; name = choose(w); mark = worth; tried = name; run = runner(PLANS[name]); think = style.think + (r() % 5); }
+      if (ready && w.stop === 0 && (run.done || (think <= 0 && (name === "wait" || name === "guard" || name === "low" || name === "fwd" || name === "back")))) { const worth = w.p[me].hp - w.p[1 - me].hp; if (style.learn && tried) for (const k of Object.keys(memory)) if (k !== tried) memory[k] *= 0.985; if (style.learn && tried) memory[tried] = (memory[tried] ?? 0) * 0.72 + Math.max(-90, Math.min(90, worth - mark)) * 0.28; name = choose(w); mark = worth; tried = name; run = runner(planOf(f.ch, name)); think = style.think + (r() % 5); }
       return play(run, f, w.stop > 0 || w.freeze > 0);
     },
   };

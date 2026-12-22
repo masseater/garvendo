@@ -5,11 +5,11 @@ import { IN, PHASE, S, type Box, type Event, type Fighter, type Move, type Slot,
 export const idiv = (a: number, b: number) => Math.trunc(a / b);
 const sign = (n: number) => (n > 0 ? 1 : n < 0 ? -1 : 0);
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
-const FIELDS = ["ch", "x", "y", "vx", "vy", "face", "hp", "st", "t", "mv", "struck", "contact", "crouch", "guard", "stun", "stunMax", "inv", "tinv", "root", "setX", "setT", "combo", "comboT", "comboDmg", "blockRun", "airUsed", "launched", "prev", "bA", "bB", "bC", "bE", "dA", "dB", "dC", "dE", "tapF", "tapB", "lastH", "bDash", "jumpDir", "low", "grab", "used"] as const;
+const FIELDS = ["ch", "x", "y", "vx", "vy", "face", "hp", "st", "t", "mv", "struck", "contact", "crouch", "guard", "stun", "stunMax", "inv", "tinv", "root", "setX", "setT", "combo", "comboT", "comboDmg", "blockRun", "airUsed", "launched", "relit", "prev", "bA", "bB", "bC", "bE", "dA", "dB", "dC", "dE", "tapF", "tapB", "lastH", "bDash", "jumpDir", "low", "grab", "used"] as const;
 
 const fighter = (ch: number, x: number, face: number): Fighter => ({
   ch, x, y: 0, vx: 0, vy: 0, face, hp: CAST[ch].hp, st: S.FREE, t: 0, mv: -1, struck: 0, contact: 0, crouch: 0, guard: 0,
-  stun: 0, stunMax: 0, inv: 0, tinv: 0, root: 0, setX: 0, setT: 0, combo: 0, comboT: 0, comboDmg: 0, blockRun: 0, airUsed: 0, launched: 0,
+  stun: 0, stunMax: 0, inv: 0, tinv: 0, root: 0, setX: 0, setT: 0, combo: 0, comboT: 0, comboDmg: 0, blockRun: 0, airUsed: 0, launched: 0, relit: 0,
   prev: 0, bA: 99, bB: 99, bC: 99, bE: 99, dA: 0, dB: 0, dC: 0, dE: 0, tapF: 99, tapB: 99, lastH: 0, bDash: 0, jumpDir: 0, low: 0, grab: 0, used: 0,
 });
 export const createWorld = (a: number, b: number, rules = 0): World => ({
@@ -75,7 +75,7 @@ const begin = (w: World, i: number, slot: Slot) => {
   f.mv = slotIndex[slot]; f.struck = 0; f.contact = 0; f.guard = 0; f.grab = 0;
   f.bA = f.bB = f.bC = f.bE = 99;
   const m = castOf(f).moves[f.mv];
-  if (air) { f.t = 1; f.airUsed = 1; } else { f.st = S.ATK; f.t = 1; f.vx = idiv(f.vx, 3); f.crouch = 0; f.low = m.low ? 1 : 0; }
+  if (air) { f.t = 1; f.airUsed++; } else { f.st = S.ATK; f.t = 1; f.vx = idiv(f.vx, 3); f.crouch = 0; f.low = m.low ? 1 : 0; }
   if (m.inv && m.inv[0] === 1) f.inv = Math.max(f.inv, 1);
   if (slot === "SP") { w.freeze = m.freeze ?? 0; f.used++; emit(w, "super", i, f.x, f.y + 120 * U, f.face, 3, "body", m.name); }
   else emit(w, "swing", i, f.x, f.y + ((m.box[2] + m.box[3]) >> 1) * U, f.face, m.dmg >= 75 ? 2 : m.dmg >= 50 ? 1 : 0, "body", slot);
@@ -153,11 +153,11 @@ const advance = (w: World, i: number, inp: number) => {
       if (f.t >= c.dashT) free(f);
       break;
     case S.BACKDASH: f.vx = f.t < c.backT - 8 ? -f.face * c.back : idiv(-f.face * c.back, 4); if (f.t < 6) f.tinv = 2; if (f.t >= c.backT) free(f); break;
-    case S.PREJUMP: f.vx = 0; if (f.t >= RULE.prejump) { f.st = S.AIR; f.t = 0; f.mv = -1; f.airUsed = 0; f.vy = c.jumpV; f.vx = f.face * f.jumpDir * c.jumpX; f.y = 1; f.crouch = 0; emit(w, "jump", i, f.x, 0); } break;
+    case S.PREJUMP: f.vx = 0; if (f.t >= RULE.prejump) { f.st = S.AIR; f.t = 0; f.mv = -1; f.airUsed = 0; f.vy = c.jumpV; f.vx = f.jumpDir === 2 ? clamp(o.vx + idiv(o.x - f.x - f.face * 80 * U, 14), -900, 900) : f.face * f.jumpDir * c.jumpX; f.y = 1; f.crouch = 0; emit(w, "jump", i, f.x, 0); } break;
     case S.LAND: f.vx = 0; if (f.t >= RULE.landing) free(f); break;
     case S.AIR:
-      if (!f.airUsed) {
-        if (f.bB < RULE.buffer) begin(w, i, "jB"); else if (f.bA < RULE.buffer) begin(w, i, "jA");
+      if (!f.airUsed || (f.contact === 2 && f.airUsed < RULE.airHits && moveOf(f)?.slot === "jA")) {
+        if (f.bB < RULE.buffer) begin(w, i, "jB"); else if (f.bA < RULE.buffer && f.airUsed < RULE.airHits - 1) begin(w, i, "jA");
       }
       break;
     case S.ATK: {
@@ -171,9 +171,14 @@ const advance = (w: World, i: number, inp: number) => {
       if (m.inv && f.t >= m.inv[0] && f.t <= m.inv[1]) f.inv = Math.max(f.inv, 1);
       if (m.special && f.t === m.s) special(w, i, m);
       if (m.slot === "SP" && f.t === m.s + m.a) { w.dark = LAMP.dark; for (const q of w.p) q.setT = 0; }
+      if (f.contact === 2 && m.launch && o.st === S.AIRHIT) {
+        if (m.hop && f.y > 0 && (f.bA < RULE.buffer || f.bB < RULE.buffer)) { f.st = S.AIR; f.airUsed = 0; begin(w, i, f.bB < RULE.buffer ? "jB" : "jA"); break; }
+        if (!m.hop && inp & IN.U) { setState(f, S.PREJUMP); f.mv = -1; f.jumpDir = 2; break; }
+      }
+      if (f.contact === 2 && m.onlyHit && f.t < m.s + m.a + m.r - 2) { const s = wants(w, f); if (s && m.onlyHit.includes(s)) { begin(w, i, s); break; } }
       if (f.contact && m.chain && f.t < m.s + m.a + m.r - 2) {
         const s = wants(w, f);
-        if (s && !(s.endsWith("E") && f.comboT > 0 && f.combo > 3) && (m.chain.includes(s) || (s === "SP" && m.chain.length > 0))) { begin(w, i, s); break; }
+        if (s && !(s.endsWith("E") && f.comboT > 0 && f.relit >= RULE.relights) && (m.chain.includes(s) || (s === "SP" && m.chain.length > 0))) { if (s.endsWith("E") && f.contact === 2) f.relit++; begin(w, i, s); break; }
       }
       if (f.contact === 2 && !m.chain && m.dmg > 0 && m.slot.endsWith("C") && m.level !== "throw" && wants(w, f) === "SP") { begin(w, i, "SP"); break; }
       if (f.t > totalOf(m) && f.y === 0) free(f);
@@ -288,7 +293,7 @@ const apply = (w: World, c: Contact) => {
   f.contact = 2;
   const om = moveOf(o), inMove = o.st === S.ATK || (o.st === S.AIR && om), counter = !!(om && inMove && o.t < om.s + om.a), punish = !!(om && inMove && !counter);
   const fresh = o.st !== S.HIT && o.st !== S.AIRHIT;
-  if (fresh) { f.combo = 0; f.comboDmg = 0; f.comboT = 0; o.launched = 0; }
+  if (fresh) { f.combo = 0; f.comboDmg = 0; f.comboT = 0; f.relit = 0; o.launched = 0; }
   f.combo++;
   const scale = Math.max(m.slot === "SP" ? 34 : 0, RULE.scale[Math.min(f.combo - 1, RULE.scale.length - 1)]);
   let dmg = idiv(idiv(m.dmg * scale, 100) * shadowed, 100);
@@ -301,11 +306,12 @@ const apply = (w: World, c: Contact) => {
   if (last && (m.launch || m.down || air || cap || o.hp === 0)) {
     o.st = S.AIRHIT; o.t = 0; o.launched++; o.y = Math.max(o.y, 1);
     const [lx, ly] = m.launch ?? [m.down ? 420 : 340, air ? 760 : m.level === "low" ? 520 : 700];
-    o.vx = dir * lx; o.vy = Math.max(260, ly - (o.launched - 1) * 160); o.stun = 99;
+    o.vx = dir * lx; o.vy = Math.max(260, ly - (o.launched - 1) * 110); o.stun = 99;
+    if (f.y > 0 && c.via === "body" && m.slot === "jA") { o.vx = idiv(f.vx * 9, 10); o.vy = 640; f.vy = Math.max(f.vy, 480); }
     if (cap) o.launched = RULE.juggleMax;
   } else if (air) { o.st = S.AIRHIT; o.t = 0; o.y = Math.max(o.y, 1); o.vx = dir * 120; o.vy = 420; o.stun = 99; }
   else {
-    setState(o, S.HIT); const decay = Math.max(0, f.combo - 5) * 3;
+    setState(o, S.HIT); const decay = Math.max(0, f.combo - 7) * 2;
     o.stun = last ? Math.max(8, rest + m.onHit + (counter ? RULE.counterStun : 0) - decay) : (m.gap ?? 1) + 12; o.stunMax = o.stun; o.vx = dir * m.push; o.crouch = m.level === "low" ? 1 : 0;
     if (m.root) o.root = m.root;
   }

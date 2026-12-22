@@ -28,6 +28,7 @@ export type Move = {
   airInv?: readonly [number, number];
   low?: boolean;
   chain?: readonly Slot[];
+  onlyHit?: readonly Slot[];
   root?: number;
   pull?: number;
   special?: "lampBehind" | "lampAcross" | "plant" | "warp" | "gustF" | "gustB" | "lower";
@@ -39,7 +40,7 @@ export type Fighter = {
   ch: number; x: number; y: number; vx: number; vy: number; face: number; hp: number;
   st: number; t: number; mv: number; struck: number; contact: number; crouch: number; guard: number;
   stun: number; stunMax: number; inv: number; tinv: number; root: number; setX: number; setT: number;
-  combo: number; comboT: number; comboDmg: number; blockRun: number; airUsed: number; launched: number;
+  combo: number; comboT: number; comboDmg: number; blockRun: number; airUsed: number; launched: number; relit: number;
   prev: number; bA: number; bB: number; bC: number; bE: number; dA: number; dB: number; dC: number; dE: number;
   tapF: number; tapB: number; lastH: number; bDash: number; jumpDir: number; low: number; grab: number; used: number;
 };
