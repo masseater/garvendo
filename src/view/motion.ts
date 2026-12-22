@@ -17,12 +17,13 @@ export const draw = (w: World, i: number, clock: number, blow: { z: Zone; w: num
     case S.LAND: return D(b.pre);
     case S.BLOCK: { const g = f.crouch ? b.guardLow : b.guard, k = Math.max(0, 1 - f.t / 7), p = g.slice(); p[X.px] -= k * 9; p[X.lean] -= k * 9; p[X.py] -= k * 5; return D(p); }
     case S.HIT: { const low = f.crouch && blow.z !== "yank" && blow.z !== "leg", t = f.t / Math.max(1, f.stun), p = low ? b.hitLo.slice() : recoil(f.ch, blow.z, blow.w), j = Math.max(0, 1 - f.t / 8) * (0.5 + blow.w * 0.3), s = blow.z === "head" && !low ? -1 : 1; p[X.lean] += s * j * 14; p[X.hd] += s * j * -12; p[X.px] -= j * 10; return D(t < 0.55 ? p : mix(p, idle, ease((t - 0.55) / 0.5))); }
-    case S.AIRHIT: { if (blow.z === "slam") return D(mix(recoil(f.ch, "slam", 2), b.down, ease(f.t / 9))); const p = mix(recoil(f.ch, blow.z, blow.w), b.air, out(f.t / 7)); if (f.vy < 0) return D(mix(p, b.down, ease(-f.vy / 1600))); return D(p); }
+    case S.AIRHIT: { if (f.drag > 0) return D(mix(recoil(f.ch, "yank", 2), b.air, 0.25)); if (blow.z === "slam") return D(mix(recoil(f.ch, "slam", 2), b.down, ease(f.t / 9))); const p = mix(recoil(f.ch, blow.z, blow.w), b.air, out(f.t / 7)); if (f.vy < 0) return D(mix(p, b.down, ease(-f.vy / 1600))); const v = Math.sin(f.t * 0.55) * 16; p[X.nhy] += v; p[X.fhy] -= v; p[X.nfy] -= v * 0.8; p[X.ffy] += v * 0.8; p[X.lean] -= Math.min(18, f.t * 1.6); return D(p); }
     case S.THROWN: { const th = holding(w, 1 - i); return D(th ? keyed(th.foe, idle, w.p[1 - i].t - throwAt(w.p[1 - i])) : mix(recoil(f.ch, "gut", 1), b.air, 0.35 + 0.1 * Math.sin(f.t * 0.9))); }
     case S.DOWN: { const p = b.down.slice(); if (f.t < 6) p[X.py] += (6 - f.t) * 1.4; return D(p); }
     case S.RISE: return D(f.t < 9 ? mix(b.down, b.rise, out(f.t / 9)) : mix(b.rise, idle, ease((f.t - 9) / 9)));
     default: break;
   }
+  if (f.drag > 0 && (f.st === S.FREE || f.st === S.BLOCK)) { const p = mix(idle, recoil(f.ch, "yank", 1), 0.75); p[X.lean] = -16; p[X.py] -= 14; return D(p); }
   const m = moveOf(f);
   if (m && (f.st === S.ATK || f.st === S.AIR)) {
     const t = f.t, key = m.slot, a = b.acts[key], total = totalOf(m), base = f.st === S.AIR ? (f.vy > 0 ? b.up : b.fall) : f.low ? b.crouch : idle;

@@ -14,13 +14,13 @@ import { FRAMES, solve, type Joints } from "./rig.ts";
 import { makeStage } from "./stage.ts";
 import type { View } from "../app/hud.ts";
 type Fx = { k: "hit" | "block" | "dust" | "ring" | "gust" | "throw" | "word" | "dig" | "snap"; x: number; y: number; dir: number; w: number; t: number; life: number; seed: number; c: Rgb; s?: string };
-type Actor = { wear: Wear; pose: Pose | null; st: number; mv: number; j: Joints | null; arc: V[]; arcT: number; ch: number; flash: number; blow: { z: Zone; w: number }; off: V; fell: boolean; slot: number; f: Fighter | null };
-const actor = (ch: number): Actor => ({ wear: wear(ch), pose: null, st: -1, mv: -1, j: null, arc: [], arcT: 99, ch, flash: 0, blow: { z: "head", w: 1 }, off: [0, 0], fell: false, slot: -1, f: null });
+type Actor = { wear: Wear; pose: Pose | null; st: number; mv: number; j: Joints | null; arc: V[]; arcT: number; ch: number; flash: number; blow: { z: Zone; w: number }; off: V; fell: boolean; slot: number; f: Fighter | null; lift: number };
+const actor = (ch: number): Actor => ({ wear: wear(ch), pose: null, st: -1, mv: -1, j: null, arc: [], arcT: 99, ch, flash: 0, blow: { z: "head", w: 1 }, off: [0, 0], fell: false, slot: -1, f: null, lift: 0 });
 const r1 = (s: number) => { const x = Math.sin(s * 127.1) * 43758.5453; return x - Math.floor(x); };
 export const BASE = 865, FLOOR = 108;
 const LIGHT: V[] = [[620, 640], [1080, 660], [700, 640], [1000, 620]];
 export class Scene {
-  stage: Mesh; body = new Mesh(80000); shade = new Mesh(60000); temp = new Mesh(60000); fx: Fx[] = []; actors: Actor[] = []; cam = { x: 850, y: BASE * 0.28125 - FLOOR, w: BASE }; overlay: ((m: Mesh, v: View) => void) | null = null; shot: { x: number; y: number; w: number } | null = null; shake = 0; clock = 0; skins: [number, number] = [0, 0]; boxes = false; darkness = 0; rope = new Rope(); jolt = 0; tug: [number, number] = [0, 0]; lead: 0 | 1 = 0; still = false; base = BASE; portrait: { ch: number; t: number; who: number } | null = null; stageId = -1; reduce = false;
+  stage: Mesh; body = new Mesh(80000); shade = new Mesh(60000); temp = new Mesh(60000); fx: Fx[] = []; actors: Actor[] = []; cam = { x: 850, y: BASE * 0.28125 - FLOOR, w: BASE }; overlay: ((m: Mesh, v: View) => void) | null = null; shot: { x: number; y: number; w: number } | null = null; shake = 0; clock = 0; skins: [number, number] = [0, 0]; boxes = false; darkness = 0; rope = new Rope(); jolt = 0; spring = 0; tug: [number, number] = [0, 0]; lead: 0 | 1 = 0; still = false; base = BASE; portrait: { ch: number; t: number; who: number } | null = null; stageId = -1; reduce = false;
   constructor(public gpu: Gpu, stage = 0) { this.stage = makeStage(stage); this.stageId = stage; }
   setStage(i: number) { if (i === this.stageId) return; this.gpu.drop(this.stage); this.stage = makeStage(i); this.stageId = i; }
   reset(w: World, skins: [number, number]) { this.skins = skins; this.fx = []; this.rope = new Rope(); this.jolt = 0; this.actors = w.p.map((f) => actor(f.ch)); this.darkness = 0; this.shake = 0; this.cam = { x: 850, y: this.base * 0.28125 - FLOOR, w: this.base }; }
@@ -30,9 +30,9 @@ export class Scene {
       const word = (t: string, at = x, yy = 210) => { this.fx.push({ k: "word", x: at, y: yy, dir: 1, w: 0, t: 0, life: 26, seed: x, c, s: t }); };
       if (e.k === "hit") { const v = this.actors[1 - e.who], own = e.via === "rope"; push("hit", 11 + e.w * 2, e.w, v?.st === S.THROWN ? 26 : y, v?.off[0] ?? 0); this.shake = Math.max(this.shake, [1.5, 3, 6, 10][e.w]); if (v) { v.flash = 2; const k = y / castOf(w.p[1 - e.who]).height; v.blow = { z: own && w.p[1 - e.who].drag > 0 ? "yank" : v.st === S.THROWN ? "slam" : own && y < 40 ? "leg" : k > 0.66 ? "head" : k > 0.3 ? "gut" : "leg", w: e.w }; } this.lead = e.who as 0 | 1; }
       else if (e.k === "block") { push("block", 10); this.shake = Math.max(this.shake, [0.6, 1.2, 2.4, 4][e.w]); }
-      else if (e.k === "tug") { const o = w.p[1 - e.who]; this.jolt = 9; this.tug = [e.who, 12]; if (e.note === "haul") word("グイッ", (x + o.x / U) / 2); else if (e.note === "clash") { word("ギリギリ", x); this.shake = 6; } else if (e.note === "self" || e.note === "miss" || e.note === "drag") this.fx.push({ k: "dig", x: o.x / U, y: 0, dir: o.face, w: 1, t: 0, life: 22, seed: x, c }); this.lead = e.who as 0 | 1; }
-      else if (e.k === "snap") { push("snap", 20); this.jolt = 14; word("バチン", x, y + 90); this.shake = Math.max(this.shake, 6); }
-      else if (e.k === "reel") { this.jolt = 7; if (e.note === "hot") word("ギチギチ", x, 170); }
+      else if (e.k === "tug") { const o = w.p[1 - e.who]; this.jolt = 9; this.tug = [e.who, 12]; if (e.note === "haul") word("グイッ", (x + o.x / U) / 2); else if (e.note === "clash") { word("ギリギリ", x); this.shake = 6; } else if (e.note === "self" || e.note === "guardmiss" || e.note === "drag") { word(e.note === "drag" ? "ズルズル" : "ドッシリ", o.x / U, 250); this.fx.push({ k: "dig", x: o.x / U, y: 0, dir: o.face, w: 1, t: 0, life: 22, seed: x, c }); } this.lead = e.who as 0 | 1; }
+      else if (e.k === "snap") { push("snap", 20); this.jolt = 14; this.spring = 16; word("ビョン", x + e.dir * 130, 300); this.shake = Math.max(this.shake, 6); }
+      else if (e.k === "reel") { this.jolt = 7; if (e.note === "hot") word("ギチギチ", x, 330); }
       else if (e.k === "peg") push("dust", 16, 2, 0); else if (e.k === "zip") push("dust", 14, 1, 0);
       else if (e.k === "land" || e.k === "dash" || e.k === "jump") push("dust", 14, e.k === "land" ? e.w : 0, 0);
       else if (e.k === "down") { push("dust", 20, 3, 0); this.shake = Math.max(this.shake, 5); }
@@ -44,7 +44,7 @@ export class Scene {
     this.clock++; if (!this.actors.length) this.reset(w, this.skins);
     for (const f of this.fx) f.t++; this.fx = this.fx.filter((f) => f.t < f.life);
     if (w.stop === 0) this.shake *= 0.82; if (this.shake < 0.2) this.shake = 0; if (this.portrait && ++this.portrait.t > 44) this.portrait = null;
-    const goal = w.freeze > 0 || w.p.some((f) => f.st === S.ATK && moveOf(f)?.slot === "SP" && f.t < moveOf(f)!.s + moveOf(f)!.a + 6) ? 1 : 0; if (this.jolt > 0) this.jolt *= 0.7; if (this.tug[1] > 0) this.tug[1]--; this.darkness += Math.max(-0.12, Math.min(0.34, goal - this.darkness));
+    const goal = w.freeze > 0 || w.p.some((f) => f.st === S.ATK && moveOf(f)?.slot === "SP" && f.t < moveOf(f)!.s + moveOf(f)!.a + 6) ? 1 : 0; if (this.jolt > 0) this.jolt *= 0.7; if (this.tug[1] > 0) this.tug[1]--; if (this.spring > 0 && w.stop === 0) this.spring--; this.darkness += Math.max(-0.12, Math.min(0.34, goal - this.darkness));
     const hold = w.stop > 0 || w.freeze > 0;
     w.p.forEach((f, i) => {
       let a = this.actors[i]; if (a.ch !== f.ch) a = this.actors[i] = actor(f.ch);
@@ -52,7 +52,7 @@ export class Scene {
       const d = draw(w, i, this.clock + i * 37, a.blow), jolt = a.st !== f.st, fast = f.st === S.ATK || f.st === S.HIT || f.st === S.AIRHIT || f.st === S.BLOCK || f.mv >= 0;
       if (a.st === S.THROWN && f.st === S.AIRHIT) { a.fell = true; a.off = [a.off[0], a.off[1] - f.y / U]; } if (!hold || f.st !== S.AIRHIT) a.fell = false;
       if (!a.fell) a.pose = a.pose === null ? d.pose : fast && f.t > 2 ? d.pose : mix(a.pose, d.pose, jolt || fast ? 0.7 : 0.34); a.st = f.st;
-      a.f = f; if (f.st !== S.THROWN && !a.fell) { a.off = [a.off[0] * 0.87, a.off[1] * 0.8]; if (Math.hypot(a.off[0], a.off[1]) < 1) a.off = [0, 0]; } const p = a.pose!.slice(); if (hold && (f.st === S.HIT || f.st === S.AIRHIT || f.st === S.BLOCK)) { const q = (w.stop % 2 ? 1 : -1) * Math.min(3 + a.blow.w * 2, w.stop * 0.8); p[X.px] += q; p[X.hd] += q * 1.2; }
+      if (!hold) a.lift += ((f.y === 0 && (f.st === S.ATK || f.st === S.DASH) && !planted(f) && !f.low ? 20 : 0) - a.lift) * 0.5; a.f = f; if (f.st !== S.THROWN && !a.fell) { a.off = [a.off[0] * 0.87, a.off[1] * 0.8]; if (Math.hypot(a.off[0], a.off[1]) < 1) a.off = [0, 0]; } const p = a.pose!.slice(); if (hold && (f.st === S.HIT || f.st === S.AIRHIT || f.st === S.BLOCK)) { const q = (w.stop % 2 ? 1 : -1) * Math.min(3 + a.blow.w * 2, w.stop * 0.8); p[X.px] += q; p[X.hd] += q * 1.2; }
       let j = solve(FRAMES[f.ch], p, f.y === 0); const mv = moveOf(f);
       if (mv && mv.dmg > 0 && mv.level !== "throw" && (f.st === S.ATK || f.st === S.AIR) && f.t >= mv.s && f.t < mv.s + mv.a + 6 && !(f.ch === 3 && mv.slot === "4C") && !mv.line) {
         const o = w.p[1 - i], l = limbOf(f.ch, mv.slot, j), gap = ((o.x - f.x) * f.face) / U - castOf(o).width * 0.45, over = pointOf(l, j)[0] + (l === "tip" ? 10 : 0) - gap, fade = Math.max(0, Math.min(1, (mv.s + mv.a + 6 - f.t) / 5));
@@ -69,16 +69,16 @@ export class Scene {
     const [p, q] = w.p, a = Math.min(p.x, q.x) / U, b = Math.max(p.x, q.x) / U, sup = w.freeze > 0, foc = w.p[this.lead], room = Math.max(this.base, b - a + 340), lo = a - 170, hi = b + 170, wide = Math.max(room, Math.min(1500, hi - lo)), tw = sup ? 700 : w.phase === PHASE.KO && w.phaseT < 60 ? 800 : wide;
     if (this.shot) { for (const q of ['x', 'y', 'w'] as const) this.cam[q] += (this.shot[q] - this.cam[q]) * 0.16; this.pull(w); return; }
     this.cam.w += (tw - this.cam.w) * (sup ? 0.2 : 0.09); const half = this.cam.w / 2, tx = sup ? foc.x / U + foc.face * 40 : Math.max(b + 170 - half, Math.min(a - 170 + half, (lo + hi) / 2));
-    this.cam.x += (Math.max(half - 60, Math.min(1760 - half, tx)) - this.cam.x) * (sup ? 0.2 : 0.12); this.cam.y += (this.cam.w * 0.28125 - FLOOR - this.cam.y) * 0.12;
+    this.cam.x += (Math.max(half - 60, Math.min(1760 - half, tx)) - this.cam.x) * (sup ? 0.2 : 0.12); const peak = Math.max(...w.p.map((f) => (f.y + bodyHeight(f)) / U)), over = Math.max(0, Math.min(150, peak + 44 - (this.cam.w * 0.5625 * 0.9 - FLOOR))); this.cam.y += (this.cam.w * 0.28125 - FLOOR + over - this.cam.y) * 0.14;
     this.pull(w);
   }
   pen(f: Fighter, m: Mesh, j: Joints): Pen {
-    let y = f.y / U; const low = Math.min(j.anN[1], j.anF[1], j.pelvis[1] - 14); if (f.st === S.DOWN) y += Math.max(0, 6 - Math.min(low, j.head[1] - 18)); const o = this.actors.find((a) => a.f === f)?.off ?? [0, 0]; return new Pen(m, f.x / U + o[0] - (f.ch === 1 ? f.face * 16 : 0), y + o[1], f.face);
+    let y = f.y / U; const low = Math.min(j.anN[1], j.anF[1], j.pelvis[1] - 14); if (f.st === S.DOWN) y += Math.max(0, 6 - Math.min(low, j.head[1] - 18)); const at = this.actors.find((a) => a.f === f), o = at?.off ?? [0, 0]; y += at?.lift ?? 0; return new Pen(m, f.x / U + o[0] - (f.ch === 1 ? f.face * 16 : 0), y + o[1], f.face);
   }
   private belt(w: World, i: number): V { const a = this.actors[i], f = w.p[i]; if (!a?.j) return [f.x / U, 90]; const j = a.j; return this.pen(f, this.temp, j).w([j.pelvis[0] + 7, j.pelvis[1] + 9]); }
   private grip(w: World, i: number): V | null { const a = this.actors[i], f = w.p[i], m = moveOf(f); if (!a?.j) return null; const e = f.st === S.REEL || (f.st === S.ATK && !!m && (m.special === "pull" || m.special === "reel" || m.special === "wave" || (m.slot === "4C" && f.ch === 0) || (m.slot === "SP" && f.ch < 2)) && f.t > 1) || (this.tug[1] > 0 && this.tug[0] === i && f.st === S.FREE); if (!e) return null; const j = a.j; return this.pen(f, this.temp, j).w(f.ch === 0 ? j.tip : f.ch === 1 ? j.haF : j.haN); }
   private pull(w: World) {
-    if (!tied(w)) return; const a = this.belt(w, 0), b = this.belt(w, 1), pins: Pin[] = [], span = Math.hypot(a[0] - b[0], a[1] - b[1]); let tight = Math.max(0, Math.min(1, (w.hot / ROPE.hot - 0.3) / 0.7));
+    if (!tied(w)) return; const a = this.belt(w, 0), b = this.belt(w, 1), pins: Pin[] = [], span = Math.hypot(a[0] - b[0], a[1] - b[1]); let tight = Math.max(0, Math.min(1, (w.hot / ROPE.hot - 0.3) / 0.7)); if (this.spring > 8) tight = 1; else if (w.p.some((f) => f.st === S.AIRHIT && f.drag === 0)) tight = Math.max(tight, Math.min(1, Math.max(0, (span / (w.rope / U) - 0.6) / 0.3)));
     const hold = (i: number) => { const g = this.grip(w, i), f = w.p[i], m = moveOf(f); if (g) { const drawn = f.st === S.REEL || (this.tug[1] > 0 && this.tug[0] === i) || (f.st === S.ATK && !!m && (m.special === "pull" || m.special === "reel") && f.t >= m.s - 3 && f.t < m.s + 12); pins.push({ at: drawn === (i === 0) ? 1 : 0, p: g, ...(drawn ? { side: i === 0 ? 1 : -1 } : {}) }); } };
     const ride = (i: number) => { const f = w.p[i], j = this.actors[i]?.j; if (j && f.y > 0 && f.st === S.ATK && moveOf(f)?.special === "ride") { tight = 1; pins.push({ at: 0.5, p: this.pen(f, this.temp, j).w([j.anN[0], j.anN[1] - 6]) }); } };
     hold(0); for (const i of [0, 1]) { if (w.p[i].setT > 0) pins.push({ at: 0.5, p: [w.p[i].setX / U, 26] }); ride(i); } hold(1); const len = w.rope / U - 10;
@@ -91,7 +91,13 @@ export class Scene {
     if (this.rope.p.length === 0) return; const sp = w.p.find((f) => f.st === S.ATK && moveOf(f)?.slot === "SP"), mv = sp && moveOf(sp), shock = mv && mv.level !== "throw" && sp.t >= mv.s - 1 ? Math.max(0, 1 - Math.max(0, sp.t - mv.s - mv.a) / 5) : 0;
     const waves = w.p.filter((f) => f.waveV !== 0).map((f) => ({ x: f.waveX / U, h: 78 })); this.rope.draw(m, this.rope.points(waves), sp ? 1 : w.hot / ROPE.hot, this.clock, shock, Math.floor(this.clock / 3)); Rope.knot(m, a, d); Rope.knot(m, b, -d);
   }
-  private feet(m: Mesh, w: World, i: number) { const f = w.p[i], a = this.actors[i]; if (!a?.j) return; const k = Math.max(0.35, 1 - f.y / U / 420), lying = f.st === S.DOWN, r = castOf(f).width * (lying ? 3 : 1.75) * k, x = f.x / U + (a.off[0] ?? 0), e = (g: number): V[] => Array.from({ length: 20 }, (_, n) => [x + Math.cos(n * 0.3142) * r * g, -3 + Math.sin(n * 0.3142) * 9 * k * g]); m.poly(e(1), [0.42, 0.3, 0.2], MAT.SHADOW); }
+  private feet(m: Mesh, w: World, i: number) { const f = w.p[i], a = this.actors[i]; if (!a?.j) return; const k = Math.max(0.35, 1 - f.y / U / 420), lying = f.st === S.DOWN, r = castOf(f).width * (lying ? 3 : 1.75) * k, x = f.x / U + (a.off[0] ?? 0), e = (g: number): V[] => Array.from({ length: 20 }, (_, n) => [x + Math.cos(n * 0.3142) * r * g, -3 + Math.sin(n * 0.3142) * 9 * k * g]); m.poly(e(1), [0.42, 0.3, 0.2], MAT.SHADOW);
+    if (f.y === 0 && f.drag > 3 && a.st !== S.REEL && f.st !== S.REEL && !["ride", "zip"].includes(moveOf(f)?.special ?? "")) { const back = -Math.sign(f.dragV), pen = this.pen(f, this.temp, a.j); for (const q of [a.j.anN, a.j.anF]) { const c = pen.w(q)[0]; stroke(m, [[c, -8], [c + back * 70, -7], [c + back * 170, -5]], [7, 5, 0.6], INK, MAT.FLAT, 1); for (const s of [0, 1]) stroke(m, [[c - back * 12, -6], [c - back * (26 + s * 12), 10 + s * 12]], [5, 0.6], INK, MAT.FLAT, 1); } }
+    if (f.y > 0 || w.phase !== PHASE.FIGHT || !tied(w) || (f.st !== S.FREE && f.st !== S.ATK && f.st !== S.DASH && f.st !== S.BLOCK)) return; const pen = this.pen(f, this.temp, a.j);
+    if (f.drag > 3) return;
+    if (planted(f)) for (const q of [a.j.anN, a.j.anF]) { const c = pen.w(q)[0]; for (const [dx, h] of [[-34, 9], [-25, 17], [-16, 12], [22, 12], [31, 17], [40, 9]]) stroke(m, [[c + dx, -9], [c + dx * 1.42, h - 3]], [5.6, 0.8], INK, MAT.FLAT, 1); }
+    else for (let n = 0; n < 4; n++) { const y = -4 + n * 5, x0 = x - f.face * (34 + n * 17); stroke(m, [[x0 + f.face * 3, y], [x0 - f.face * (76 - n * 9), y + 1]], [6.6, 1.6], INK, MAT.FLAT, 1); stroke(m, [[x0, y], [x0 - f.face * (70 - n * 9), y + 1]], [3.8, 0.5], PAPER, MAT.FLAT, 1); }
+  }
   private blast(m: Mesh, f: Fx) {
     const q = f.t / f.life, sz = [58, 80, 118, 172][f.w], n = [7, 9, 11, 14][f.w], hub = sz * 0.34 * (0.7 + q * 0.7);
     for (const [g, c] of [[1.12, INK], [1, f.w > 1 ? LAMP_C : PAPER]] as const) for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + r1(f.seed) * 6, fwd = 0.72 + 0.5 * Math.cos(a) * f.dir, l = hub + sz * (0.55 + r1(i * 3 + f.seed) * 0.6) * fwd * (1 - q * q) * g, w = (0.1 + f.w * 0.012) * g; m.tri([f.x + Math.cos(a - w) * hub, f.y + Math.sin(a - w) * hub], [f.x + Math.cos(a) * l * 1.2, f.y + Math.sin(a) * l], [f.x + Math.cos(a + w) * hub, f.y + Math.sin(a + w) * hub], c, MAT.FLAT); }
@@ -140,9 +146,10 @@ export class Scene {
   render(w: World, width: number, height: number, tone = 1) {
     this.gpu.size(width, height); const b = this.body, sh = this.shade; b.reset(); sh.reset(); const lamp = LIGHT[this.stageId] ?? LIGHT[0]; b.light = lamp; sh.light = lamp; b.line = 2.5; b.depth = 1; sh.depth = 1;
     this.effects(w, sh, true);
-    const order = this.lead === 0 ? [1, 0] : [0, 1];
+    const big = w.p.findIndex((f) => f.ch === 1), order = big >= 0 && w.p[1 - big].ch !== 1 ? [big, 1 - big] : this.lead === 0 ? [1, 0] : [0, 1];
     for (const i of order) this.feet(sh, w, i);
     for (const e of this.fx) if (e.k === "hit") this.blast(b, e); for (const i of order) { const a = this.actors[i]; if (a?.j) this.trail(b, w.p[i], a, DRESS[w.p[i].ch][this.skins[i]].accent); if (w.p[i].ch === 3) this.grand(w, b, i as 0 | 1); }
+    const near = w.cut === 0 && w.hot < 12 && this.tug[1] === 0 && Math.hypot(w.p[0].x - w.p[1].x, w.p[0].y - w.p[1].y) < 150 * U; if (near) this.cable(w, b);
     order.forEach((i) => {
       const f = w.p[i], a = this.actors[i]; if (!a?.j) return; const d = DRESS[f.ch][this.skins[i]], ready = superReady(w, f) && f.st !== S.DOWN && w.phase === PHASE.FIGHT, t = this.temp, pen = this.pen(f, t, a.j);
       this.soot(w, b, i); if (ready) this.ember(b, this.pen(f, b, a.j), a.j, f);
@@ -150,7 +157,8 @@ export class Scene {
       if (this.darkness < 0.5) this.rim(b, t, ready ? 6 + Math.sin(this.clock * 0.25) * 1.6 : 3.2, ready ? LAMP_C : PAPER);
       if (a.flash > 0) for (let v = 0; v < t.n; v++) t.data[v * STRIDE + 10] = 1; b.append(t);
     });
-    this.cable(w, b); for (const e of this.fx) if (e.k === "hit") this.spark(b, e); w.p.forEach((_, i) => { if (holding(w, i) === THROWS["3T"]) this.strings(b, i); });
+    if (near) { const p = this.belt(w, 0), q = this.belt(w, 1), d = q[0] >= p[0] ? 1 : -1; Rope.knot(b, p, d); Rope.knot(b, q, -d); }
+    if (!near) this.cable(w, b); for (const e of this.fx) if (e.k === "hit") this.spark(b, e); w.p.forEach((_, i) => { if (holding(w, i) === THROWS["3T"]) this.strings(b, i); });
     w.p.forEach((_, i) => this.reel(w, b, i)); this.effects(w, b, false); if (this.boxes) this.debug(b, w);
     const sx = this.reduce ? 0 : this.shake * Math.sin(this.clock * 2.4), sy = this.reduce ? 0 : this.shake * Math.cos(this.clock * 3.1) * 0.7, half = this.cam.w / 2; if (this.overlay) { const vh = (half * height) / width, u = (half * 2) / ((900 * width) / height); b.depth = 1; this.overlay(b, { x: this.cam.x - half + sx, y: this.cam.y + vh + sy, k: u, w: (900 * width) / height }); } const look: Look = { cam: [this.cam.x, this.cam.y, half, (half * height) / width], shake: [sx, sy], lamp: [lamp[0], lamp[1]], dark: this.darkness, time: this.clock / 60, flash: 0.85, boil: Math.floor(this.clock / 7) % 5, tone };
     this.gpu.draw([this.stage], [sh, b], look);

@@ -370,7 +370,7 @@ const tether = (w: World, x0: number, x1: number) => {
   if (over > 0 && !held) {
     for (const i of [0, 1]) {
       const f = w.p[i], dir = toward(w, i), out = -(f.x - was[i]) * dir; if (out <= 0) continue;
-      if (f.st === S.AIRHIT && f.hp > 0 && w.p[1 - i].snaps < RULE.snaps && f.launched < RULE.juggleMax && out > 300) { w.p[1 - i].snaps++; f.vx = dir * ROPE.back; f.vy = Math.max(f.vy, ROPE.lift); f.drag = 0; emit(w, "snap", i, f.x, f.y + 90 * U, dir, 2, "rope"); }
+      if (f.st === S.AIRHIT && f.hp > 0 && w.p[1 - i].snaps < RULE.snaps && f.launched < RULE.juggleMax && out > 300) { w.p[1 - i].snaps++; f.vx = dir * ROPE.back; f.vy = Math.max(f.vy, ROPE.lift); f.drag = 0; w.stop = Math.max(w.stop, 7); emit(w, "snap", i, f.x, f.y + 90 * U, dir, 2, "rope"); }
       const k = Math.min(out, over); f.x += dir * k; over -= k; if (f.drag > 0 && f.dragV * dir < 0) f.drag = 0;
     }
     if (over > 0) {
@@ -378,7 +378,7 @@ const tether = (w: World, x0: number, x1: number) => {
       for (const i of [0, 1]) { const f = w.p[i]; f.x = clamp(f.x + toward(w, i) * idiv(k * g[i], s), STAGE.left, STAGE.right); }
     }
   }
-  const tight = w.rope - ropeSpan(w) < ROPE.near; w.hot = clamp(w.hot + (tight ? 1 : -1), 0, ROPE.hotMax);
+  const tight = w.rope - ropeSpan(w) < ROPE.near; w.hot = clamp(w.hot + (tight ? 1 : -3), 0, ROPE.hotMax);
   if (w.hot === ROPE.hot && tight) emit(w, "reel", -1, idiv(w.p[0].x + w.p[1].x, 2), 100 * U, 0, 3, "rope", "hot");
 };
 const nextRound = (w: World) => {
