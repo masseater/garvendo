@@ -32,7 +32,7 @@ export const CAST: Cast[] = [
     }),
   },
   {
-    id: "brunn", name: "ブルン", title: "石炭夫", height: 224, crouch: 150, width: 40, hp: 1120, walkF: 230, walkB: 190, dash: 640, dashT: 21, back: 520, backT: 25, jumpV: 1500, jumpX: 340,
+    id: "brunn", name: "ブルン", title: "石炭夫", height: 206, crouch: 146, width: 40, hp: 1120, walkF: 230, walkB: 190, dash: 640, dashT: 21, back: 520, backT: 25, jumpV: 1500, jumpX: 340,
     moves: build({
       "5A": { name: "平手", s: 6, a: 3, r: 11, box: [10, 142, 110, 164], dmg: 42, onHit: 4, onBlock: -1, level: "mid", push: 480, lamp: 380, stop: 8, chain: ["5B", ...SPECIALS] },
       "2A": { name: "膝裏", s: 7, a: 3, r: 11, box: [10, 134, 4, 54], dmg: 36, onHit: 3, onBlock: -2, level: "low", push: 420, lamp: 260, stop: 7, low: true, chain: ["2B", ...SPECIALS] },
@@ -51,7 +51,7 @@ export const CAST: Cast[] = [
     }),
   },
   {
-    id: "tecka", name: "テッカ", title: "煙突掃除", height: 164, crouch: 96, width: 22, hp: 900, walkF: 430, walkB: 380, dash: 960, dashT: 15, back: 820, backT: 19, jumpV: 1600, jumpX: 560,
+    id: "tecka", name: "テッカ", title: "煙突掃除", height: 160, crouch: 100, width: 22, hp: 900, walkF: 430, walkB: 380, dash: 960, dashT: 15, back: 820, backT: 19, jumpV: 1600, jumpX: 560,
     moves: build({
       "5A": { name: "小突き", s: 5, a: 3, r: 8, box: [6, 94, 90, 128], dmg: 28, onHit: 5, onBlock: 0, level: "mid", push: 400, lamp: 220, stop: 6, chain: ["2A", "5B", "2B", ...SPECIALS] },
       "2A": { name: "足先", s: 5, a: 3, r: 9, box: [6, 98, 0, 28], dmg: 24, onHit: 4, onBlock: -1, level: "low", push: 380, lamp: 180, stop: 6, low: true, chain: ["5B", "2B", ...SPECIALS] },

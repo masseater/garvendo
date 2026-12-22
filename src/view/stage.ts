@@ -42,7 +42,7 @@ const warehouse = (m: Mesh) => {
   for (let i = 0; i < 5; i++) { s.shape([[1390 - i * 1, 36 + i * 9], [1462 + i, 36 + i * 9], [1458, 46 + i * 9], [1394, 46 + i * 9]], mixC(OCHRE, PAPER, 0.35), 0, 1.7); }
   s.line([[820, 34], [828, 96], [826, 98]], 5); s.shape([[806, 34], [846, 34], [838, 50], [842, 84], [848, 96], [804, 96], [810, 84], [814, 50]], SOOT, 0.12);
   s.floor(mixC(OCHRE, PAPER, 0.62), 118);
-  s.rail(552, RUST);
+  s.rail(498, RUST);
 };
 const boiler = (m: Mesh) => {
   const s = new Scene(m, rnd(23)), wall = mixC(RUST, SLATE, 0.62);
@@ -56,7 +56,7 @@ const boiler = (m: Mesh) => {
   m.depth = 0.84; for (const y of [430, 470]) { s.box(-700, y, 3300, 17, mixC(IRON, OCHRE, y === 470 ? 0.4 : 0), 0, 2.4); for (let x = -640; x < 2500; x += 230) s.box(x, y - 4, 22, 25, IRON, -0.1, 2); }
   for (const x of [120, 980, 1610]) { s.line([[x, 430], [x, 330], [x, 320]], 7); const p: V[] = []; for (let a = 0; a < 16; a++) p.push([x + Math.cos((a / 16) * 6.2832) * 30, 306 + Math.sin((a / 16) * 6.2832) * 30]); s.shape(p, RUST, 0, 3); s.line([[x - 28, 306], [x + 28, 306]], 3); s.line([[x, 278], [x, 334]], 3); }
   m.depth = 0.93; for (const [x, w, h] of [[-120, 420, 96], [1370, 460, 110], [560, 200, 46]] as const) { const p: V[] = [[x, 30]]; for (let i = 0; i <= 14; i++) p.push([x + (w * i) / 14, 32 + Math.sin((i / 14) * Math.PI) * h * (0.82 + s.r() * 0.3)]); s.shape(p, SOOT, 0.1, 2.4); for (let i = 0; i < 26; i++) { const q = 0.15 + s.r() * 0.7, y = 36 + s.r() * h * 0.62 * Math.sin(q * Math.PI), z = 5 + s.r() * 9; m.tri([x + w * q, y], [x + w * q + z, y + 3], [x + w * q + z * 0.4, y + z], PAPER, S, -0.25); } }
-  s.line([[1420, 60], [1500, 190], [1504, 196]], 5); s.floor(mixC(SLATE, PAPER, 0.5), 150); s.rail(552, OCHRE);
+  s.line([[1420, 60], [1500, 190], [1504, 196]], 5); s.floor(mixC(SLATE, PAPER, 0.5), 150); s.rail(498, OCHRE);
 };
 const roofs = (m: Mesh) => {
   const s = new Scene(m, rnd(41)); m.depth = 0.15; m.rect(-900, 0, 3600, 800, mixC(OCHRE, PAPER, 0.35), MAT.SKY, 0);
@@ -66,7 +66,7 @@ const roofs = (m: Mesh) => {
   row(0.35, 90, 70, mixC(SLATE, PAPER, 0.35), 13); row(0.6, 30, 60, mixC(SEA, SLATE, 0.5), 10);
   m.depth = 0.88; for (const [x, h] of [[-10, 230], [470, 150], [1180, 170], [1640, 250]] as const) { s.box(x, 26, 78, h, mixC(RUST, WOOD, 0.4), 0, 3); for (let y = 44; y < h; y += 20) for (let q = 0; q < 3; q++) if (s.r() > 0.35) m.rect(x + 4 + q * 26 + ((y / 20) % 2) * 8, y, 18, 1.8, INK, S, -2); s.box(x - 8, 26 + h, 94, 16, SOOT, 0, 2.4); for (const q of [10, 44]) s.shape([[x + q, h + 42], [x + q + 24, h + 42], [x + q + 19, h + 74], [x + q + 5, h + 74]], RUST, 0.05, 2.2); }
   s.line([[68, 210], [270, 176], [470, 168]], 1.6); s.line([[548, 168], [860, 130], [1180, 184]], 1.6); for (const [x, y, c] of [[190, 186, PAPER], [250, 180, RUST], [680, 146, OCHRE], [750, 141, PAPER], [830, 134, SEA], [980, 146, PAPER]] as const) s.shape([[x, y], [x + 44, y - 2], [x + 40, y - 56], [x + 23, y - 50], [x + 4, y - 58]], c, 0, 1.7);
-  s.floor(mixC(RUST, PAPER, 0.56), 74, 30); for (let x = -700; x < 2400; x += 74) { m.depth = 1; const p: V[] = []; for (let a = 0; a <= 6; a++) p.push([x + 37 + Math.cos((a / 6) * Math.PI) * 35, 30 - Math.sin((a / 6) * Math.PI) * 12]); s.line(p, 1.7, INK, -2, 1); } s.rail(552, SLATE);
+  s.floor(mixC(RUST, PAPER, 0.56), 74, 30); for (let x = -700; x < 2400; x += 74) { m.depth = 1; const p: V[] = []; for (let a = 0; a <= 6; a++) p.push([x + 37 + Math.cos((a / 6) * Math.PI) * 35, 30 - Math.sin((a / 6) * Math.PI) * 12]); s.line(p, 1.7, INK, -2, 1); } s.rail(498, SLATE);
 };
 const theatre = (m: Mesh) => {
   const s = new Scene(m, rnd(77)), red = mixC(RUST, SOOT, 0.12); m.depth = 0.4; m.rect(-900, 0, 3600, 800, mixC(OCHRE, PAPER, 0.4), S, -0.05);
@@ -76,7 +76,7 @@ const theatre = (m: Mesh) => {
   for (const [x, d] of [[-80, 1], [1560, -1]] as const) { for (let q = 0; q < 6; q++) { const w = 46; s.shape([[x + q * w, 640], [x + (q + 1) * w, 640], [x + (q + 1) * w + d * 16 * Math.sin(q), 26], [x + q * w + d * 16 * Math.sin(q - 1), 26]], q % 2 ? red : mul(red, 0.82), 0, 2.6); } s.line([[x - 4, 190], [x + 140, 172], [x + 282, 192]], 7, OCHRE); }
   m.depth = 0.86; const doll = (x: number, y: number, c: Rgb) => { for (const q of [-18, 0, 18]) s.line([[x + q, y + 70], [x + q * 0.4, 640]], 0.8); const g = new Group(); g.limb([[x - 18, y + 34], [x - 26, y + 6]], [5, 4], c); g.limb([[x + 18, y + 34], [x + 27, y + 10]], [5, 4], c); g.limb([[x - 8, y], [x - 12, y - 40]], [6, 4], SOOT); g.limb([[x + 8, y], [x + 11, y - 38]], [6, 4], SOOT); g.limb([[x, y - 2], [x, y + 42]], [15, 13], c); g.limb([[x, y + 56], [x, y + 66]], [11, 12], PAPER); g.put(m, 2); m.rect(x - 6, y + 62, 3, 4, INK, S, -2); m.rect(x + 4, y + 62, 3, 4, INK, S, -2); };
   doll(420, 250, SEA); doll(1290, 280, OCHRE); doll(250, 330, RUST); s.box(600, 28, 110, 60, WOOD, 0, 2.6); s.box(1010, 28, 86, 96, mixC(WOOD, SEA, 0.4), 0, 2.6); s.line([[1010, 90], [1096, 90]], 2); s.shape([[612, 88], [698, 88], [690, 120], [620, 120]], OCHRE, 0.05, 2.4);
-  s.floor(mixC(WOOD, PAPER, 0.62), 96); m.depth = 1; for (let x = -500; x < 2300; x += 150) { const p: V[] = []; for (let a = 0; a <= 8; a++) p.push([x + 40 + Math.cos((a / 8) * Math.PI) * 38, -132 + Math.sin((a / 8) * Math.PI) * 20]); s.shape(p, SOOT, 0, 0); } s.rail(552, SOOT);
+  s.floor(mixC(WOOD, PAPER, 0.62), 96); m.depth = 1; for (let x = -500; x < 2300; x += 150) { const p: V[] = []; for (let a = 0; a <= 8; a++) p.push([x + 40 + Math.cos((a / 8) * Math.PI) * 38, -132 + Math.sin((a / 8) * Math.PI) * 20]); s.shape(p, SOOT, 0, 0); } s.rail(498, SOOT);
 };
 export const STAGES = [{ name: "石炭埠頭", make: warehouse }, { name: "機関室", make: boiler }, { name: "煙突街", make: roofs }, { name: "人形座", make: theatre }];
-export const makeStage = (i: number): Mesh => { const m = new Mesh(30000); m.light = [850, 520]; STAGES[i].make(m); return m; };
+export const makeStage = (i: number): Mesh => { const m = new Mesh(30000); m.light = [850, 465]; STAGES[i].make(m); return m; };

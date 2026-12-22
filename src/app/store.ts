@@ -1,0 +1,12 @@
+import { CAST } from "../sim/cast.ts";
+import { LAMP, RULE, STAGE } from "../tuning.ts";
+import { DEFAULT_KEYS, DEFAULT_PAD, type Binds, type PadChoice } from "./input.ts";
+export type Replay = { v: number; chars: [number, number]; skins: [number, number]; stage: number; data: string; frames: number; hash: number; when: number; label: string; result: number };
+export type Save = { keys: [Binds, Binds]; pads: [Binds, Binds]; choice: [PadChoice, PadChoice]; sfx: number; music: number; reduce: boolean; scale: number; replays: Replay[]; ladder: { best: number; clears: number[] }; taught: boolean };
+const KEY = "garvendo.v1";
+export const fresh = (): Save => ({ keys: structuredClone(DEFAULT_KEYS), pads: [structuredClone(DEFAULT_PAD), structuredClone(DEFAULT_PAD)], choice: ["auto", "auto"], sfx: 8, music: 5, reduce: false, scale: 0, replays: [], ladder: { best: 0, clears: [0, 0, 0, 0] }, taught: false });
+export const load = (): Save => { try { const s = localStorage.getItem(KEY); return s ? { ...fresh(), ...(JSON.parse(s) as Partial<Save>) } : fresh(); } catch { return fresh(); } };
+export const store = (s: Save): void => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { if (s.replays.length > 1) { s.replays.pop(); store(s); } } };
+export const dataVersion = (): number => { const t = JSON.stringify([CAST, LAMP, RULE, STAGE]); let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193); return h >>> 0; };
+export const pack = (log: Uint8Array, frames: number): string => { const o: number[] = []; for (let i = 0; i < frames;) { let n = 1; while (i + n < frames && n < 16383 && log[(i + n) * 2] === log[i * 2] && log[(i + n) * 2 + 1] === log[i * 2 + 1]) n++; o.push(log[i * 2], log[i * 2 + 1]); if (n < 128) o.push(n); else o.push(128 | (n >> 8), n & 255); i += n; } let s = ""; for (const b of o) s += String.fromCharCode(b); return btoa(s); };
+export const unpack = (s: string, frames: number): Uint8Array => { const b = atob(s), o = new Uint8Array(frames * 2); let i = 0, f = 0; while (i < b.length && f < frames) { const a = b.charCodeAt(i++), c = b.charCodeAt(i++); let n = b.charCodeAt(i++); if (n & 128) n = ((n & 127) << 8) | b.charCodeAt(i++); for (; n > 0 && f < frames; n--, f++) { o[f * 2] = a; o[f * 2 + 1] = c; } } return o; };

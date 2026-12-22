@@ -1,0 +1,2 @@
+const { chromium } = require("playwright"); const [, , url, out, W, H] = process.argv;
+(async () => { const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: +W, height: +H } }); p.on("console", (m) => console.log("LOG", m.text())); p.on("pageerror", (e) => console.log("ERR", e.message)); await p.goto(url); await p.waitForFunction("window.ready",null,{timeout:8000}); await p.waitForTimeout(300); await p.screenshot({ path: out }); await b.close(); })();
