@@ -11,7 +11,7 @@ describe("技のデータと実際の動きが一致する", () => {
       expect(far.start).toBe(m.s); if (slot[0] === "j") { expect(far.active).toBeGreaterThan(0); return; } expect(far.active).toBe(m.a); expect(far.total).toBe(totalOf(m));
     });
     if (m.dmg === 0 || m.level === "throw" || slot[0] === "j") continue;
-    const near = c === 2 && slot === "6C" ? 190 : 78, rules = slot === "SP" ? 0 : 1, guard = IN.R | (m.level === "low" ? IN.D : 0);
+    const near = c === 2 && slot === "6C" ? 190 : m.box[1] < 80 ? 62 : 78, rules = slot === "SP" ? 0 : 1, guard = IN.R | (m.level === "low" ? IN.D : 0);
     it(`${cast.name} ${m.name} のガード時の有利`, () => { const g = observe(c, 1, slot, near, () => guard, rules); expect(g.blocked).toBe(true); expect(g.adv).toBe(m.onBlock); });
     if (!m.launch && !m.down) it(`${cast.name} ${m.name} のヒット時の有利`, () => { const g = observe(c, 1, slot, near, () => 0, rules); expect(g.blocked).toBe(false); expect(g.adv).toBe(m.onHit); });
   }

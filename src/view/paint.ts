@@ -153,12 +153,12 @@ export const wear = (ch: number): Wear => [
   () => ({ scarfA: new Chain(7, 14, 0.93, 0.26, 0.09), scarfB: new Chain(6, 12, 0.93, 0.24, 0.1), hair: new Chain(3, 10, 0.82, 0.1, 0.3) }),
   () => ({ tailA: new Chain(5, 19, 0.88, 0.6, 0.14), tailB: new Chain(5, 18, 0.88, 0.56, 0.14), cuffN: new Chain(4, 9, 0.85, 0.6, 0.12), cuffF: new Chain(4, 9, 0.85, 0.6, 0.12) }),
 ][ch]();
-export const stepWear = (ch: number, pen: Pen, j: Joints, w: Wear, wind: number) => {
-  const f = pen.f, W = pen.w, d = (x: number, y: number): V => { const r = rot(x, y, j.lean * 0.35); return [r[0] * f, r[1]]; };
-  const wd = wind * 0.1;
-  if (ch === 0) { w.coatB.step(W(at(j.pelvis, -7, 4, j.lean)), d(-0.42, -0.9), wd); w.coatM.step(W(at(j.pelvis, 0, 3, j.lean)), d(-0.04, -1), wd); w.coatF.step(W(at(j.pelvis, 8, 4, j.lean)), d(0.3, -0.95), wd); w.hair.step(W(at(j.head, -14, -4, j.hang)), d(-0.4, -0.9), wd); }
-  else if (ch === 1) w.towel.step(W(at(j.chest, -24, 10, j.lean)), d(-0.3, -0.95), wd);
-  else if (ch === 2) { w.scarfA.step(W(at(j.chest, -9, 9, j.lean)), d(-0.95, -0.12), wd - f * 0.16); w.scarfB.step(W(at(j.chest, -7, 11, j.lean)), d(-0.85, 0.12), wd - f * 0.13); w.hair.step(W(at(j.head, -8, 7, j.hang)), d(-1, 0), wd); }
-  else { w.tailA.step(W(at(j.pelvis, -7, 6, j.lean)), d(-0.3, -0.95), wd); w.tailB.step(W(at(j.pelvis, -2, 6, j.lean)), d(-0.12, -1), wd); w.cuffN.step(W(mixV(j.elN, j.haN, 0.86)), [0, -1], wd); w.cuffF.step(W(mixV(j.elF, j.haF, 0.86)), [0, -1], wd); }
+const hang = (ch: number, pen: Pen, j: Joints, w: Wear, air: number): [Chain, V, V, number, number][] => {
+  const f = pen.f, W = pen.w, d = (x: number, y: number, open = 0): V => { const r = rot(x, y, j.lean * 0.35 - open * air); return [r[0] * f, r[1]]; };
+  if (ch === 0) return [[w.coatB, W(at(j.pelvis, -7, 4, j.lean)), d(-0.42, -0.9, 0.7), 0, 0.55], [w.coatM, W(at(j.pelvis, 0, 3, j.lean)), d(-0.04, -1, 0.35), 0, 0.5], [w.coatF, W(at(j.pelvis, 8, 4, j.lean)), d(0.3, -0.95, -0.25), 0, 0.5], [w.hair, W(at(j.head, -14, -4, j.hang)), d(-0.4, -0.9, 0.9), 0, 0.8]];
+  if (ch === 1) return [[w.towel, W(at(j.chest, -24, 10, j.lean)), d(-0.3, -0.95, 0.5), 0, 0.7]];
+  if (ch === 2) return [[w.scarfA, W(at(j.chest, -9, 9, j.lean)), d(-0.95, -0.12, 0.3), -f * 0.16, 0.7], [w.scarfB, W(at(j.chest, -7, 11, j.lean)), d(-0.85, 0.12, 0.3), -f * 0.13, 0.7], [w.hair, W(at(j.head, -8, 7, j.hang)), d(-1, 0), 0, 0.5]];
+  return [[w.tailA, W(at(j.pelvis, -7, 6, j.lean)), d(-0.3, -0.95, 0.8), 0, 0.55], [w.tailB, W(at(j.pelvis, -2, 6, j.lean)), d(-0.12, -1, 0.5), 0, 0.5], [w.cuffN, W(mixV(j.elN, j.haN, 0.86)), [0, -1], 0, 0.8], [w.cuffF, W(mixV(j.elF, j.haF, 0.86)), [0, -1], 0, 0.8]];
 };
+export const stepWear = (ch: number, pen: Pen, j: Joints, w: Wear, wind: number, air: number, held: boolean) => { for (const [c, a, d, own, lim] of hang(ch, pen, j, w, air)) if (held) c.carry(a); else c.step(a, d, wind * 0.1 + own, 3, lim); };
 export { ribbon, smooth };

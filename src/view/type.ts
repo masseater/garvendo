@@ -41,7 +41,7 @@ const fold = (p: P[]): P[][] => { const o: P[][] = [[p[0]]]; for (let i = 1; i <
 const cache = new Map<string, Glyph>();
 const raw = (ch: string): { adv: number; paths: { p: P[]; w: number }[] } => {
   const read = (g: Raw) => g.d === "" ? [] : g.d.split("|").map((s) => { const soft = s.startsWith("~"), p = (soft ? s.slice(1) : s).split(" ").map((q) => q.split(",").map(Number) as P); return soft ? [{ p: curve(p), w: g.w }] : fold(p).map((q) => ({ p: q, w: g.w })); }).flat();
-  if (VOICED[ch] || PSOUND[ch]) { const b = BASE[VOICED[ch] ?? PSOUND[ch]], paths = read(b).map((s) => ({ w: s.w, p: s.p.map(([x, y]): P => [x * 0.9 - 1, y * 0.94 + 6]) })); if (VOICED[ch]) paths.push({ w: 10, p: [[78, 0], [86, 15]] }, { w: 10, p: [[93, -6], [101, 9]] }); else paths.push({ w: 6, p: curve([[90, -4], [98, 4], [90, 13], [81, 4], [90, -4]]) }); return { adv: 104, paths }; }
+  if (VOICED[ch] || PSOUND[ch]) { const b = BASE[VOICED[ch] ?? PSOUND[ch]], paths = read(b).map((s) => ({ w: s.w, p: s.p.map(([x, y]): P => [x * 0.9 - 1, y * 0.94 + 6]) })); const o = ch === "ド" ? -18 : 0; if (VOICED[ch]) paths.push({ w: 10, p: [[78 + o, 0], [86 + o, 15]] }, { w: 10, p: [[93 + o, -6], [101 + o, 9]] }); else paths.push({ w: 6, p: curve([[90, -4], [98, 4], [90, 13], [81, 4], [90, -4]]) }); return { adv: ch === "ド" ? 96 : 104, paths }; }
   if (SMALL[ch]) return { adv: 78, paths: read(BASE[SMALL[ch]]).map((s) => ({ w: s.w * 0.86, p: s.p.map(([x, y]): P => [x * 0.68 + 4, y * 0.68 + 30]) })) };
   const g = BASE[ch] ?? BASE["・"]; return { adv: g.adv ?? 104, paths: read(g) };
 };

@@ -12,6 +12,7 @@ export class Mesh {
     const i = this.n++ * STRIDE, d = this.data;
     d[i] = x; d[i + 1] = y; d[i + 2] = nx; d[i + 3] = ny; d[i + 4] = u; d[i + 5] = w; d[i + 6] = c[0]; d[i + 7] = c[1]; d[i + 8] = c[2]; d[i + 9] = mat; d[i + 10] = k; d[i + 11] = this.depth;
   }
+  append(o: Mesh) { const need = (this.n + o.n) * STRIDE; if (need > this.data.length) { const d = new Float32Array(Math.max(need, this.data.length * 2)); d.set(this.data); this.data = d; } this.data.set(o.data.subarray(0, o.n * STRIDE), this.n * STRIDE); this.n += o.n; }
   tri(a: V, b: V, c: V, col: Rgb, mat: number = MAT.FLAT, k = 0) { this.v(a[0], a[1], 0, 0, a[0], a[1], col, mat, k); this.v(b[0], b[1], 0, 0, b[0], b[1], col, mat, k); this.v(c[0], c[1], 0, 0, c[0], c[1], col, mat, k); }
   quad(a: V, b: V, c: V, d: V, col: Rgb, mat: number = MAT.FLAT, k = 0) { this.tri(a, b, c, col, mat, k); this.tri(a, c, d, col, mat, k); }
   rect(x: number, y: number, w: number, h: number, col: Rgb, mat: number = MAT.FLAT, k = 0) { this.quad([x, y], [x + w, y], [x + w, y + h], [x, y + h], col, mat, k); }

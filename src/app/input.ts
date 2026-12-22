@@ -16,7 +16,7 @@ export class Input {
   constructor(target: Window) {
     target.addEventListener("keydown", (e) => {
       if (this.capture) { e.preventDefault(); const f = this.capture; this.capture = null; f(e.code, -1); return; }
-      const t = e.target as HTMLElement | null; if (t && (t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && !["range", "checkbox"].includes((t as HTMLInputElement).type)))) return;
+      const t = e.target as HTMLElement | null; if (t?.tagName === "TEXTAREA") { if (e.code === "Escape") t.blur(); return; }
       if (this.known(e.code) || ["Enter", "Space", "Tab"].includes(e.code)) { if (e.code !== "Tab" && !e.ctrlKey && !e.metaKey) e.preventDefault(); }
       if (e.repeat) return; this.down.add(e.code); this.taps.set(e.code, 1); this.queue.push(e.code); this.stamp = e.timeStamp;
     });

@@ -40,6 +40,7 @@ const worldBox = (f: Fighter, b: Box): Box => {
   const x0 = f.x + f.face * b[0] * U, x1 = f.x + f.face * b[1] * U;
   return [Math.min(x0, x1), Math.max(x0, x1), f.y + b[2] * U, f.y + b[3] * U];
 };
+export const limbBox = (m: Move): Box => { const [x0, x1, y0, y1] = m.box, mid = idiv(y0 + y1, 2); return [x0, x1, Math.max(0, y0, mid - 26), Math.min(y1, mid + 26)]; };
 export const hurtBoxes = (f: Fighter): Box[] => {
   const c = castOf(f), h = bodyHeight(f), out: Box[] = [[f.x - c.width * U, f.x + c.width * U, f.y, f.y + h]], m = moveOf(f);
   if (m && (f.st === S.ATK || f.st === S.AIR) && m.dmg > 0 && f.t >= m.s && f.t < m.s + m.a + idiv(m.r * 2, 3)) {
@@ -59,12 +60,12 @@ export const castInterval = (w: World, b: Box): [number, number] => {
 export const shadowSpan = (w: World, f: Fighter): [number, number] => {
   const h = bodyHeight(f), a = project(w, f.x, f.y), b = project(w, f.x, f.y + h);
   let lo = Math.min(a, b) - LAMP.margin, hi = Math.max(a, b) + LAMP.margin;
-  const limb = hurtBoxes(f)[1];
-  if (limb) { const [p, q] = castInterval(w, limb); lo = Math.min(lo, p); hi = Math.max(hi, q); }
+  const m = moveOf(f);
+  if (m && hurtBoxes(f)[1]) { const [p, q] = castInterval(w, worldBox(f, limbBox(m))); lo = Math.min(lo, p); hi = Math.max(hi, q); }
   return [lo, hi];
 };
 export const shadowLength = (w: World, f: Fighter) => Math.abs(project(w, f.x, castOf(f).height * U) - f.x);
-export const superReady = (w: World, f: Fighter) => lit(w) && f.y === 0 && shadowLength(w, f) >= castOf(f).height * U;
+export const superReady = (w: World, f: Fighter) => lit(w) && f.y === 0 && (f.x - w.lampX) * f.face > 0 && shadowLength(w, f) * 100 >= castOf(f).height * U * RULE.superRatio;
 
 const emit = (w: World, k: Event["k"], who: number, x: number, y: number, dir = 0, wt = 0, via: Via = "body", note = "") => { w.ev.push({ k, who, x, y, dir, w: wt, via, note }); };
 const setState = (f: Fighter, st: number) => { f.st = st; f.t = 0; };
@@ -79,10 +80,10 @@ const begin = (w: World, i: number, slot: Slot) => {
   if (slot === "SP") { w.freeze = m.freeze ?? 0; f.used++; emit(w, "super", i, f.x, f.y + 120 * U, f.face, 3, "body", m.name); }
   else emit(w, "swing", i, f.x, f.y + ((m.box[2] + m.box[3]) >> 1) * U, f.face, m.dmg >= 75 ? 2 : m.dmg >= 50 ? 1 : 0, "body", slot);
 };
-const readButtons = (f: Fighter, inp: number) => {
+const readButtons = (f: Fighter, inp: number, age = 1) => {
   const hit = inp & ~f.prev, fwd = f.face > 0 ? IN.R : IN.L, back = f.face > 0 ? IN.L : IN.R;
   const h = inp & fwd ? 1 : inp & back ? -1 : 0, d = (inp & IN.D ? 2 : 0) + (h > 0 ? 4 : h < 0 ? 8 : 0);
-  f.bA = Math.min(99, f.bA + 1); f.bB = Math.min(99, f.bB + 1); f.bC = Math.min(99, f.bC + 1); f.bE = Math.min(99, f.bE + 1);
+  f.bA = Math.min(99, f.bA + age); f.bB = Math.min(99, f.bB + age); f.bC = Math.min(99, f.bC + age); f.bE = Math.min(99, f.bE + age);
   f.tapF = Math.min(99, f.tapF + 1); f.tapB = Math.min(99, f.tapB + 1);
   if (hit & IN.A) { f.bA = 0; f.dA = d; } if (hit & IN.B) { f.bB = 0; f.dB = d; } if (hit & IN.C) { f.bC = 0; f.dC = d; } if (hit & IN.E) { f.bE = 0; f.dE = d; }
   if (f.bDash > 0) f.bDash--; else if (f.bDash < 0) f.bDash++;
@@ -172,7 +173,7 @@ const advance = (w: World, i: number, inp: number) => {
       if (m.slot === "SP" && f.t === m.s + m.a) { w.dark = LAMP.dark; for (const q of w.p) q.setT = 0; }
       if (f.contact && m.chain && f.t < m.s + m.a + m.r - 2) {
         const s = wants(w, f);
-        if (s && (m.chain.includes(s) || (s === "SP" && m.chain.length > 0))) { begin(w, i, s); break; }
+        if (s && !(s.endsWith("E") && f.comboT > 0 && f.combo > 3) && (m.chain.includes(s) || (s === "SP" && m.chain.length > 0))) { begin(w, i, s); break; }
       }
       if (f.contact === 2 && !m.chain && m.dmg > 0 && m.slot.endsWith("C") && m.level !== "throw" && wants(w, f) === "SP") { begin(w, i, "SP"); break; }
       if (f.t > totalOf(m) && f.y === 0) free(f);
@@ -232,19 +233,21 @@ const scan = (w: World, i: number): Contact | null => {
   if (o.st === S.DOWN || o.st === S.RISE || o.st === S.THROWN || o.st === S.KO) return null;
   if (o.st === S.AIRHIT && o.launched >= RULE.juggleMax) return null;
   for (const h of hurtBoxes(o)) if (overlap(hb, h)) return { by: i, m, via: "body", x: idiv(Math.max(hb[0], h[0]) + Math.min(hb[1], h[1]), 2), y: idiv(Math.max(hb[2], h[2]) + Math.min(hb[3], h[3]), 2) };
-  if (m.noShadow || !lit(w)) return null;
-  const mine = castInterval(w, hb), theirs = shadowSpan(w, o);
+  if (m.noShadow || !lit(w) || f.y > 0) return null;
+  const reach = limbBox(m);
+  if (o.y > 0) return null;
+  const mine = castInterval(w, worldBox(f, reach)), theirs = shadowSpan(w, o);
   if (mine[0] < theirs[1] && mine[1] > theirs[0]) return { by: i, m, via: "shadow", x: idiv(Math.max(mine[0], theirs[0]) + Math.min(mine[1], theirs[1]), 2), y: 0 };
   if (f.setT > 0 && m.level !== "throw") {
-    const face = o.x >= f.setX ? 1 : -1, bx: Box = [Math.min(f.setX, f.setX + face * m.box[1] * U), Math.max(f.setX, f.setX + face * m.box[1] * U), 0, m.box[3] * U], ci = castInterval(w, bx);
+    const face = o.x >= f.setX ? 1 : -1, bx: Box = [Math.min(f.setX, f.setX + face * m.box[1] * U), Math.max(f.setX, f.setX + face * m.box[1] * U), reach[2] * U, reach[3] * U], ci = castInterval(w, bx);
     if (ci[0] < theirs[1] && ci[1] > theirs[0]) return { by: i, m, via: "set", x: idiv(Math.max(ci[0], theirs[0]) + Math.min(ci[1], theirs[1]), 2), y: 0 };
   }
   return null;
 };
 const scanSet = (w: World, i: number) => {
   const f = w.p[i], o = w.p[1 - i], hb = hitBox(f), m = moveOf(f);
-  if (!hb || !m || o.setT <= 0 || !lit(w) || m.level === "throw") return;
-  const [a, b] = castInterval(w, hb);
+  if (!hb || !m || f.y > 0 || o.setT <= 0 || !lit(w) || m.level === "throw") return;
+  const [a, b] = castInterval(w, worldBox(f, limbBox(m)));
   if (a < o.setX + 20 * U && b > o.setX - 20 * U) { o.setT = 0; o.hp = Math.max(1, o.hp - idiv(m.dmg, 2)); emit(w, "hit", 1 - i, o.setX, 0, f.face, 1, "set", "置いた影を打たれた"); }
 };
 const apply = (w: World, c: Contact) => {
@@ -335,7 +338,7 @@ const nextRound = (w: World) => {
 };
 const combat = (w: World, i0: number, i1: number) => {
   const inp = [i0, i1];
-  for (const i of [0, 1]) readButtons(w.p[i], inp[i]);
+  for (const i of [0, 1]) readButtons(w.p[i], inp[i], w.freeze > 0 || w.stop > 0 ? 0 : 1);
   if (w.freeze > 0) { w.freeze--; return; }
   if (w.stop > 0) { w.stop--; return; }
   advance(w, 0, i0); advance(w, 1, i1);

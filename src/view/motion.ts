@@ -1,6 +1,6 @@
 import { castOf, moveOf, totalOf } from "../sim/world.ts";
 import { PHASE, S, type Fighter, type World } from "../sim/types.ts";
-import { BOOKS, mix, X, type Pose } from "./pose.ts";
+import { BOOKS, mix, swing, X, type Pose } from "./pose.ts";
 import { U } from "../tuning.ts";
 const ease = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t)), out = (t: number) => (t >= 1 ? 1 : 1 - (1 - t) ** 3), snap = (t: number, n: number) => Math.floor(t / n) * n;
 export type Drawn = { pose: Pose; smear: number; spin: number };
@@ -24,11 +24,12 @@ export const draw = (w: World, i: number, clock: number): Drawn => {
   }
   const m = moveOf(f);
   if (m && (f.st === S.ATK || f.st === S.AIR)) {
-    const t = f.t, key = m.slot.endsWith("E") ? "E" : m.slot, a = b.acts[key], total = totalOf(m), base = f.st === S.AIR ? (f.vy > 0 ? b.up : b.fall) : f.low ? b.crouch : idle;
+    const t = f.t, key = m.slot, a = b.acts[key], total = totalOf(m), base = f.st === S.AIR ? (f.vy > 0 ? b.up : b.fall) : f.low ? b.crouch : idle;
     if (f.grab) { const q = t - (m.s + m.a); return D(q < 14 ? mix(a.K, b.hold, out(q / 11)) : q < 22 ? mix(b.hold, m.slot === "SP" ? b.acts["2B"].K : b.acts["6B"].K, out((q - 13) / 5)) : mix(b.acts["6B"].F ?? b.acts["6B"].K, idle, ease((q - 24) / 12))); }
     const reach = Math.max(2, Math.floor(m.s * 0.5));
-    if (t < m.s - 1) return D(t <= reach ? mix(base, a.W, out(snap(t, 2) / reach)) : mix(a.W, mix(a.W, a.K, -0.1), ease((snap(t, 2) - reach) / Math.max(1, m.s - reach))));
-    if (t < m.s) return D(mix(a.W, a.K, 0.62), 1);
+    const brk = m.s >= 10 ? 2 : 1;
+    if (t < m.s - brk) return D(t <= reach ? mix(base, a.W, out(snap(t, 2) / reach)) : swing(a.W, a.K, -0.05 * ease((t - reach) / 4), -0.08 * ease((t - reach) / 4)));
+    if (t < m.s) return D(t < m.s - 1 ? swing(a.W, a.K, 0.42, 0.02) : swing(a.W, a.K, 0.76, 0.2), 1);
     const last = m.s + m.a;
     if (t < last) {
       if ((m.hits ?? 1) > 1 && a.K2) { const g = m.gap ?? 4, q = Math.floor((t - m.s) / g), s = ((t - m.s) % g) / g; const A = q % 2 ? a.K2 : a.K, B = q % 2 ? a.K : a.K2; return D(mix(B, A, out(s * 2.2)), s < 0.35 ? 1 : 0); }
@@ -43,4 +44,5 @@ export const draw = (w: World, i: number, clock: number): Drawn => {
   if (Math.abs(f.vx) > 20) { const c = castOf(f), dir = Math.sign(f.vx) * f.face, stride = c.height * 0.52; const t = (f.x / U / stride) * 4 * f.face; return D(mix(idle, cycle(b.walk, ((t % 4) + 4) % 4), dir > 0 ? 0.95 : 0.85)); }
   return D(idle);
 };
+export const sweep = (w: World, i: number): Pose[] => { const f = w.p[i], m = moveOf(f)!, a = BOOKS[f.ch].acts[m.slot]; return Array.from({ length: 9 }, (_, n) => swing(a.W, a.K, 0.6 + n * 0.05, 0.12 + n * 0.11)); };
 const threat = (w: World, i: number) => { const o = w.p[1 - i], m = moveOf(o); return !!m && o.t < m.s + m.a + 4 && Math.abs(o.x - w.p[i].x) < 420 * U; };

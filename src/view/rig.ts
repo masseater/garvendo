@@ -31,10 +31,13 @@ export class Chain {
   p: [number, number][]; q: [number, number][]; n: number; seg: number; drag: number; weight: number; stiff: number;
   constructor(n: number, seg: number, drag = 0.9, weight = 0.5, stiff = 0.1) { this.n = n; this.seg = seg; this.drag = drag; this.weight = weight; this.stiff = stiff; this.p = Array.from({ length: n }, () => [0, 0]); this.q = Array.from({ length: n }, () => [0, 0]); }
   reset(a: V, dir: V) { for (let i = 0; i < this.n; i++) { this.p[i] = [a[0] + dir[0] * this.seg * i, a[1] + dir[1] * this.seg * i]; this.q[i] = [this.p[i][0], this.p[i][1]]; } }
-  step(a: V, dir: V, wind: number, floor = 3) {
-    if (Math.hypot(this.p[0][0] - a[0], this.p[0][1] - a[1]) > 150) this.reset(a, dir);
+  carry(a: V) { const dx = a[0] - this.p[0][0], dy = a[1] - this.p[0][1]; for (let i = 0; i < this.n; i++) { this.p[i][0] += dx; this.p[i][1] += dy; this.q[i][0] += dx; this.q[i][1] += dy; } }
+  step(a: V, dir: V, wind: number, floor = 3, limit = 0.75) {
+    const jx = a[0] - this.p[0][0], jy = a[1] - this.p[0][1]; if (Math.hypot(jx, jy) > 150) this.reset(a, dir);
+    else for (let i = 1; i < this.n; i++) { const g = 0.72 - i * 0.05; this.p[i][0] += jx * g; this.p[i][1] += jy * g; this.q[i][0] += jx * g; this.q[i][1] += jy * g; }
     this.p[0] = [a[0], a[1]];
-    for (let i = 1; i < this.n; i++) { const p = this.p[i], q = this.q[i], vx = (p[0] - q[0]) * this.drag, vy = (p[1] - q[1]) * this.drag; this.q[i] = [p[0], p[1]]; const tx = this.p[i - 1][0] + dir[0] * this.seg, ty = this.p[i - 1][1] + dir[1] * this.seg, st = this.stiff / i; this.p[i] = [p[0] + vx + wind * (0.4 + i * 0.12) + (tx - p[0]) * st, p[1] + vy - this.weight + (ty - p[1]) * st]; }
-    for (let r = 0; r < 4; r++) for (let i = 1; i < this.n; i++) { const a0 = this.p[i - 1], b = this.p[i], dx = b[0] - a0[0], dy = b[1] - a0[1], d = Math.hypot(dx, dy) || 1, k = (d - this.seg) / d; if (i === 1) { b[0] -= dx * k; b[1] -= dy * k; } else { a0[0] += dx * k * 0.35; a0[1] += dy * k * 0.35; b[0] -= dx * k * 0.65; b[1] -= dy * k * 0.65; } if (b[1] < floor) b[1] = floor; }
+    for (let i = 1; i < this.n; i++) { const p = this.p[i], q = this.q[i], vx = Math.max(-9, Math.min(9, (p[0] - q[0]) * this.drag)), vy = Math.max(-9, Math.min(9, (p[1] - q[1]) * this.drag)); this.q[i] = [p[0], p[1]]; const tx = this.p[i - 1][0] + dir[0] * this.seg, ty = this.p[i - 1][1] + dir[1] * this.seg, st = this.stiff / Math.sqrt(i); this.p[i] = [p[0] + vx + wind * (0.4 + i * 0.12) + (tx - p[0]) * st, p[1] + vy - this.weight + (ty - p[1]) * st]; }
+    let base = Math.atan2(dir[1], dir[0]);
+    for (let i = 1; i < this.n; i++) { const o = this.p[i - 1], b = this.p[i], wrap = (v: number) => Math.atan2(Math.sin(v), Math.cos(v)), d = wrap(Math.atan2(b[1] - o[1], b[0] - o[0]) - base), g = base + Math.max(-limit, Math.min(limit, d)); b[0] = o[0] + Math.cos(g) * this.seg; b[1] = Math.max(floor, o[1] + Math.sin(g) * this.seg); base = Math.atan2(dir[1], dir[0]) + wrap(g - Math.atan2(dir[1], dir[0])) * 0.8; }
   }
 }

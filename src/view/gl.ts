@@ -33,10 +33,11 @@ void main(){
   float lum=mix(.98,.12,pow(far,.85)); if(m==6) lum=mix(.9,.3,far); if(m==7) lum=mix(1.05,.34,pow(far,1.05));
   lum+=k; float s=smoothstep(-.12,.12,lum-hatch*.92);
   vec3 lo=mix(c,ink,m==7?.26:mix(.15,.30,far)), hi=mix(c,paper,.20);
-  float pool=smoothstep(.62,.0,far); hi=mix(hi,glow,pool*.32);
+  float pool=smoothstep(.62,.0,far)*(m==6?.45:1.); hi=mix(hi,glow,pool*.32);
   r=mix(lo,hi,s);
+  if(m!=7){ vec3 haze=mix(mix(paper,glow,.18),c,m==6?.8:.3)*mix(.96,.64,far); float inky=1.-smoothstep(.0,.35,length(c-ink)); r=mix(r,haze,clamp((1.-dep)*.42+.12+inky*.26,0.,.72)); }
   vec3 dk=mix(ink*1.0,c*.36,smoothstep(.25,.75,tri(p.y/11.+ns(p*.03)))*.6); r=mix(r,dk,dark);
- } else if(m==4){ float e=tri((p.x+p.y*2.)/7.); r=c*mix(.85,1.15,e*.4); o=vec4(r,.93*(1.-dark)); return; }
+ } else if(m==4){ float e=tri((p.x+p.y*2.)/7.); r=c*mix(.85,1.15,e*.4); o=vec4(r,1.-dark); return; }
  else if(m==5){ float a=uv.y; float j=tri(atan(uv.x,uv.y)*0.+k*24.); r=c; o=vec4(r,(1.-dark)); return; }
  else if(m==8){ o=vec4(r,1.-k); if(h(floor(p*.6))<k*1.0) discard; return; }
  o=vec4(r,1.);
