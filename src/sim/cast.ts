@@ -32,7 +32,7 @@ export const CAST: Cast[] = [
     }),
   },
   {
-    id: "brunn", name: "ブルン", title: "石炭夫", height: 206, crouch: 146, width: 46, hp: 1190, heavy: true, walkF: 300, walkB: 215, dash: 640, dashT: 21, back: 520, backT: 25, jumpV: 1500, jumpX: 340,
+    id: "brunn", name: "ブルン", title: "石炭夫", height: 206, crouch: 146, width: 46, hp: 1180, heavy: true, walkF: 300, walkB: 215, dash: 640, dashT: 21, back: 520, backT: 25, jumpV: 1500, jumpX: 340,
     moves: build({
       "5A": { name: "平手", s: 6, a: 3, r: 12, box: [10, 130, 110, 164], dmg: 40, onHit: 4, onBlock: -2, level: "mid", push: 480, stop: 8, firm: true, chain: ["2A", "5B", "6B", ...SPECIALS] },
       "2A": { name: "膝裏", s: 7, a: 3, r: 11, box: [10, 134, 4, 54], dmg: 36, onHit: 3, onBlock: -2, level: "low", push: 420, stop: 7, firm: true, low: true, chain: ["5B", "2B", ...SPECIALS] },
@@ -70,7 +70,7 @@ export const CAST: Cast[] = [
     }),
   },
   {
-    id: "savo", name: "サヴォ", title: "人形遣い", height: 198, crouch: 122, width: 28, hp: 1000, walkF: 330, walkB: 300, dash: 840, dashT: 19, back: 740, backT: 23, jumpV: 1540, jumpX: 420,
+    id: "savo", name: "サヴォ", title: "人形遣い", height: 198, crouch: 122, width: 28, hp: 1030, walkF: 330, walkB: 300, dash: 840, dashT: 19, back: 740, backT: 23, jumpV: 1540, jumpX: 420,
     moves: build({
       "5A": { name: "指弾き", s: 5, a: 3, r: 9, box: [10, 122, 104, 156], dmg: 40, onHit: 4, onBlock: -1, level: "mid", push: 460, stop: 7, firm: true, chain: ["2A", "5B", "2B", "6B", ...SPECIALS] },
       "2A": { name: "袖払い", s: 6, a: 3, r: 10, box: [10, 132, 2, 48], dmg: 33, onHit: 3, onBlock: -2, level: "low", push: 430, stop: 6, firm: true, low: true, chain: ["5B", "2B", ...SPECIALS] },
