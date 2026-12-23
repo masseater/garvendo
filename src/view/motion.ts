@@ -10,7 +10,7 @@ import { beatOf, clamp, flow, paceOf, soft, strike, type Key, type Step } from "
 import { slung, unwound, whirling } from "./whirl.ts";
 export type Blow = { z: Zone; w: number; n: number; back: boolean; low: boolean; steps: 0 | 1 | 2; fore: boolean };
 export type Aim = { pose: Pose; n: Step; f: Step; key: string; half: number; walk: boolean; run: boolean; skid: number; limp: number; loose: number; hot: number; bite: number; limb: Limb | null; rem: number; yaw: number; snap: number; lift: number };
-export type Self = { clock: number; blow: Blow; stride: number; creep: number; calm: number; tow: number; since: number; deed: string };
+export type Self = { clock: number; blow: Blow; stride: number; beat: number; wake: number; creep: number; calm: number; tow: number; since: number; deed: string };
 const STYLE = [{ lead: 1.05, coil: 0.1 }, { lead: 1.35, coil: 0.16 }, { lead: 0.75, coil: 0.08 }, { lead: 1.1, coil: 0.12 }], LIMBS = new Map<string, Limb>(), PUMP = [0, 40, 10, 0], GLIDES = [false, false, false, true];
 const limb = (ch: number, slot: string): Limb => { const k = ch + slot; let l = LIMBS.get(k); if (!l) LIMBS.set(k, (l = limbOf(ch, slot, solve(FRAMES[ch], BOOKS[ch].acts[slot].K)))); return l; };
 const tread = (p: Pose, ix: number, iy: number): Step => ({ x: p[ix], y: p[iy], free: p[iy] > 4, due: 0 });
@@ -24,6 +24,7 @@ const JOLTS: Record<Zone, readonly (readonly [number, number])[]> = {
   yank: [[X.nhx, 18], [X.nhy, 8], [X.lean, 10], [X.px, 4], [X.hd, 10]], neck: [[X.hd, 16], [X.lean, 12], [X.px, 4]], slam: [],
 };
 const jolt = (idle: Pose, ch: number, b: Blow): Pose => { const p = mix(idle, recoil(ch, b.z, 1), 0.36), k = [0.5, 0.8, 1, 1.15][b.w]; for (const [c, v] of JOLTS[b.z]) p[c] += v * k; p[X.tw] += (b.n % 2 ? 6 : -6) * k; return p; };
+const TRAILS = [X.nhx, X.nhy, X.fhx, X.fhy, X.w, X.hd, X.hy];
 export const TOWED = 18;
 const LATE = new Map<number, number>([[X.nhx, 0], [X.nhy, 0], [X.w, 0], [X.lean, 2], [X.tw, 2], [X.hd, 3], [X.fhx, 3], [X.fhy, 3], [X.nfx, 8], [X.nfy, 8], [X.ffx, 8], [X.ffy, 8]]);
 const tame = (p: Pose, max: number): Pose => { const q = Math.abs(p[X.lean] + p[X.bend] * 0.5); if (q > max) { p[X.lean] *= max / q; p[X.bend] *= max / q; } return p; };
@@ -76,7 +77,7 @@ export const draw = (w: World, i: number, me: Self): Aim => {
   if (f.st === S.AIR) { const p = lift(f); return aim(p, "air", 2, { n: { ...tread(p, X.nfx, X.nfy), free: true }, f: { ...tread(p, X.ffx, X.ffy), free: true } }); }
   if (f.guard && threat(w, i)) return aim(f.crouch ? b.guardLow : mix(idle, b.guard, 0.85), "ward" + f.crouch, 2);
   if (f.crouch) { const p = b.crouch.slice(); for (const c of [X.py, X.nhy, X.fhy, X.bend, X.hd]) p[c] += (idle[c] - b.idle[0][c]) * 0.7; p[X.nfx] = b.idle[0][X.nfx]; p[X.ffx] = b.idle[0][X.ffx]; return aim(p, "low", 2.6); }
-  if (Math.abs(f.vx) > 20) { const go = f.vx * f.face > 0, k = clamp(0.5 + me.stride * 0.5), up = mix(b.walk[0], b.walk[2], k); up[X.py] = b.idle[0][X.py] + 3; for (const c of [X.nfx, X.nfy, X.ffx, X.ffy]) up[c] = b.idle[0][c]; up[X.lean] += go ? 5 : -9; if (!go) up[X.hd] -= 3; up[X.tw] += me.stride * [5, 4, 5, 3][ch]; up[X.w] -= me.stride * 5; up[X.side] += me.stride * [2, 5, 2, 4][ch]; up[X.hd] += Math.abs(me.stride) * [2, 5, 2, 6][ch]; return aim(up, go ? "walk" : "retreat", 3.4, { walk: true }); }
+  if (Math.abs(f.vx) > 20) { const go = f.vx * f.face > 0, [A, B] = go ? b.walk : b.walk.slice(2), up = mix(A, B, 0.5 + me.beat * 0.5), late = mix(A, B, 0.5 + me.wake * 0.5); for (const c of TRAILS) up[c] = late[c]; up[X.py] = b.idle[0][X.py] + 3; for (const c of [X.nfx, X.nfy, X.ffx, X.ffy]) up[c] = b.idle[0][c]; up[X.hy] += me.wake * [2, 3, 4, 0][ch]; up[X.side] += me.beat * [3, 6, 3, 4][ch]; up[X.hd] += Math.abs(me.beat) * [2, 5, 2, 2][ch]; return aim(up, go ? "walk" : "retreat", 3.4, { walk: true }); }
   return aim(idle, "idle", 4.2);
 };
 export const throwAt = (f: Fighter) => { const m = moveOf(f)!; return m.s + m.a; };
