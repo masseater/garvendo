@@ -1,12 +1,13 @@
 import { PHASE, S, type Fighter, type World } from "../sim/types.ts";
 import { castOf, flung, moveOf } from "../sim/world.ts";
-import { RULE, U } from "../tuning.ts";
+import { RULE, SPINS, U } from "../tuning.ts";
 import { limbOf, type Limb } from "./limb.ts";
 import { FALLS, lieOf, RISES } from "./fall.ts";
 import { BOOKS, ENTER, GRAND, LEAPS, mix, recoil, SWAYS, X, type Pose, type Zone } from "./pose.ts";
 import { FRAMES, solve } from "./rig.ts";
 import { footing, heaving, hoisted, letGo, PEAK, SLAM, THROWS, weight } from "./toss.ts";
 import { clamp, flow, paceOf, soft, strike, type Key, type Step } from "./track.ts";
+import { slung, unwound, whirling } from "./whirl.ts";
 export type Blow = { z: Zone; w: number; n: number; back: boolean; low: boolean; steps: 0 | 1 | 2 };
 export type Aim = { pose: Pose; n: Step; f: Step; key: string; half: number; walk: boolean; run: boolean; skid: number; limp: number; loose: number; hot: number; bite: number; limb: Limb | null; rem: number; yaw: number; snap: number; lift: number };
 export type Self = { clock: number; blow: Blow; stride: number; creep: number; calm: number; tow: number; since: number; deed: string };
@@ -54,7 +55,7 @@ export const draw = (w: World, i: number, me: Self): Aim => {
       const p = flow([...open, ...end], f.t, 0.5), tow = flung(f) || f.drag > 0 ? 99 : me.tow; if (tow > 0) return aim(tow > 90 ? q.yank : haul(p, q.yank, TOWED - tow), "tow" + blow.n, 2.6, { limp: 0.06, loose: 0.4, rem });
       return aim(p, "air" + blow.n, 3, { limp: f.t < 7 ? limp[0] : limp[1], loose: 0.2, rem, yaw: 34 + (lie.yaw - 34) * soft((f.t / T - 0.4) / 0.6) });
     }
-    case S.THROWN: { const th = holding(w, 1 - i); if (th) { const t = o.t - throwAt(o), p = hoisted(th, idle, t, weight(o.ch, ch)); if (ch === 0) p[X.w] = 82 - p[X.lean]; return aim(p, "held", t >= PEAK ? 0.8 : 1.6, { limp: t < 7 ? 0 : t >= PEAK ? 0.3 : 0.18, loose: t < 7 ? 0.6 : 0.15 }); } return aim(mix(recoil(ch, "gut", 1), b.air, 0.4), "caught", 1.6, { limp: 0.25 }); }
+    case S.THROWN: { const th = holding(w, 1 - i); if (th) { const t = o.t - throwAt(o), p = hoisted(th, idle, t, weight(o.ch, ch)); if (ch === 0) p[X.w] = 82 - p[X.lean]; return aim(p, "held", t >= PEAK ? 0.8 : 1.6, { limp: t < 7 ? 0 : t >= PEAK ? 0.3 : 0.18, loose: t < 7 ? 0.6 : 0.15 }); } const m = moveOf(o); if (m?.slot === "4T") { const t = o.t - throwAt(o) - RULE.techWindow, p = slung(t); if (ch === 0) p[X.w] = 82 - p[X.lean]; return aim(p, "slung", 1.8, { limp: t < 2 ? 0 : 0.16, loose: 0.3, yaw: 34 * (1 - soft(t / 8)) }); } return aim(mix(recoil(ch, "gut", 1), b.air, 0.4), "caught", 1.6, { limp: 0.25 }); }
     case S.DOWN: { const { pose, yaw } = lieOf(ch, blow.z, blow.back), lie = pose.slice(), heave = Math.sin(me.clock * 0.115) * soft((f.t - 14) / 20); lie[X.bend] += heave * 4; lie[X.py] += heave * 1.6; lie[X.hd] += heave * 2; return aim(lie, "down", 2.4, { limp: 0.05, yaw }); }
     case S.RISE: { const { pose, yaw } = lieOf(ch, blow.z, blow.back); return aim(flow([[0, pose], ...RISES[ch][blow.back ? 0 : 1], [RULE.rise + 6, idle]], f.t, 0.8), "rise", 2.6, { loose: 0.5, yaw: yaw + (34 - yaw) * soft(f.t / 9) }); }
     default: break;
@@ -63,6 +64,7 @@ export const draw = (w: World, i: number, me: Self): Aim => {
   const m = moveOf(f);
   if (m && (f.st === S.ATK || f.st === S.AIR)) {
     const key = m.slot, a = b.acts[key], base = f.st === S.AIR ? lift(f) : f.low ? b.crouch : idle, th = holding(w, i), l = limb(ch, key), end = m.s + m.a + 20;
+    if (key === "4T" && f.contact && f.t >= throwAt(f)) { const t = f.t - throwAt(f) - RULE.techWindow, T = SPINS[ch].t; if (t < T) { const { pose, n, f: far, yaw } = whirling(ch, t); return aim(pose, "whirl", 1.2, { n, f: far, yaw, loose: 0.35 }); } const p = unwound(ch, idle, t - T); return aim(p, "whirl", 1.2, { loose: 0.6 }); }
     if (th) { const t = f.t - throwAt(f); return aim(heaving(th, a.K, t, weight(ch, o.ch)), "hold", t >= PEAK ? 0.7 : 1.4, { loose: 0.7, ...footing(th, idle, t) }); }
     if (THROWS[ch + key] && f.t >= end && f.contact) return aim(letGo(THROWS[ch + key].end, idle, f.t - end), "hold", 0.7, footing(THROWS[ch + key], idle, SLAM + f.t - end));
     const { A, B } = paceOf(m, a.how), t0 = A + (B - A) * 0.7, all = m.freeze ?? 0, t = key === "SP" && f.t < m.s ? (w.freeze > 0 ? t0 : t0 + ((m.s - t0) * f.t) / m.s) : f.t, st = STYLE[ch];
