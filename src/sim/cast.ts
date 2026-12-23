@@ -15,7 +15,7 @@ const lash = (name: string, s: number, near: number, reach: number, dmg: number,
 const whirl = (name: string, dmg: number, reach: number, turn: number): Spec => ({ ...toss(name, dmg, reach), s: 11, a: 3, r: turn + 22 });
 export const CAST: Cast[] = [
   {
-    id: "mozu", name: "モズ", title: "銛打ち", height: 212, crouch: 132, width: 34, hp: 1036, walkF: 260, walkB: 290, dash: 720, dashT: 19, back: 640, backT: 23, jumpV: 1560, jumpX: 430,
+    id: "mozu", name: "モズ", title: "銛打ち", height: 212, crouch: 132, width: 34, hp: 1028, walkF: 260, walkB: 290, dash: 720, dashT: 19, back: 640, backT: 23, jumpV: 1560, jumpX: 430,
     moves: build({
       "5A": { name: "柄打ち", s: 6, a: 3, r: 12, box: [24, 128, 116, 172], dmg: 37, onHit: 4, onBlock: -2, level: "mid", push: 520, stop: 7, firm: true, chain: ["2A", "5B", "2B", "6B", ...SPECIALS] },
       "2A": { name: "石突き", s: 7, a: 3, r: 10, box: [24, 132, 4, 50], dmg: 33, onHit: 3, onBlock: -3, level: "low", push: 460, stop: 6, firm: true, low: true, chain: ["5B", "2B", ...SPECIALS] },
@@ -53,7 +53,7 @@ export const CAST: Cast[] = [
     }),
   },
   {
-    id: "itachi", name: "イタチ", title: "掏摸", height: 160, crouch: 100, width: 28, hp: 1138, light: true, walkF: 430, walkB: 380, dash: 960, dashT: 15, back: 820, backT: 19, jumpV: 1600, jumpX: 560,
+    id: "itachi", name: "イタチ", title: "掏摸", height: 160, crouch: 100, width: 28, hp: 1146, light: true, walkF: 430, walkB: 380, dash: 960, dashT: 15, back: 820, backT: 19, jumpV: 1600, jumpX: 560,
     moves: build({
       "5A": { name: "小突き", s: 5, a: 3, r: 10, box: [24, 94, 90, 128], dmg: 33, onHit: 5, onBlock: -2, level: "mid", push: 560, stop: 6, firm: true, chain: ["2A", "5B", "2B", "6B", ...SPECIALS] },
       "2A": { name: "足先", s: 5, a: 3, r: 9, box: [24, 98, 0, 28], dmg: 26, onHit: 4, onBlock: -1, level: "low", push: 380, stop: 6, firm: true, low: true, chain: ["2A", "5B", "2B", "6B", ...SPECIALS] },
