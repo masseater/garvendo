@@ -5,7 +5,7 @@ import { moveOf, tied } from "../src/sim/world.ts";
 import { U } from "../src/tuning.ts";
 import { playMatch } from "./match.ts";
 const [a, b, seed, out] = process.argv.slice(2), A = +a, B = +b, name = (i: number) => CAST[i ? B : A].name, rows: string[] = [];
-const TUG: Record<string, string> = { miss: "引いたが何も起きない", guardmiss: "ガードの中から引いたが踏ん張られた", clash: "同時に引いて弾けた", haul: "相手を引き寄せる", guard: "ガードの中から相手を引き寄せる", self: "踏ん張った相手を引き、自分が鎖をたどって飛び込む", drag: "踏ん張った相手を少し引きずる" }, REEL: Record<string, string> = { hot: "鎖が焼ける（超必殺技が使える）", out: "鎖を繰り出す", pin: "鎖を踏んで留める" };
+const TUG: Record<string, string> = { miss: "引いたが何も起きない", guardmiss: "ガードの中から引いたが踏ん張られた", clash: "同時に引いて弾けた", haul: "相手を引き寄せる", guard: "ガードの中から相手を引き寄せる", self: "踏ん張った相手を引き、自分が鎖をたどって飛び込む", drag: "踏ん張った相手を少し引きずる", floor: "倒れた相手を床の上で引きずり寄せる" }, REEL: Record<string, string> = { hot: "鎖が焼ける（超必殺技が使える）", out: "鎖を繰り出す", pin: "鎖を踏んで留める" };
 const say = (e: Event, w: World): string | null => {
   const f = w.p[e.who], o = w.p[1 - e.who], mv = f && moveOf(f), n = mv?.name ?? "";
   switch (e.k) {

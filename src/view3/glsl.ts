@@ -60,10 +60,10 @@ export const SPRAY_FS = `${HEAD}${FRAME}in vec3 vU; in vec4 vC; layout(location=
  if(k==0) a=pow(max(1.-r,0.),2.2);
  else if(k==1){ float n=texture(uNoise,vec3(p*.09+seed*7.,seed*5.+uTime*.03)).r*.65+texture(uNoise,vec3(p*.2+seed*3.,seed*9.)).r*.35; a=smoothstep(1.,.2,r+(.5-n)*1.5)*smoothstep(.22,.75,n); }
  else if(k==2){ a=smoothstep(1.,.0,abs(p.y))*smoothstep(1.,.3,abs(p.x)); }
- else if(k==3){ vec2 q=p/max(r,.01); float n=texture(uNoise,vec3(q*.045+seed*3.,uTime*.02+seed)).r; a=(smoothstep(.05,0.,abs(r-.9))+.35*smoothstep(.3,0.,abs(r-.74))*step(r,.9))*smoothstep(.22,.62,n)*1.1; }
+ else if(k==3){ vec2 q=p/max(r,.01); float n=texture(uNoise,vec3(q*.21+seed*3.,uTime*.02+seed)).r,m=texture(uNoise,vec3(p*.35+seed*5.,seed)).r; a=(smoothstep(.035,0.,abs(r-.9+(m-.5)*.12))+.3*smoothstep(.34,0.,abs(r-.72))*step(r,.9)*m)*smoothstep(.4,.66,n)*1.3; }
  else if(k==4){ float g=atan(p.y,p.x),q=texture(uNoise,vec3(cos(g)*.35+seed*3.,sin(g)*.35,seed*8.)).r; a=smoothstep(q*1.5-.15,q*.3,r)*smoothstep(0.,.12,r)+pow(max(1.-r*2.6,0.),2.)*1.5; }
  else if(k==5){ a=pow(max(1.-abs(p.x),0.),1.5)*smoothstep(1.,.0,p.y)*smoothstep(-1.,-.8,p.y)*(.6+.5*texture(uNoise,vec3(p.x*.1+uTime*.004,p.y*.2-uTime*.006,seed)).r); }
- else if(k==7){ float q=1.-p.x,n=texture(uNoise,vec3(p.y*.5+seed*9.,p.x*.05+seed,seed*3.)).r; a=smoothstep(0.,.6,p.y)*smoothstep(1.,.94,p.y)*q*q*(.12+1.15*smoothstep(.36,.68,n))+smoothstep(.84,.94,p.y)*smoothstep(1.,.95,p.y)*q*1.5; }
+ else if(k==7){ float q=1.-p.x,n=texture(uNoise,vec3(p.y*.5+seed*9.,p.x*.05+seed,seed*3.)).r; a=smoothstep(0.,.6,p.y)*smoothstep(1.,.94,p.y)*q*q*(.04+.72*smoothstep(.4,.72,n))+smoothstep(.8,.94,p.y)*smoothstep(1.,.95,p.y)*q*sqrt(q)*1.4; }
  else if(k==8) a=(1.-p.x)*(1.-p.x)*pow(max(1.-abs(p.y*2.-1.),0.),1.4);
  else a=smoothstep(1.,.85,r);
  if(a<.004) discard; o=vec4(vC.rgb*a,vC.a*a); }`;

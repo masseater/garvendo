@@ -110,9 +110,10 @@ const upgrade = (w: World, i: number) => {
 };
 const fresh = (w: World, i: number) => { const f = w.p[i], o = w.p[1 - i]; if (o.st !== S.HIT && o.st !== S.AIRHIT) { f.combo = 0; f.comboDmg = 0; f.comboT = 0; f.tugs = 0; f.snaps = 0; o.launched = 0; o.crashed = 0; } };
 const spot = (w: World, i: number) => { const f = w.p[i], o = w.p[1 - i], dir = o.x >= f.x ? 1 : -1, front = f.x + dir * ((castOf(f).width + castOf(o).width) * U + ROPE.gap); return f.setT > 0 && (f.setX - f.x) * dir > 0 ? f.setX : front; };
+const glide = (w: World, i: number) => { const f = w.p[i], need = spot(w, i) - w.p[1 - i].x; f.mv = -1; f.airUsed = 0; f.drag = 13; f.dragV = -idiv(need, 13); f.vx = 0; f.vy = 160; emit(w, "tug", i, f.x, f.y, f.face, 1, "rope", "self"); };
 const haul = (w: World, i: number, extra: number) => {
   const f = w.p[i], o = w.p[1 - i]; fresh(w, i);
-  if (o.launched >= RULE.juggleMax || f.tugs >= RULE.tugs) return;
+  if (o.launched >= RULE.juggleMax || f.tugs >= RULE.tugs) { if (f.y > 0) glide(w, i); else emit(w, "tug", i, f.x, 100 * U, 0, 0, "rope", "miss"); return; }
   let need = clamp(spot(w, i), STAGE.left, STAGE.right) - o.x; if (sign(need) !== toward(w, 1 - i)) need = 0; if (castOf(o).heavy) need = idiv(need * 7, 10);
   f.combo++; f.contact = 2; f.tugs++;
   const dmg = Math.max(1, idiv(ROPE.dmg * RULE.scale[Math.min(f.combo - 1, RULE.scale.length - 1)], 100)), flying = o.y > 0;
@@ -127,15 +128,16 @@ const haul = (w: World, i: number, extra: number) => {
 };
 const pull = (w: World, i: number) => {
   const f = w.p[i], o = w.p[1 - i], om = moveOf(o);
-  if (!tied(w) || o.inv > 0 || o.st === S.DOWN || o.st === S.RISE || o.st === S.THROWN || o.st === S.KO) { emit(w, "tug", i, f.x, 100 * U, 0, 0, "rope", "miss"); return; }
+  if (!tied(w) || o.st === S.THROWN || o.st === S.KO) { emit(w, "tug", i, f.x, 100 * U, 0, 0, "rope", "miss"); return; }
+  const need = spot(w, i) - o.x, flat = o.st === S.DOWN || o.st === S.RISE;
+  if (flat && f.y === 0) { o.drag = 12; o.dragV = Math.abs(need) < ROPE.gap ? 0 : idiv(need, castOf(o).heavy ? 34 : 24); emit(w, "tug", i, f.x, 100 * U, o.face, 1, "rope", "floor"); return; }
   if (o.st === S.ATK && om?.special === "pull" && o.t >= 3 && o.t <= om.s + 1) {
     const mid = idiv(f.x + o.x, 2); for (const q of [f, o]) { free(q); q.stun = 18; q.stunMax = 18; setState(q, S.BLOCK); const n = idiv(mid - q.x, 14); q.drag = 10; q.dragV = castOf(q).heavy ? 0 : n; q.bE = 99; }
     w.stop = 10; emit(w, "tug", i, mid, 100 * U, 0, 3, "rope", "clash"); return;
   }
-  if (!planted(o)) { haul(w, i, 16); return; }
-  if (f.setT > 0) { emit(w, "tug", i, f.x, 100 * U, 0, 0, "rope", "miss"); return; }
-  const need = spot(w, i) - o.x;
-  if (f.y > 0) { f.mv = -1; f.airUsed = 0; f.drag = 13; f.dragV = -idiv(need, 13); f.vx = 0; f.vy = 160; emit(w, "tug", i, f.x, f.y, f.face, 1, "rope", "self"); return; }
+  if (!planted(o) && !flat && o.inv === 0) { haul(w, i, 16); return; }
+  if (f.y > 0) { glide(w, i); return; }
+  if (f.setT > 0) { o.drag = 10; o.dragV = idiv(need, 34); emit(w, "tug", i, f.x, 100 * U, o.face, 1, "rope", "drag"); return; }
   if (castOf(f).heavy) { o.drag = 10; o.dragV = idiv(need, 20); emit(w, "tug", i, f.x, 100 * U, o.face, 1, "rope", "drag"); return; }
   free(f); w.stop = Math.max(w.stop, 3); emit(w, "tug", i, f.x, 100 * U, f.face, 1, "rope", "self");
   if (castOf(f).light) { f.st = S.AIR; f.t = 0; f.y = 1; f.vy = 860; f.airUsed = 0; f.vx = 0; f.drag = 18; f.dragV = -idiv(need, 20); return; }

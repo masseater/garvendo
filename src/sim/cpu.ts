@@ -79,15 +79,15 @@ export const play = (r: Runner, f: Fighter, held = false, o?: Fighter, ready = f
   }
 };
 export type Habit = { situation: "blocked" | "wake" | "far" | "near" | "air" | "lead" | "tight"; plan: string; rate: number };
-export type Style = { name: string; note: string; delay: number; noise: number; depth: number; samples: number; think: number; guardMiss: number; habits: Habit[]; blind?: boolean; only?: string[]; ban?: string[]; learn?: boolean; wide?: number; recheck?: number; links?: number; combo?: number; slip?: number };
+export type Style = { name: string; note: string; delay: number; noise: number; depth: number; samples: number; think: number; guardMiss: number; habits: Habit[]; blind?: boolean; only?: string[]; ban?: string[]; learn?: boolean; wide?: number; recheck?: number; links?: number; combo?: number; slip?: number; reflex?: number; patience?: number; fear?: number };
 export const STYLES: Style[] = [
-  { name: "新入り", note: "跳びたがる。落とせば勝てる", delay: 26, noise: 120, depth: 24, samples: 1, think: 27, guardMiss: 62, habits: [{ situation: "far", plan: "jumpB", rate: 34 }, { situation: "near", plan: "jab", rate: 30 }], ban: ["sup", "c2"], links: 1, combo: 2 },
-  { name: "ごろつき", note: "ガードの後に必ず手を出す。攻めを一拍止めると当たる", delay: 23, noise: 24, depth: 30, samples: 2, think: 14, guardMiss: 26, habits: [{ situation: "blocked", plan: "jab", rate: 70 }, { situation: "near", plan: "throw", rate: 18 }], links: 3, combo: 4, slip: 16 },
-  { name: "用心棒", note: "鎖が張ると、すぐに引く。足を止めて待てば自分から飛んでくる", delay: 20, noise: 20, depth: 34, samples: 2, think: 13, guardMiss: 14, habits: [{ situation: "tight", plan: "tug", rate: 60 }, { situation: "far", plan: "wave", rate: 16 }], combo: 6, slip: 9 },
-  { name: "死刑囚", note: "起き上がりに昇り技を出す。起き攻めで待てば隙だらけ", delay: 17, noise: 8, depth: 40, samples: 4, wide: 20, think: 11, guardMiss: 7, habits: [{ situation: "wake", plan: "c2", rate: 58 }, { situation: "air", plan: "c2", rate: 40 }], combo: 9, slip: 5 },
-  { name: "胴元", note: "よく出す手を覚えて返す。同じ手を続けない", delay: 15, noise: 3, depth: 60, samples: 5, wide: 99, recheck: 20, think: 7, guardMiss: 2, habits: [{ situation: "lead", plan: "backdash", rate: 14 }], learn: true, slip: 1 },
+  { name: "新入り", note: "跳びたがる。落とせば勝てる", delay: 26, noise: 120, depth: 24, samples: 1, think: 27, guardMiss: 62, habits: [{ situation: "far", plan: "jumpB", rate: 34 }, { situation: "near", plan: "jab", rate: 30 }], ban: ["sup", "c2"], links: 1, combo: 2, reflex: 8 },
+  { name: "ごろつき", note: "ガードの後に必ず手を出す。攻めを一拍止めると当たる", delay: 23, noise: 24, depth: 30, samples: 2, think: 14, guardMiss: 26, habits: [{ situation: "blocked", plan: "jab", rate: 70 }, { situation: "near", plan: "throw", rate: 18 }], links: 3, combo: 4, slip: 16, reflex: 30, patience: 4 },
+  { name: "用心棒", note: "鎖が張ると、すぐに引く。足を止めて待てば自分から飛んでくる", delay: 20, noise: 20, depth: 34, samples: 2, think: 13, guardMiss: 14, habits: [{ situation: "tight", plan: "tug", rate: 60 }, { situation: "far", plan: "wave", rate: 16 }], combo: 6, slip: 9, reflex: 50, patience: 10, fear: 0.4 },
+  { name: "死刑囚", note: "起き上がりに昇り技を出す。起き攻めで待てば隙だらけ", delay: 17, noise: 8, depth: 40, samples: 4, wide: 20, think: 11, guardMiss: 7, habits: [{ situation: "wake", plan: "c2", rate: 58 }, { situation: "air", plan: "c2", rate: 40 }], combo: 9, slip: 5, reflex: 70, patience: 18, fear: 0.55 },
+  { name: "胴元", note: "よく出す手を覚えて返す。同じ手を続けない", delay: 15, noise: 3, depth: 60, samples: 5, wide: 99, recheck: 20, think: 7, guardMiss: 2, habits: [{ situation: "lead", plan: "backdash", rate: 14 }], learn: true, slip: 1, reflex: 92, patience: 25, fear: 0.65 },
 ];
-const IDEAL = [430, 230, 300, 360];
+const IDEAL = [430, 230, 300, 360], IDLE = new Set(["wait", "guard", "low", "fwd", "back"]), PATIENT = ["yieldJab", "yieldPoke", "yieldGuard", "backJab", "low", "low"];
 const value = (w: World, me: number, h0: number, g0: number, blind: boolean): number => {
   const f = w.p[me], o = w.p[1 - me], d = Math.abs(f.x - o.x) / U;
   let v = (g0 - o.hp) - (h0 - f.hp);
@@ -101,7 +101,7 @@ const value = (w: World, me: number, h0: number, g0: number, blind: boolean): nu
   return v;
 };
 type Foe = Beat[] & { lead?: { mv: number; t: number } };
-export const evaluate = (belief: World, me: number, plan: Beat[], foes: Foe[], depth: number, blind: boolean): number => {
+export const evaluate = (belief: World, me: number, plan: Beat[], foes: Foe[], depth: number, blind: boolean, fear = 0.28): number => {
   let total = 0, worst = 1e9;
   for (const foe of foes) {
     const w = cloneWorld(belief); if (blind) w.rules |= 1;
@@ -111,7 +111,7 @@ export const evaluate = (belief: World, me: number, plan: Beat[], foes: Foe[], d
     for (let k = 0; k < depth || (k < depth * 3 && !a.done && w.p[me].combo > 1 && (w.p[1 - me].st === S.HIT || w.p[1 - me].st === S.AIRHIT)); k++) { const mine = play(a, w.p[me], w.stop > 0 || w.freeze > 0, w.p[1 - me], superReady(w, w.p[me])), other = play(b, w.p[1 - me], w.stop > 0 || w.freeze > 0, w.p[me], superReady(w, w.p[1 - me])); if (me === 0) step(w, mine, other); else step(w, other, mine); }
     const v = value(w, me, h0, g0, blind); total += v; worst = Math.min(worst, v);
   }
-  return (total / foes.length) * 0.72 + worst * 0.28;
+  return (total / foes.length) * (1 - fear) + worst * fear;
 };
 export const situationOf = (w: World, me: number): Habit["situation"] | "mid" => {
   const f = w.p[me], o = w.p[1 - me], d = Math.abs(f.x - o.x) / U;
@@ -149,7 +149,7 @@ const juggler = (me: number, roll: Rand, style: Style) => {
 export type Cpu = { next: (w: World) => number; last: () => string };
 export const createCpu = (me: number, seed: number, style: Style): Cpu => {
   const r = random(seed), pct = () => r() % 100, seen: World[] = [], juggle = juggler(me, r, style);
-  let run = runner(PLANS.wait), name = "wait", think = 0, foeSeen: { plan: string; wait: number }[] = [], lastFoe = -1, idle = 0, mark = 0, tried = ""; const memory: Record<string, number> = {};
+  let run = runner(PLANS.wait), name = "wait", think = 0, foeSeen: { plan: string; wait: number }[] = [], lastFoe = -1, idle = 0, mark = 0, tried = "", warned = -1; const memory: Record<string, number> = {};
   const all = (style.only ?? PLAN_NAMES).filter((n) => !(style.blind && SYSTEM.has(n)) && !style.ban?.includes(n) && planOf(OWNER[n] ?? 0, n).filter((b) => b.link).length <= (style.links ?? 99));
   const choose = (w: World) => {
     const names = all.filter((n) => (OWNER[n] ?? w.p[me].ch) === w.p[me].ch), old = seen[0], belief = cloneWorld(w); belief.p[1 - me] = expect(old.p[1 - me], seen.length - 1);
@@ -158,6 +158,7 @@ export const createCpu = (me: number, seed: number, style: Style): Cpu => {
     if (mid.y === 0 && ob.y === 0 && (ob.x - mid.x) * side < room) { ob.x = Math.max(STAGE.left, Math.min(STAGE.right, mid.x + side * room)); ob.face = -side; mid.face = side; }
     const sit = situationOf(belief, me);
     if (!style.only && w.p[1 - me].st !== S.AIRHIT && belief.p[1 - me].st === S.DOWN && belief.p[1 - me].t < 14) return !style.blind && tied(w) && sit !== "near" && pct() < 55 ? "reel" : Math.abs(w.p[0].x - w.p[1].x) > 190 * U ? "fwd" : "low";
+    if (!style.only && (sit === "mid" || sit === "near" || sit === "blocked") && pct() < (style.patience ?? 0) * (slack(old.p[1 - me], seen.length - 1) > 0 ? 1.6 : 0.3)) { const n = PATIENT[r() % PATIENT.length]; if (all.includes(n)) return n; }
     if (!style.only) for (const h of style.habits) if (h.situation === sit && pct() < h.rate) return h.plan;
     const foeCh = w.p[1 - me].ch, mine = w.p[me].ch, free = slack(old.p[1 - me], seen.length - 1), foes: Foe[] = [], stale = foeSeen.slice(-12).filter((x) => x.plan === foeSeen.at(-1)!.plan), stuck = stale.length >= 8, recall = (n: string): Foe => { if (!style.learn || foeSeen.length < 3 || pct() > (stuck ? 95 : 70)) return later(r, planOf(foeCh, n)); const pool = stuck ? stale : foeSeen, q = pool[r() % pool.length]; if (stuck || foeSeen.filter((x) => x.plan === q.plan).length * 3 > foeSeen.length) { if (q.plan === "tug") return SNARE; const m = CAST[foeCh].moves.find((x) => x.slot === LEAD[q.plan]); if (m && free > q.wait) return Object.assign([...planOf(foeCh, q.plan)], { lead: { mv: CAST[foeCh].moves.indexOf(m), t: (free - q.wait) % totalOf(m) } }); if (m) return [{ dir: 5, btn: 0, n: 60, link: false, reach: (m.box[1] + 24) * U }, ...planOf(foeCh, q.plan)]; } return later(r, planOf(foeCh, q.plan), Math.max(0, q.wait + (r() % 3) - 1)); };
     const om = moveOf(old.p[1 - me]), chasing = !!om?.chain && old.p[1 - me].st === S.ATK && old.p[1 - me].contact > 0;
@@ -168,13 +169,13 @@ export const createCpu = (me: number, seed: number, style: Style): Cpu => {
     const scored: { n: string; v: number }[] = [];
     for (const n of pool) {
       if (n === "sup" && !superReady(w, w.p[me])) continue;
-      const v = evaluate(belief, me, planOf(mine, n), foes, style.depth, style.blind ?? false) + (pct() / 100) * style.noise + (style.learn ? (memory[n] ?? 0) * 0.55 : 0);
+      const v = evaluate(belief, me, planOf(mine, n), foes, style.depth, style.blind ?? false, style.fear) + (pct() / 100) * style.noise + (style.learn ? (memory[n] ?? 0) * 0.55 : 0);
       scored.push({ n, v });
     }
     scored.sort((a, b) => b.v - a.v);
     if (style.recheck && scored.length > 1) {
       const more = Array.from({ length: style.recheck }, (_, i) => guess(i)), few = scored.slice(0, 7);
-      for (const c of few) c.v = (c.v * style.samples + evaluate(belief, me, planOf(mine, c.n), more, style.depth, style.blind ?? false) * style.recheck * 1.6) / (style.samples + style.recheck * 1.6);
+      for (const c of few) c.v = (c.v * style.samples + evaluate(belief, me, planOf(mine, c.n), more, style.depth, style.blind ?? false, style.fear) * style.recheck * 1.6) / (style.samples + style.recheck * 1.6);
       scored.splice(0, few.length, ...few.sort((a, b) => b.v - a.v));
     }
     let best = scored[0]?.n ?? names[0];
@@ -191,8 +192,12 @@ export const createCpu = (me: number, seed: number, style: Style): Cpu => {
       lastFoe = seen[0].p[1 - me].mv; if (seen[0].p[1 - me].st === S.FREE) idle = seen[0].p[1 - me].t;
       think--;
       const flow = juggle(w); if (flow !== null) { run.done = true; return flow; }
-      const ready = f.st === S.FREE || f.st === S.BLOCK || f.st === S.RISE;
-      if (ready && w.stop === 0 && (run.done || (think <= 0 && (name === "wait" || name === "guard" || name === "low" || name === "fwd" || name === "back")))) { const worth = w.p[me].hp - w.p[1 - me].hp; if (style.learn && tried) for (const k of Object.keys(memory)) if (k !== tried) memory[k] *= 0.985; if (style.learn && tried) memory[tried] = (memory[tried] ?? 0) * 0.72 + Math.max(-90, Math.min(90, worth - mark)) * 0.28; name = choose(w); mark = worth; tried = name; run = runner(planOf(f.ch, name)); think = style.think + (r() % 5); }
+      const ready = f.st === S.FREE || f.st === S.BLOCK || f.st === S.RISE, foe = seen[0].p[1 - me], born = seen[0].f - foe.t;
+      if (ready && !style.only && om && foe.st === S.ATK && om.dmg > 0 && om.level !== "throw" && Math.abs(born - warned) > 2 && (IDLE.has(name) || run.done)) {
+        const left = om.s - foe.t - seen.length + 1, dash = om.go ? om.go.reduce((s, g) => s + ((g[1] - g[0]) * g[2]) / U, 0) : 0;
+        if (left > -om.a && Math.abs(w.p[0].x - w.p[1].x) / U < om.box[1] + 70 + Math.max(0, dash)) { warned = born; if (pct() < (style.reflex ?? 0)) { name = om.level === "over" ? "guard" : "low"; tried = ""; run = runner(planOf(f.ch, name)); think = Math.max(6, left + om.a + 5); } }
+      }
+      if (ready && w.stop === 0 && (run.done || (think <= 0 && IDLE.has(name)))) { const worth = w.p[me].hp - w.p[1 - me].hp; if (style.learn && tried) for (const k of Object.keys(memory)) if (k !== tried) memory[k] *= 0.985; if (style.learn && tried) memory[tried] = (memory[tried] ?? 0) * 0.72 + Math.max(-90, Math.min(90, worth - mark)) * 0.28; name = choose(w); mark = worth; tried = name; run = runner(planOf(f.ch, name)); think = style.think + (r() % 5); }
       return play(run, f, w.stop > 0 || w.freeze > 0, w.p[1 - me], !style.ban?.includes("sup") && superReady(w, f));
     },
   };
