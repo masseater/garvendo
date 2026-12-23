@@ -441,7 +441,7 @@ const combat = (w: World, i0: number, i1: number) => {
   waves(w);
 };
 export const normalize = (n: number) => { let v = n & 255; if ((v & 3) === 3) v &= ~3; if ((v & 12) === 12) v &= ~IN.D; return v; };
-const beating = (w: World) => w.p.some((f, i) => { const m = moveOf(f); return w.p[1 - i].hp <= 0 && f.hp > 0 && f.st === S.ATK && m?.slot === "SP" && f.contact === 2 && f.struck < (m.hits ?? 1); });
+const beating = (w: World) => w.p.some((f, i) => { const m = moveOf(f); return w.p[1 - i].hp <= 0 && f.hp > 0 && f.st === S.ATK && m?.slot === "SP" && f.contact === 2 && f.struck < (m.hits ?? 1) && f.t < m.s + m.a; });
 export const step = (w: World, in0: number, in1: number): void => {
   w.ev.length = 0;
   if (w.phase === PHASE.END) return;

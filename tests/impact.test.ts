@@ -34,6 +34,10 @@ describe.each(PAIRS)("%s から %s へ", (_, __, a, b) => {
     expect(over).toBe(true); expect(hits).toBe(need); expect(near).toBeGreaterThan(20);
   });
 });
+test("超必殺技の終わり際の1発だけで体力が尽きても、立ったまま待たずに倒れる", () => {
+  const p = open(0, 3, 400); let hit = -1, out = -1; p.w.hot = 60; p.w.p[1].hp = 1; run(p, "SP", 200, (t) => { const f = p.w.p[0], m = moveOf(f); if (m && f.t < m.s + m.a - 2) p.w.p[1].inv = 2; if (hit < 0 && p.w.p[1].hp <= 0) hit = t; if (p.w.phase === PHASE.KO) out = t; return out >= 0; });
+  expect(hit).toBeGreaterThan(0); expect(p.w.p[0].struck).toBeLessThan(3); expect(out - hit).toBeLessThan(16);
+});
 test("滑り払いの蹴り足が、当たる間は伸びている", () => {
   const p = open(2, 0, 300); let seen = 0; run(p, "2B", 40, () => { const f = p.w.p[0], m = moveOf(f); if (!m || f.st !== S.ATK || f.t < m.s || f.t >= m.s + m.a) return; const k = p.s.actors[0].s!.at; seen++; expect(180 - turn(less(k.knN, k.hipN), less(k.anN, k.knN))).toBeGreaterThan(165); }); expect(seen).toBeGreaterThan(3);
 });
