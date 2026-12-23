@@ -7,6 +7,7 @@ import { MAT, type Mesh } from "../view/geo.ts";
 import { INK, PAPER, RUST } from "../view/palette.ts";
 import { letters, measure } from "../view/type.ts";
 import { Gpu, type Skin } from "../view3/gpu.ts";
+import { stock, type Shelf } from "../view3/herd.ts";
 import { body } from "../view3/load.ts";
 import { BASE, Scene, type Shot } from "../view3/scene3.ts";
 import { PLACES } from "../view3/stage3.ts";
@@ -26,7 +27,7 @@ const wrap = (v: number, n: number) => ((v % n) + n) % n;
 class App {
   box = document.querySelector<HTMLElement>("#box")!; ui = document.querySelector<HTMLElement>("#ui")!;  scene: Scene; level = 0; slow = { n: 0, sum: 0 }; input = new Input(window); audio = new Audio(); save = load(); hud = new Hud(); size = [1600, 900];
   kind: Kind = "none"; match: Match | null = null; still: World = createWorld(0, 3); skins: [number, number] = [0, 0]; screen: Screen | null = null; paused = false; extra: HTMLElement[] = []; train: Training | null = null; speed = 1; lesson = 0; pips = 0; lessonT = 0; doneT = 0; ladder = { who: 0, skin: 0, rung: 0, foes: [] as number[], tries: 0 }; pick: Setup & { level: number } = { chars: [0, 3], skins: [0, 0], stage: 0, level: 1 }; banner = ""; ticks = 0; after: (() => void) | null = null; edit: { slot: number; knob: number } | null = null; calls = [carve(h("div", "call slab l"), 5), carve(h("div", "call slab r"), 9)]; probe: { t: number[]; cpu: number[]; end: number; size: [number, number]; lat: number[] } | null = null; lost = false; hold = location.hash === "#hold";
-  constructor(public gpu: Gpu, bodies: Skin[]) { this.scene = new Scene(gpu, bodies, 0); }
+  constructor(public gpu: Gpu, bodies: Skin[], shelf: Shelf) { this.scene = new Scene(gpu, bodies, shelf, 0); }
   start() {
     this.input.keys = this.save.keys; this.input.pads = this.save.pads; this.input.choice = this.save.choice; this.applySettings();
     const wake = () => this.audio.wake(); addEventListener("keydown", wake); addEventListener("pointerdown", wake); addEventListener("resize", () => this.resize()); this.resize();
@@ -193,5 +194,5 @@ class App {
 }
 await setup();
 const bar = h("div", "links"), note = h("p", "", "鎖をつないでいる"), wait = h("div", "#wait", h("h1", "big", "ガルヴェンド"), bar, note); document.querySelector("#ui")!.append(wait); const links = Array.from({ length: 12 }, () => { const e = h("i"); bar.append(e); return e; }); let got = 0; const mark = (n: number) => { got += n; links.forEach((e, i) => { e.className = i < got ? "on" : ""; }); };
-const gpu = new Gpu(document.querySelector("canvas")!), raws = await Promise.all([0, 1, 2, 3].map(async (i) => { const b = await body(`./body/${i}.bin`); mark(2); return b; })).catch((e: unknown) => { note.textContent = "読み込めなかった。再読み込みする。"; throw e; }); const bodies: Skin[] = []; for (const r of raws) { await new Promise((ok) => setTimeout(ok)); bodies.push(gpu.skin(r)); mark(1); }
-const app = new App(gpu, bodies); wait.remove(); app.start(); (globalThis as unknown as { garvendo: unknown }).garvendo = { app, hash: () => hashWorld(app.world), IN, totalOf, measure, createCpu, STYLES, superReady };
+const gpu = new Gpu(document.querySelector("canvas")!), [shelf, ...raws] = await Promise.all([stock("./body/"), ...[0, 1, 2, 3].map(async (i) => { const b = await body(`./body/${i}.bin`); mark(2); return b; })] as const).catch((e: unknown) => { note.textContent = "読み込めなかった。再読み込みする。"; throw e; }); const bodies: Skin[] = []; for (const r of raws) { await new Promise((ok) => setTimeout(ok)); bodies.push(gpu.skin(r)); mark(1); }
+const app = new App(gpu, bodies, shelf); wait.remove(); app.start(); (globalThis as unknown as { garvendo: unknown }).garvendo = { app, hash: () => hashWorld(app.world), IN, totalOf, measure, createCpu, STYLES, superReady };

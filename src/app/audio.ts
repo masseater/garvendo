@@ -62,6 +62,7 @@ export class Audio {
       case "down": this.hit("down", 1, x); break;
       case "dash": this.hit("dash", 1, x); break;
       case "jump": this.hit("jump", 1, x); break;
+      case "boast": this.hit("tug", 1, x); this.hit("cheer", 0.55, this.mid, 1.02, 0.06); this.heat = 0.5; break;
       case "round": this.hit("round"); break;
       case "fight": this.hit("fight"); this.hit("cheer", 0.8, this.mid, 1, 0.1); break;
       case "ko": this.hit("ko"); this.dip(0.15, 1.6); this.hit("cheer", 1.2, this.mid, 0.98, 0.35); break;

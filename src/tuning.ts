@@ -5,5 +5,5 @@ export const RULE = {
   hp: 1000, seconds: 75, winsNeeded: 2, buffer: 7, together: 4, dashWindow: 12, prejump: 4, gravity: 78, landing: 3,
   counterDamage: 118, counterStun: 4, chip: 6,
   scale: [100, 88, 75, 63, 52, 43, 35, 29, 24, 20, 17, 15, 13, 12, 11, 10], comboMax: 16, comboFrames: 540, juggleMax: 9, airHits: 4, tugs: 3, snaps: 3,
-  counterPull: 12, failPull: 7, down: 26, rise: 18, wakeThrowInv: 7, techWindow: 10, blockRunLimit: 95, intro: 100, ko: 170, setLife: 420, room: 22, lying: 46, crash: 1100, crashDmg: 34, spin: 50, spinR: [90, 250],
+  counterPull: 12, failPull: 7, down: 26, rise: 18, wakeThrowInv: 7, techWindow: 10, blockRunLimit: 95, entrance: 132, intro: 100, ko: 170, setLife: 420, room: 22, lying: 46, crash: 1100, crashDmg: 34, spin: 50, spinR: [90, 250],
 };

@@ -45,6 +45,6 @@ export type Fighter = {
   prev: number; bA: number; bB: number; bC: number; bE: number; dA: number; dB: number; dC: number; dE: number;
   tapF: number; tapB: number; lastH: number; bDash: number; jumpDir: number; low: number; grab: number; used: number;
 };
-export type Event = { k: "hit" | "block" | "throw" | "tech" | "swing" | "tug" | "snap" | "wave" | "reel" | "super" | "peg" | "zip" | "land" | "jump" | "dash" | "ko" | "down" | "round" | "fight" | "retie" | "step" | "crash" | "spin" | "lash"; who: number; x: number; y: number; dir: number; w: number; via: Via; note: string };
+export type Event = { k: "hit" | "block" | "throw" | "tech" | "swing" | "tug" | "snap" | "wave" | "reel" | "super" | "peg" | "zip" | "land" | "jump" | "dash" | "ko" | "down" | "round" | "fight" | "retie" | "step" | "crash" | "spin" | "lash" | "boast"; who: number; x: number; y: number; dir: number; w: number; via: Via; note: string };
 export type World = { f: number; p: [Fighter, Fighter]; rope: number; hot: number; cut: number; pin: number; stop: number; freeze: number; timer: number; phase: number; phaseT: number; round: number; wins: [number, number]; result: number; rules: number; ev: Event[] };
 export const PHASE = { INTRO: 0, FIGHT: 1, KO: 2, END: 3 } as const;

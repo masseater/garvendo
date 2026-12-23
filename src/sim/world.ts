@@ -439,9 +439,10 @@ export const step = (w: World, in0: number, in1: number): void => {
   const a = normalize(in0), b = normalize(in1);
   w.f++; w.phaseT++;
   if (w.phase === PHASE.INTRO) {
-    readButtons(w.p[0], a); readButtons(w.p[1], b);
-    if (w.phaseT === 1 && w.round === 1) emit(w, "round", -1, 0, 0, 0, 1);
-    if (w.phaseT >= RULE.intro) { w.phase = PHASE.FIGHT; w.phaseT = 0; emit(w, "fight", -1, 0, 0); }
+    const show = w.round === 1 ? RULE.entrance : 0, half = show >> 1, press = ((a & ~w.p[0].prev) | (b & ~w.p[1].prev)) & (IN.A | IN.B | IN.C | IN.E); readButtons(w.p[0], a); readButtons(w.p[1], b);
+    if (w.phaseT < show) { const i = w.phaseT < half ? 0 : 1; if (w.phaseT - i * half === 44) emit(w, "boast", i, w.p[i].x, 0, w.p[i].face, 1, "rope"); if (press) w.phaseT = show; return; }
+    if (w.phaseT === show + 1 && show) emit(w, "round", -1, 0, 0, 0, 1);
+    if (w.phaseT >= show + RULE.intro) { w.phase = PHASE.FIGHT; w.phaseT = 0; emit(w, "fight", -1, 0, 0); }
     return;
   }
   if (w.phase === PHASE.KO) {

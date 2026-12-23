@@ -14,6 +14,12 @@ const polar = (a: Pose, b: Pose, ix: number, iy: number, t: number, o: Pose) => 
 export const swing = (a: Pose, b: Pose, body: number, hand: number): Pose => { const o = mix(a, b, body), h = mix(a, b, hand); for (const i of [X.nhx, X.nhy, X.fhx, X.fhy, X.w, X.L, X.e]) o[i] = h[i]; o[X.hd] = a[X.hd] + (b[X.hd] - a[X.hd]) * hand; if (a[X.fhx] === ON && Math.abs(a[X.w] - b[X.w]) < 25) return o; polar(a, b, X.nhx, X.nhy, hand, o); polar(a, b, X.fhx, X.fhy, hand, o); return o; };
 export type Act = { W: Pose; K: Pose; F?: Pose; K2?: Pose };
 export type Book = { idle: [Pose, Pose]; walk: Pose[]; crouch: Pose; guard: Pose; guardLow: Pose; dash: Pose; back: Pose; pre: Pose; up: Pose; fall: Pose; hitHi: Pose; hitLo: Pose; air: Pose; down: Pose; rise: Pose; win: Pose[]; lose: Pose; grab: Pose; hold: Pose; acts: Record<string, Act> };
+export const ENTER: readonly (readonly [Pose, Pose, Pose])[] = [
+  [k(0, -3, 6, -6, 0, -34, 22, -8, ON, 0, -18, 0, 16, 0, 90, 5, 70), k(0, -1, -4, 4, 0, 4, 22, -4, ON, 0, -18, 0, 16, 0, 90, 4, 70), k(16, -30, 26, -8, 12, -8, 66, 14, ON, 0, -62, 0, 60, 0, 2, 2, 92)],
+  [k(0, -30, 46, -26, 0, -40, 24, -74, 34, -76, -44, 0, 36, 0, 0, 5), k(0, -4, -22, 16, 0, 24, -34, 50, 58, 56, -46, 0, 40, 0, 0, 2), k(14, -26, 30, -12, 10, -8, 70, -6, 40, -34, -60, 0, 56, 0, 0, 1)],
+  [k(-6, -62, 34, -18, 0, -30, 26, -60, 34, -56, -40, 0, 34, 0, 0, 5), k(0, 2, -14, 8, -10, 12, 30, 74, -30, -40, -18, 0, 14, 30, 0, 4), k(18, -40, 34, -10, 14, -18, 74, -4, -40, 20, -64, 0, 54, 0, 0, 2)],
+  [k(0, -10, 34, -40, 0, -44, 6, -92, 12, -92, -14, 0, 12, 0, 0, 5), k(0, -2, -6, 0, 0, 22, 10, -88, 16, -84, -14, 0, 14, 0, 0, 0), k(4, -8, 14, -14, 8, 14, 84, 12, 24, 70, -34, 0, 34, 0, 0, 4)],
+];
 const E = { calm: 0, grit: 1, shout: 2, pain: 3, smirk: 4, shut: 5 };
 export const FACE = E;
 const odel: Book = {

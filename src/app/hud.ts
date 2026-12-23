@@ -1,6 +1,7 @@
 import { CAST } from "../sim/cast.ts";
 import { PHASE, S, type World } from "../sim/types.ts";
 import { moveOf } from "../sim/world.ts";
+import { RULE } from "../tuning.ts";
 import { MAT, type Mesh, type V } from "../view/geo.ts";
 import { INK, LAMP_C, MADDER, OCHRE, PAPER, RUST, SEA, SLATE, type Rgb } from "../view/palette.ts";
 import { letters, measure } from "../view/type.ts";
@@ -17,7 +18,7 @@ export class Hud {
   }
   private gap = 0;
   draw(m: Mesh, w: World, v: View) {
-    if (this.quiet) return; const k = v.k, X = (x: number) => v.x + x * k, Y = (y: number) => v.y - y * k, W = v.w, L = W / 2 - 104; m.depth = 1;
+    if (this.quiet) return; const show = w.round === 1 && w.phase === PHASE.INTRO && !this.single ? RULE.entrance : 0; if (w.phaseT < show) { this.herald(m, w, v); return; } const k = v.k, X = (x: number) => v.x + x * k, Y = (y: number) => v.y - y * k, W = v.w, L = W / 2 - 104; m.depth = 1;
     const T = (s: string, x: number, y: number, z: number, c: Rgb, edge = 0, skew = 0) => letters(m, s, X(x), Y(y), z * k, c, MAT.FLAT, edge * k, skew);
     for (const i of [0, 1] as const) {
       const f = w.p[i], q = f.hp / CAST[f.ch].hp, sgn = i ? -1 : 1, x0 = i ? W - 34 : 34, bar = (a: number, b: number, c: Rgb, pad: number, seed: number) => { const p = x0 + sgn * a * L, e = x0 + sgn * b * L, lo = Math.min(p, e) - pad, hi = Math.max(p, e) + pad; cut(m, X(lo), Y(37 + pad), (hi - lo) * k, (21 + pad * 2) * k, c, sgn * -6 * k, seed, 1.6, k); };
@@ -27,10 +28,20 @@ export class Hud {
       const c = this.combo[i]; if (c.n > 1) { const t = Math.min(1, (70 - c.t) / 5), z = 92 + (1 - t) * 40, s = String(c.n), dy = 262, cx = i ? W - 60 - measure(s, z) - measure("ダン", 38) : 60; const a = T(s, cx, dy, z, INK, 7, 0.12) / k; T(s, cx, dy, z, OCHRE, 0, 0.12); T("ダン", cx + a, dy - 4, 38, INK, 5, 0.12); T("ダン", cx + a, dy - 4, 38, PAPER, 0, 0.12); }
     }
     const tm = this.single ? "" : String(Math.max(0, Math.ceil(w.timer / 60))).padStart(2, "0"), low = w.timer < 600; if (tm) { const p = (g: number, c: Rgb) => m.poly([[X(W / 2 - 44 - g), Y(9 - g)], [X(W / 2 + 43 + g), Y(7 - g)], [X(W / 2 + 47 + g), Y(36)], [X(W / 2 + 39 + g), Y(62 + g)], [X(W / 2 - 40 - g), Y(60 + g)], [X(W / 2 - 48 - g), Y(35)]], c, MAT.FLAT); p(4.5, [0.4, 0.37, 0.34]); p(1.5, INK); T(tm, W / 2 - measure(tm, 46) / 2 + 1, 54, 46, low ? RUST : PAPER); }
-    if (w.phase === PHASE.INTRO && !this.single) { const t = w.phaseT; if (t < 62) this.shout(m, v, ["一本目", "二本目", "三本目", "三本目"][Math.min(3, w.round - 1)], 130, t, PAPER); else this.shout(m, v, "ヤレ", 170, t - 62, RUST); }
+    if (w.phase === PHASE.INTRO && !this.single) { const t = w.phaseT - show; if (t < 62) this.shout(m, v, ["一本目", "二本目", "三本目", "三本目"][Math.min(3, w.round - 1)], 130, t, PAPER); else this.shout(m, v, "ヤレ", 170, t - 62, RUST); }
     if (w.phase === PHASE.FIGHT && w.phaseT < 14 && !this.single) this.shout(m, v, "ヤレ", 170, 38 + w.phaseT * 0.5, RUST);
     if (w.phase === PHASE.KO) { const t = w.phaseT; if (t > 8 && t < 88) this.shout(m, v, w.timer <= 0 && w.p[0].hp > 0 && w.p[1].hp > 0 ? "ジカンギレ" : w.p[0].hp <= 0 && w.p[1].hp <= 0 ? "アイウチ" : "シトメタ", 160, t - 8, RUST, true); }
+    if (w.freeze > 0) this.decree(m, w, v);
     if (this.showStrip && !document.querySelector("#stop")) this.meter(m, v);
+  }
+  private slam(m: Mesh, v: View, s: string, x: number, y: number, z: number, t: number, c: Rgb) { if (t < 0) return; const k = v.k, q = z * (1 + 0.9 * Math.max(0, 1 - t / 5) ** 2), w = measure(s, q), px = v.x + (x - (w - measure(s, z)) / 2) * k, py = v.y - (y + (q - z) / 2) * k, e = z / 100; letters(m, s, px + 7 * e * k, py - 7 * e * k, q * k, INK, MAT.FLAT, 9 * e * k, 0.06); letters(m, s, px + 5 * e * k, py - 5 * e * k, q * k, RUST, MAT.FLAT, 0, 0.06); letters(m, s, px, py, q * k, c, MAT.FLAT, 0, 0.06); }
+  private herald(m: Mesh, w: World, v: View) {
+    const half = RULE.entrance / 2, i = w.phaseT < half ? 0 : 1, t = w.phaseT - i * half, k = v.k, c = CAST[w.p[i].ch], slide = 700 * Math.max(0, 1 - t / 7) ** 2 - t * 0.35, z = 236, nw = measure(c.name, z), x = i ? 96 + -slide : v.w - 96 - nw + slide; for (const y of [-24, 812]) cut(m, v.x - 10, v.y - (y + 112) * k, (v.w + 20) * k, 112 * k, INK, 0, 7 + y, 5, k);
+    this.slam(m, v, c.title, i ? x + 6 : x + nw - measure(c.title, 84) - 6, 500, 84, t - 5, PAPER); this.slam(m, v, c.name, x, 748, z, t, PAPER);
+  }
+  private decree(m: Mesh, w: World, v: View) {
+    const i = w.p.findIndex((f) => f.st === S.ATK && moveOf(f)?.slot === "SP" && f.t <= 2); if (i < 0) return; const f = w.p[i], mv = moveOf(f)!, t = (mv.freeze ?? 0) - w.freeze, s = [...mv.name], z = Math.min(250, 760 / s.length), right = f.face > 0, x = right ? v.w - z * 1.02 - 70 : 70, y0 = 450 + (s.length * z) / 2;
+    s.forEach((q, n) => this.slam(m, v, q, x + (z - measure(q, z)) / 2, y0 - (s.length - 1 - n) * z * 0.99 - z * 0.03, z * 0.94, t - 3 - n * 4, PAPER));
   }
   private shout(m: Mesh, v: View, s: string, size: number, t: number, c: Rgb, slab = false) { const k = v.k, z = size * (1 + 0.5 * Math.max(0, 1 - t / 6)), w = measure(s, z), x = v.x + (v.w / 2 - w / 2) * k, y = v.y - ((slab ? 470 : 236) + z / 2) * k; if (slab) cut(m, v.x, v.y - 560 * k, v.w * k, 200 * k, INK, 0, 71, 6, k); letters(m, s, x, y, z * k, INK, MAT.FLAT, 11 * k, 0.1); letters(m, s, x, y, z * k, c, MAT.FLAT, 0, 0.1); }
   private meter(m: Mesh, v: View) { const C: Rgb[] = [[0.42, 0.37, 0.3], OCHRE, RUST, SLATE, MADDER, SEA, [0.6, 0.55, 0.45]], k = v.k, n = 100, x0 = 490, z = (v.w - x0 * 2) / n; m.rect(v.x + (x0 - 6) * k, v.y - 216 * k, (v.w - x0 * 2 + 10) * k, 46 * k, INK, MAT.FLAT); for (let i = 0; i < n; i++) for (const p of [0, 1]) { const s = this.strip[i]; m.rect(v.x + (x0 + i * z) * k, v.y - (190 + p * 21) * k, (z - 1.4) * k, 17 * k, s ? C[s.c[p]] : [0.18, 0.15, 0.12], MAT.FLAT); } }

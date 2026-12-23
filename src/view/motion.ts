@@ -1,14 +1,15 @@
 import { castOf, flung, moveOf, totalOf } from "../sim/world.ts";
 import { PHASE, S, type Fighter, type World } from "../sim/types.ts";
-import { BOOKS, keyed, mix, ON, recoil, swing, THROWS, X, type Pose, type Zone } from "./pose.ts";
-import { U } from "../tuning.ts";
-const ease = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t)), out = (t: number) => (t >= 1 ? 1 : 1 - (1 - t) ** 3), snap = (t: number, n: number) => Math.floor(t / n) * n;
+import { BOOKS, ENTER, keyed, mix, ON, recoil, swing, THROWS, X, type Pose, type Zone } from "./pose.ts";
+import { RULE, U } from "../tuning.ts";
+const ease = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t)), out = (t: number) => (t >= 1 ? 1 : 1 - (1 - t) ** 3);
 export type Drawn = { pose: Pose; smear: number; spin: number };
 const cycle = (ps: Pose[], t: number) => { const n = ps.length, i = Math.floor(t) % n; return mix(ps[i], ps[(i + 1) % n], ease(t - Math.floor(t))); };
 export const draw = (w: World, i: number, clock: number, blow: { z: Zone; w: number } = { z: "head", w: 1 }): Drawn => {
-  const f: Fighter = w.p[i], b = BOOKS[f.ch], idle = mix(b.idle[0], b.idle[1], 0.5 - 0.5 * Math.cos(snap(clock, 4) * 0.075)), o = w.p[1 - i];
+  const f: Fighter = w.p[i], b = BOOKS[f.ch], idle = mix(b.idle[0], b.idle[1], 0.5 - 0.5 * Math.cos(clock * 0.075)), o = w.p[1 - i];
   const D = (pose: Pose, smear = 0, spin = 0): Drawn => ({ pose, smear, spin });
   if (w.phase === PHASE.KO && w.phaseT > 75 || w.phase === PHASE.END) { const won = w.p[i].hp > 0 && (w.p[1 - i].hp <= 0 || w.p[i].hp / castOf(f).hp >= o.hp / castOf(o).hp); if (won && f.st === S.FREE) { const t = (w.phaseT - 75) / 26; return D(t < 1 ? mix(idle, b.win[0], ease(t)) : mix(b.win[0], b.win[1], out((t - 1.3) * 1.4))); } if (!won && f.hp > 0 && f.st === S.FREE) return D(mix(idle, b.lose, ease((w.phaseT - 75) / 20))); }
+  if (w.phase === PHASE.INTRO && w.round === 1 && w.phaseT < RULE.entrance + 24) { const half = RULE.entrance / 2, t = w.phaseT - i * half, [p, q, r] = ENTER[f.ch]; return D(t < 20 ? p : t < 44 ? mix(p, q, out((t - 20) / 11)) : t < half ? mix(q, r, out((t - 43) / 5)) : mix(r, idle, ease((t - half) / 22))); }
   switch (f.st) {
     case S.DASH: return D(mix(idle, b.dash, out(f.t / 5)));
     case S.REEL: { const p = b.dash.slice(), h = b.acts["5E"].W; p[X.nhx] = h[X.nhx] + 14; p[X.nhy] = h[X.nhy] - 14; if (p[X.fhx] !== ON) { p[X.fhx] = h[X.fhx]; p[X.fhy] = h[X.fhy] - 20; } if (f.y > 0) { p[X.nfx] -= 16; p[X.nfy] += 30; p[X.ffx] = -30; p[X.ffy] = 40; } return D(mix(b.acts["5E"].K, p, out(f.t / 4)), f.t < 4 ? 0.5 : 0); }
@@ -38,14 +39,15 @@ export const draw = (w: World, i: number, clock: number, blow: { z: Zone; w: num
     if (f.grab) { const q = t - (m.s + m.a); return D(q < 14 ? mix(a.K, b.hold, out(q / 11)) : q < 22 ? mix(b.hold, m.slot === "SP" ? b.acts["2B"].K : b.acts["6B"].K, out((q - 13) / 5)) : mix(b.acts["6B"].F ?? b.acts["6B"].K, idle, ease((q - 24) / 12))); }
     const reach = Math.max(2, Math.floor(m.s * 0.5));
     const brk = m.s >= 10 ? 2 : 1;
-    if (t < m.s - brk) return D(t <= reach ? mix(base, a.W, out(snap(t, 2) / reach)) : swing(a.W, a.K, -0.05 * ease((t - reach) / 4), -0.08 * ease((t - reach) / 4)));
+    if (m.slot === "SP" && t <= reach) return D(w.freeze > 0 ? mix(base, a.W, out(((m.freeze ?? 1) - w.freeze) / 16)) : a.W);
+    if (t < m.s - brk) return D(t <= reach ? mix(base, a.W, out(t / reach)) : swing(a.W, a.K, -0.05 * ease((t - reach) / 4), -0.08 * ease((t - reach) / 4)));
     if (t < m.s) return D(t < m.s - 1 ? swing(a.W, a.K, 0.42, 0.02) : swing(a.W, a.K, 0.76, 0.2), 1);
     const last = m.s + m.a;
     if (t < last) {
       if ((m.hits ?? 1) > 1 && a.K2) { const g = m.gap ?? 4, q = Math.floor((t - m.s) / g), s = ((t - m.s) % g) / g; const A = q % 2 ? a.K2 : a.K, B = q % 2 ? a.K : a.K2; return D(q === 0 ? a.K : mix(B, A, out(0.35 + s * 2.6)), s < 0.35 ? 1 : 0); }
       const s = (t - m.s) / Math.max(1, m.a); return D(mix(a.K, a.K2 ?? mix(a.W, a.K, 1.07), out(s * 1.4)), t - m.s < 2 ? 0.7 : 0);
     }
-    const fo = a.F ?? mix(a.K, base, 0.4), q = (snap(t, 2) - last) / Math.max(1, total - last);
+    const fo = a.F ?? mix(a.K, base, 0.4), q = (t - last) / Math.max(1, total - last);
     return D(q < 0.42 ? mix(a.K2 ?? a.K, fo, out(q / 0.42)) : mix(fo, f.y > 0 ? b.fall : idle, ease((q - 0.42) / 0.58)));
   }
   if (f.st === S.AIR) { const v = f.vy / castOf(f).jumpV; return D(v > 0.2 ? mix(b.up, b.pre, Math.max(0, v - 0.85) * 3) : mix(b.up, b.fall, ease((0.2 - v) / 0.7))); }
