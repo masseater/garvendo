@@ -2,9 +2,9 @@ import { PHASE, S, type Fighter, type World } from "../sim/types.ts";
 import { castOf, flung, moveOf } from "../sim/world.ts";
 import { RULE, U } from "../tuning.ts";
 import { limbOf, type Limb } from "./limb.ts";
-import { AIRS, BOOKS, ENTER, mix, recoil, RISES, SWAYS, THROWS, X, type Pose, type Zone } from "./pose.ts";
+import { AIRS, BOOKS, ENTER, GRAND, mix, recoil, RISES, SWAYS, THROWS, X, type Pose, type Zone } from "./pose.ts";
 import { FRAMES, solve } from "./rig.ts";
-import { clamp, flow, paceOf, quick, soft, strike, type Step } from "./track.ts";
+import { clamp, flow, paceOf, soft, strike, type Step } from "./track.ts";
 export type Blow = { z: Zone; w: number; n: number; back: boolean };
 export type Aim = { pose: Pose; n: Step; f: Step; key: string; half: number; walk: boolean; run: boolean; skid: number; limp: number; loose: number; hot: number; bite: number; limb: Limb | null; rem: number };
 export type Self = { clock: number; blow: Blow; stride: number; creep: number; calm: number };
@@ -44,14 +44,15 @@ export const draw = (w: World, i: number, me: Self): Aim => {
     if (key === "T" && f.t >= end && f.contact) return aim(f.t < end + 2 ? THROWS[ch + "T"].me.at(-1)![1] : idle, f.t < end + 2 ? "hold" : "let", 3.6);
     if (ch === 1 && key === "6C" && f.t >= end && f.contact) return aim(f.t < end + 3 ? THROWS["16C"].me.at(-1)![1] : idle, f.t < end + 3 ? "hold" : "let", 4);
     if (f.grab) { const q = f.t - (m.s + m.a); return aim(q < 14 ? b.hold : q < 24 ? (key === "SP" ? b.acts["2B"].K : b.acts["6B"].K) : idle, q < 14 ? "lift" : q < 24 ? "slam" : "let", q < 14 ? 3 : q < 24 ? 1.6 : 4); }
-    const { A, B } = paceOf(m, a.how), t0 = A + (B - A) * 0.7, all = m.freeze ?? 0, t = key === "SP" && f.t < m.s ? (w.freeze > 0 ? t0 * quick((all - w.freeze) / 22) : t0 + ((m.s - t0) * f.t) / m.s) : f.t, st = STYLE[ch];
+    const { A, B } = paceOf(m, a.how), t0 = A + (B - A) * 0.7, all = m.freeze ?? 0, t = key === "SP" && f.t < m.s ? (w.freeze > 0 ? t0 : t0 + ((m.s - t0) * f.t) / m.s) : f.t, st = STYLE[ch];
     const q = strike(m, a, base, t, l, { ...st, hit: f.contact > 0, creep: me.creep }); if (f.st === S.AIR || f.y > 0) { q.n.free = q.f.free = true; }
-    return { pose: q.pose, n: q.n, f: q.f, key: key + f.struck * 0, half: clamp(m.s * 0.15, 0.8, 2.4), walk: false, run: false, skid: 0, limp: 0, loose: 0.55, hot: q.hot, bite: q.bite, limb: l, rem: 0 };
+    if (key === "SP" && w.freeze > 0 && f.t < m.s) return aim(flow([[0, base], ...GRAND[ch], [all - 3, q.pose]], all - w.freeze, 1.5), key, 2, { loose: 0.9 });
+    return { pose: q.pose, n: q.n, f: q.f, key, half: clamp(m.s * 0.15, 0.8, 2.4), walk: false, run: false, skid: 0, limp: 0, loose: 0.55, hot: q.hot, bite: q.bite, limb: l, rem: 0 };
   }
   if (f.st === S.AIR) return aim(lift(ch, f.vy / castOf(f).jumpV), "air", 2.4, { n: { ...tread(lift(ch, f.vy / castOf(f).jumpV), X.nfx, X.nfy), free: true }, f: { ...tread(lift(ch, f.vy / castOf(f).jumpV), X.ffx, X.ffy), free: true } });
   if (f.guard && threat(w, i)) return aim(f.crouch ? b.guardLow : mix(idle, b.guard, 0.85), "ward" + f.crouch, 2);
   if (f.crouch) { const p = b.crouch.slice(); for (const c of [X.py, X.nhy, X.fhy, X.bend, X.hd]) p[c] += (idle[c] - b.idle[0][c]) * 0.7; p[X.nfx] = b.idle[0][X.nfx]; p[X.ffx] = b.idle[0][X.ffx]; return aim(p, "low", 2.6); }
-  if (Math.abs(f.vx) > 20) { const go = f.vx * f.face > 0, k = clamp(0.5 + me.stride * 0.5), up = mix(b.walk[0], b.walk[2], k); up[X.py] = b.idle[0][X.py] + 3; for (const c of [X.nfx, X.nfy, X.ffx, X.ffy]) up[c] = b.idle[0][c]; up[X.lean] += go ? 5 : -9; if (!go) up[X.hd] -= 3; return aim(up, go ? "walk" : "retreat", 3.4, { walk: true }); }
+  if (Math.abs(f.vx) > 20) { const go = f.vx * f.face > 0, k = clamp(0.5 + me.stride * 0.5), up = mix(b.walk[0], b.walk[2], k); up[X.py] = b.idle[0][X.py] + 3; for (const c of [X.nfx, X.nfy, X.ffx, X.ffy]) up[c] = b.idle[0][c]; up[X.lean] += go ? 5 : -9; if (!go) up[X.hd] -= 3; up[X.tw] += me.stride * [5, 4, 5, 3][ch]; up[X.w] -= me.stride * 5; up[X.side] += me.stride * [2, 5, 2, 4][ch]; up[X.hd] += Math.abs(me.stride) * [2, 5, 2, 6][ch]; return aim(up, go ? "walk" : "retreat", 3.4, { walk: true }); }
   return aim(idle, "idle", 4.2);
 };
 export const throwAt = (f: Fighter) => { const m = moveOf(f)!; return m.s + m.a; };
