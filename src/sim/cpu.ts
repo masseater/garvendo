@@ -1,6 +1,6 @@
 import { CAST } from "./cast.ts";
 import { RULE, STAGE, U } from "../tuning.ts";
-import { IN, PHASE, S, type Fighter, type World } from "./types.ts";
+import { IN, PHASE, S, type Fighter, type Slot, type World } from "./types.ts";
 import { compose, isHeld, type Route } from "./route.ts";
 import { castOf, cloneWorld, moveOf, planted, step, superReady, tied, totalOf } from "./world.ts";
 
@@ -104,7 +104,7 @@ type Foe = Beat[] & { lead?: { mv: number; t: number } };
 export const evaluate = (belief: World, me: number, plan: Beat[], foes: Foe[], depth: number, blind: boolean, fear = 0.28): number => {
   let total = 0, worst = 1e9;
   for (const foe of foes) {
-    const w = cloneWorld(belief); if (blind) w.rules |= 1;
+    const w = cloneWorld(belief);
     w.stop = 0; w.freeze = 0;
     const h0 = w.p[me].hp, g0 = w.p[1 - me].hp, a = runner(plan), b = runner(foe), q = w.p[1 - me];
     if (foe.lead && q.st === S.FREE) { q.st = S.ATK; q.mv = foe.lead.mv; q.t = foe.lead.t; q.struck = 0; q.contact = 0; b.i = 1; }
@@ -132,6 +132,7 @@ const slack = (o: Fighter, n: number) => { const m = moveOf(o); return o.y > 0 ?
 const later = (r: Rand, plan: Beat[], n = [0, 0, 0, 5, 10, 16][r() % 6]): Beat[] => { return n ? [{ dir: [5, 6, 1, 6][r() % 4], btn: 0, n, link: false }, ...plan] : plan; };
 const LEAD: Record<string, string> = { jab: "5A", lowjab: "2A", poke: "5B", sweep: "2B", over: "6B", throw: "T", c5: "5C", c6: "6C", c4: "4C", lash: "6E", whirl: "4T" };
 const SNARE: Beat[] = [{ dir: 1, btn: 0, n: 90, link: false, snare: true }, { dir: 5, btn: IN.E, n: 4, link: false }, { dir: 1, btn: 0, n: 24, link: false }];
+const CHAIN: Slot[] = ["SP", "5E", "6E", "4E", "2E", "jE", "4T"];
 type Script = { keys: number[]; i: number };
 const juggler = (me: number, roll: Rand, style: Style) => {
   let script: Script | null = null, hunt: Generator<undefined, Route> | null = null, wait = 0, counted = 0; const cap = style.only ? 0 : (style.combo ?? 16), guard = (w: World) => (w.p[me].x > w.p[1 - me].x ? IN.L : IN.R) | IN.D;
@@ -142,8 +143,8 @@ const juggler = (me: number, roll: Rand, style: Style) => {
     if (wait > 0) { for (let i = wait > 1 ? 120 : 1e9; i > 0 && hunt; i--) { const got = hunt.next(); if (got.done) settle(got.value); } wait--; return 0; }
     if (script) { counted = f.combo; if (script.i < script.keys.length) return script.keys[script.i++]; script = null; return null; }
     if (f.combo >= cap || f.combo <= counted || w.stop < 3) return null;
-    counted = f.combo; wait = Math.min(w.stop - 1, 7); const b = cloneWorld(w); if (style.blind) b.rules |= 1; for (let i = 0; i < wait; i++) if (me === 0) step(b, 0, guard(b)); else step(b, guard(b), 0);
-    hunt = compose(b, me, roll, cap, style.ban?.includes("sup") ? ["SP"] : []); wait--; return 0;
+    counted = f.combo; wait = Math.min(w.stop - 1, 7); const b = cloneWorld(w); for (let i = 0; i < wait; i++) if (me === 0) step(b, 0, guard(b)); else step(b, guard(b), 0);
+    hunt = compose(b, me, roll, cap, style.blind ? CHAIN : style.ban?.includes("sup") ? ["SP"] : []); wait--; return 0;
   };
 };
 export type Cpu = { next: (w: World) => number; last: () => string };
@@ -198,7 +199,7 @@ export const createCpu = (me: number, seed: number, style: Style): Cpu => {
         if (left > -om.a && Math.abs(w.p[0].x - w.p[1].x) / U < om.box[1] + 70 + Math.max(0, dash)) { warned = born; if (pct() < (style.reflex ?? 0)) { name = om.level === "over" ? "guard" : "low"; tried = ""; run = runner(planOf(f.ch, name)); think = Math.max(6, left + om.a + 5); } }
       }
       if (ready && w.stop === 0 && (run.done || (think <= 0 && IDLE.has(name)))) { const worth = w.p[me].hp - w.p[1 - me].hp; if (style.learn && tried) for (const k of Object.keys(memory)) if (k !== tried) memory[k] *= 0.985; if (style.learn && tried) memory[tried] = (memory[tried] ?? 0) * 0.72 + Math.max(-90, Math.min(90, worth - mark)) * 0.28; name = choose(w); mark = worth; tried = name; run = runner(planOf(f.ch, name)); think = style.think + (r() % 5); }
-      return play(run, f, w.stop > 0 || w.freeze > 0, w.p[1 - me], !style.ban?.includes("sup") && superReady(w, f));
+      return play(run, f, w.stop > 0 || w.freeze > 0, w.p[1 - me], !style.blind && !style.ban?.includes("sup") && superReady(w, f));
     },
   };
 };

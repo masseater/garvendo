@@ -30,7 +30,7 @@ export const attempt = (r: Route, slot: Slot, lead: string, foe: (w: World) => n
 };
 const DECK = "5E+2C 4T jjA 6E 2C 5C 5E+5A 5B jjB 5A 5E+6B 5E+5B 4E+5B c6E 6B 4E+5C 4C 4E+2B 5E+2A 2A 4E+6E 4E+2C 4E+6B 6C 2B 2E+5B 2E+2C 5E+6E c2C c5B 5E+5C JjA JjB SP".split(" ").map((s): [string, Slot] => [s.slice(0, -2), s.slice(-2) as Slot]);
 export function* compose(w: World, me: number, roll: () => number, cap: number, ban: Slot[] = []): Generator<undefined, Route> {
-  const deck = DECK.filter(([, s]) => !ban.includes(s) && roll() % 100 < 62), foe = (x: World) => (x.p[me].x > x.p[1 - me].x ? IN.L : IN.R) | IN.D, alive = (x: World) => isHeld(x.p[1 - me]), worth = (r: Route) => r.dmg + r.hits * 6 + new Set(r.path).size * 5;
+  const deck = DECK.filter(([lead, s]) => !ban.includes(s) && !ban.includes(lead.slice(0, 2) as Slot) && roll() % 100 < 62), foe = (x: World) => (x.p[me].x > x.p[1 - me].x ? IN.L : IN.R) | IN.D, alive = (x: World) => isHeld(x.p[1 - me]), worth = (r: Route) => r.dmg + r.hits * 6 + new Set(r.path).size * 5;
   let beam = [rootOf(w, me)], best = beam[0];
   while (beam.length) {
     const next = new Map<string, Route>();

@@ -1,5 +1,5 @@
 import { CAST, slotIndex, type Cast } from "./cast.ts";
-import { ROPE, RULE, STAGE, U } from "../tuning.ts";
+import { ROPE, RULE, STAGE, SPINS, U } from "../tuning.ts";
 import { IN, PHASE, S, type Box, type Event, type Fighter, type Move, type Slot, type Via, type World } from "./types.ts";
 
 export const idiv = (a: number, b: number) => Math.trunc(a / b);
@@ -365,13 +365,14 @@ const apply = (w: World, c: Contact) => {
   emit(w, "hit", c.by, c.x, c.y, dir, wt, c.via, note);
 };
 const COS = [1000, 981, 924, 831, 707, 556, 383, 195, 0, -195, -383, -556, -707, -831, -924, -981];
-export const turnAt = (k: number) => Math.min(80, idiv(k * k * 80, RULE.spin * RULE.spin));
+export const turnAt = (k: number, ch: number) => { const { t, turn } = SPINS[ch]; return Math.min(turn * 8, idiv(k * k * turn * 8, t * t)); };
 export const cos32 = (n: number) => { const v = ((n % 32) + 32) % 32; return v < 16 ? COS[v] : -COS[v - 16]; };
-export const spinRadius = (k: number) => RULE.spinR[0] + idiv((RULE.spinR[1] - RULE.spinR[0]) * Math.min(k, 26), 26);
+const cos256 = (n: number) => idiv(cos32(n >> 3) * (8 - (n & 7)) + cos32((n >> 3) + 1) * (n & 7), 8);
+export const spinRadius = (k: number, ch: number) => { const { t, r } = SPINS[ch], q = t >> 1; return r[0] + idiv((r[1] - r[0]) * Math.min(k, q), q); };
 const whirl = (w: World, i: number, k: number) => {
   const f = w.p[i], o = w.p[1 - i], m = moveOf(f)!;
-  o.drag = 0; o.x = clamp(f.x + f.face * idiv(cos32(turnAt(k)) * spinRadius(k) * U, 1000), STAGE.left, STAGE.right); o.y = idiv(Math.min(k, 20) * 34 * U, 20);
-  if (k < RULE.spin) return;
+  const n = turnAt(k, f.ch), r = spinRadius(k, f.ch); o.drag = 0; o.x = clamp(f.x + f.face * idiv(cos256(n) * r * U, 1000), STAGE.left, STAGE.right); o.y = idiv(Math.min(k, 20) * 34 * U, 20) + (SPINS[f.ch].over ? idiv(Math.max(0, cos256(n - 64)) * r * U, 1000) : 0);
+  if (k < SPINS[f.ch].t) return;
   const dir = -f.face; f.combo++; f.tugs++;
   const dmg = Math.max(1, idiv(m.dmg * RULE.scale[Math.min(f.combo - 1, RULE.scale.length - 1)], 100)); o.hp = Math.max(0, o.hp - dmg); f.comboDmg += dmg; setState(o, S.AIRHIT); o.launched = Math.max(2, o.launched); o.y = Math.max(o.y, 60 * U); o.vy = 1000; o.vx = dir * 2500; o.face = -dir; o.stun = 99; f.grab = 0; f.face = dir;
   w.stop = 8; emit(w, "hit", i, o.x, 90 * U, dir, 3, "rope", "鎖で振り回された");

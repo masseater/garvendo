@@ -29,6 +29,11 @@ export const solve = (f: Frame, p: Pose, ground = false): Joints => {
   const tip: V = [haN[0] + Math.cos(w) * len, haN[1] + Math.sin(w) * len], bl = lerp(150, 60, Math.min(1, Math.max(0, (len - 50) / 110))), butt: V = [haN[0] - Math.cos(w) * bl, haN[1] - Math.sin(w) * bl];
   return { pelvis, mid, chest, neck, head, hang, lean: cl, shN, shF, elN, elF, haN, haF, hipN, hipF, knN, knF, anN, anF, w, tip, butt, e: p[X.e] };
 };
+export const pivot = (f: Frame, p: Pose, deg: number) => {
+  const L = (f.thigh + f.shin) / 100, c = Math.cos(deg * RAD), s = Math.sin(deg * RAD), hy = 96 - 2 / L + p[X.py];
+  const turn = (ix: number, iy: number, ox: number, oy: number) => { if (p[ix] === ON) return; const x = p[ix] - ox, y = p[iy] - oy; p[ix] = ox + x * c + y * s; p[iy] = oy - x * s + y * c; };
+  turn(X.nhx, X.nhy, 0, 0); turn(X.fhx, X.fhy, 0, 0); turn(X.nfx, X.nfy, p[X.px], hy); turn(X.ffx, X.ffy, p[X.px], hy); p[X.lean] += deg;
+};
 export class Chain {
   p: [number, number][]; q: [number, number][]; n: number; seg: number; drag: number; weight: number; stiff: number;
   constructor(n: number, seg: number, drag = 0.9, weight = 0.5, stiff = 0.1) { this.n = n; this.seg = seg; this.drag = drag; this.weight = weight; this.stiff = stiff; this.p = Array.from({ length: n }, () => [0, 0]); this.q = Array.from({ length: n }, () => [0, 0]); }
