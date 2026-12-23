@@ -33,7 +33,7 @@ export const strike = (m: Move, a: Act, b: Pose, time: number, limb: Limb, o: { 
     if (!up) { const gap = K[ix] - b[ix], go = h.step ? h.step.includes(ix === X.nfx ? "n" : "f") : ix === X.ffx ? gap > 8 || gap < -20 : gap > 20; return { x: go && t >= B - 2.6 * q && t < end + m.r * 0.42 ? K[ix] : b[ix], y: 0, free: false, due }; }
     const e = E(limb === name || limb === "knN" ? KICK : TREAD), at = (p: Pose): P3 => [p[ix], p[iy], p[iz]], w = at(a.W); let p: P3 = at(b); p = p.map((v, i) => v + (w[i] - v) * e[0]) as P3; p = limb === name && h.foot ? arc(p, at(K), e[1], h.foot) : (p.map((v, i) => v + (at(K)[i] - v) * e[1]) as P3); if (last) p = arc(p, at(a.K2!), last); if (flip) p = arc(p, at(a.C!), flip); p = p.map((v, i) => v + (at(F)[i] - v) * e[2]) as P3; p = p.map((v, i) => v + (at(b)[i] - v) * e[3]) as P3; pose[iz] = p[2]; return { x: p[0], y: p[1], free: p[1] > 4, due };
   };
-  const n = foot(X.nfx, X.nfy, X.nfz, "anN"), f = foot(X.ffx, X.ffy, X.ffz, "anF"); return { pose, n, f, hot: t < B ? 0 : t < s ? soft(span(t, B - 1, s - 0.5)) : 1 - soft(span(t, end + 1, end + m.r * 0.5)), bite: t <= s ? soft(span(t, A, s - 1)) : 1 - soft(span(time, s, s + 2.5)) };
+  const n = foot(X.nfx, X.nfy, X.nfz, "anN"), f = foot(X.ffx, X.ffy, X.ffz, "anF"); return { pose, n, f, hot: t < B ? 0 : t < s ? soft(span(t, B - 1, s - 0.5)) : 1 - soft(span(t, end + 1, end + m.r * 0.5)), bite: t <= s ? soft(span(t, A, s - 1)) : 1 - soft(span(time, end, end + 2.5)) };
 };
 const slope = (a: number, b: number) => (a * b <= 0 ? 0 : (2 * a * b) / (a + b));
 export type Key = readonly [number, Pose];

@@ -10,6 +10,7 @@ const GIRTH = [1, 1.35, 0.86, 0.92], TEMPO = [1, 0.82, 1.28, 0.78], HEFT = [1, 0
 const zero = (): Pose => Array.from({ length: SIZE }, () => 0);
 type Spring = readonly [number, number, number, number];
 const SPRINGS: Spring[] = [[X.px, 2.3, 0.62, 0.3], [X.py, 2.9, 0.5, 0.34], [X.lean, 2.3, 0.4, 0.3], [X.bend, 2.7, 0.42, 0.34], [X.side, 2.1, 0.42, 0.3], [X.tw, 2.5, 0.44, 0.3], [X.hip, 2.5, 0.5, 0.2], [X.hd, 3, 0.36, 0.4], [X.hy, 2.8, 0.42, 0.3], [X.nhx, 3.1, 0.4, 0.22], [X.nhy, 3.1, 0.38, 0.22], [X.fhx, 2.8, 0.4, 0.3], [X.fhy, 2.8, 0.38, 0.3], [X.w, 3.4, 0.24, 0.24]];
+const HANDY = new Set<number>([X.nhx, X.nhy, X.fhx, X.fhy, X.w]);
 const KICK: Record<Zone, readonly (readonly [number, number])[]> = {
   head: [[X.hd, 9], [X.lean, -4], [X.bend, -4.5], [X.px, -1.6], [X.nhy, 6], [X.fhy, 8], [X.nhx, 4], [X.fhx, 5]], gut: [[X.bend, 7], [X.px, -3.2], [X.lean, 2], [X.hd, -7], [X.nhx, 8], [X.fhx, 9], [X.py, 0.8]],
   leg: [[X.py, -2.6], [X.lean, 4], [X.hd, 4], [X.nhy, 7], [X.fhy, 9], [X.px, -1]], yank: [[X.px, 3], [X.lean, 5], [X.hd, 8], [X.nhx, 9], [X.fhx, -8]], slam: [[X.py, -3], [X.bend, 5], [X.hd, -8], [X.nhy, 8], [X.fhy, 9]],
@@ -37,9 +38,9 @@ export class Flesh {
     if (!g.hold) {
       const a = aim.loose, F = this.rate; for (const [c, v] of this.bolt) F[c] += v; this.bolt = []; F[X.lean] -= ax * 0.5 * a; F[X.bend] += ay * 0.3 * a; F[X.py] -= Math.max(0, ay) * 0.34 * a; F[X.hd] -= (ax * 0.5 + ay * 0.5) * a - clamp(vl, -8, 8) * 0.32 * a; F[X.nhx] -= ax * 0.8 * a; F[X.fhx] -= ax * 0.8 * a; F[X.nhy] -= ay * 0.7 * a; F[X.fhy] -= ay * 0.8 * a; F[X.w] -= (ax * 0.5 + ay * 0.5) * a;
       const n = this.feet.landed; if (n) { F[X.py] -= n * TREADS[this.ch].bob; F[X.bend] += n * TREADS[this.ch].bob * 0.8; F[X.hd] -= n * TREADS[this.ch].bob * 0.7; }
-      for (const [c, hz, z, g] of SPRINGS) { const w = (Math.PI * 2 * hz * TEMPO[this.ch]) / 60, v = this.last![c] - (this.past ?? this.last!)[c]; F[c] -= w * w * this.sway[c] + 2 * z * w * F[c] + clamp(v - this.pace[c], -30, 30) * g; this.pace[c] = v; this.sway[c] += F[c]; }
+      for (const [c, hz, z, g] of SPRINGS) { const w = (Math.PI * 2 * hz * TEMPO[this.ch]) / 60, v = this.last![c] - (this.past ?? this.last!)[c]; F[c] -= w * w * this.sway[c] + 2 * z * w * F[c] + clamp(v - this.pace[c], -30, 30) * g; this.pace[c] = v; const keep = 1 - aim.bite * (HANDY.has(c) ? 1 : 0.65); F[c] *= keep; this.sway[c] = (this.sway[c] + F[c]) * keep; }
     }
-    const still = 1 - aim.bite; for (const [c] of SPRINGS) p[c] += this.sway[c] * (c === X.nhx || c === X.nhy || c === X.fhx || c === X.fhy || c === X.w ? still : 0.35 + 0.65 * still);
+    for (const [c] of SPRINGS) p[c] += this.sway[c];
     if (this.rise || this.hop) { if (!g.hold) { this.hop += this.rise; this.rise -= 0.95; if (this.hop <= 0) { this.hop = 0; this.rise = this.rise < -1.6 ? -this.rise * 0.34 : 0; } } p[X.py] += this.hop / k; }
     const limpNow = aim.limp > 0; let ground: Ground | undefined, sway = 0, roll = 0; if (!limpNow) {
       if (!this.feet.on) this.feet.place(g.root[0], g.face, aim.n, aim.f); if (!g.hold) this.feet.step(g.root[0], g.face, aim.n, aim.f, { v: g.speed, walk: aim.walk, run: aim.run, skid: aim.skid, tol: L * 0.07, quick: aim.key === "idle" ? 1.15 : 0.9 });

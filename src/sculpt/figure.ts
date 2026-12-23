@@ -1,5 +1,5 @@
-import { add, any, ball, cone, cut, egg, field, loft, mirror, mix, slab, smin, type Field, type P3, type Sdf } from "./sdf.ts";
-import { BUILD, FORE, SHIN, THIGH, UPPER, along, rest, rigOf, type Build, type Rest, type Rig } from "./rest.ts";
+import { add, any, cone, cut, egg, field, loft, mirror, mix, slab, smin, type Field, type P3, type Sdf } from "./sdf.ts";
+import { BUILD, SHIN, THIGH, UPPER, along, rest, rigOf, type Build, type Rest, type Rig } from "./rest.ts";
 export type Bulk = { arm: number; leg: number; calf?: number; torso: number; wide?: number; neck: number; delt?: number };
 const THIGH_ROWS = [[0, 10.4, 11.6, 11.2, 11.6, 12, 11, 9.6, 10], [0.15, 11.8, 12.3, 11.3, 11, 11, 11.4, 10.9, 11.4], [0.35, 12.3, 12, 10.6, 10, 10.2, 10.8, 10.3, 11.4], [0.55, 11.2, 11, 9.6, 9, 9.7, 9.4, 8.8, 10.2], [0.75, 9, 9.2, 8.3, 7.8, 8.2, 7.8, 7.6, 9.4], [0.9, 7.7, 7.6, 7.2, 6.8, 6.8, 6.8, 7.2, 8.4], [1, 7.4, 7, 6.8, 6.4, 6.2, 6.4, 7, 7.4]];
 const SHIN_ROWS = [[0, 7.4, 7, 6.8, 6.4, 6.2, 6.4, 7, 7.4], [0.1, 6.6, 6.6, 6.6, 6.8, 6.6, 6.6, 6.8, 6.6], [0.3, 5.4, 6.2, 7, 8.2, 9, 8.4, 7.2, 5.6], [0.45, 5, 5.8, 6.4, 7.6, 8.6, 8.4, 6.8, 5.2], [0.65, 4.4, 4.9, 5, 5.6, 6.4, 6.2, 5, 4.5], [0.85, 4, 4.1, 3.9, 4, 4.6, 4.3, 4, 4], [1, 4.4, 4.3, 4.4, 4.3, 5, 4.4, 4.6, 4.4]];
@@ -16,14 +16,6 @@ export const figure = (ch: number, q: Bulk, torsoRows: readonly (readonly number
   return { b, r, q, rig: rigOf(b, thick), thigh, shin, leg, upper, fore, arm, torso, neck, both: two, hull };
 };
 export const solid = (f: Figure, s: Sdf, lo: P3, hi: P3, res = 1.1): Field => { void f; return field(s, lo, hi, res); };
-export const frame = (r: Rest) => { const y = FORE, x0: P3 = [1, 0, 0], k = x0[0] * y[0], x: P3 = [x0[0] - y[0] * k, x0[1] - y[1] * k, x0[2] - y[2] * k], l = Math.hypot(...x), X: P3 = [x[0] / l, x[1] / l, x[2] / l], Z: P3 = [X[1] * y[2] - X[2] * y[1], X[2] * y[0] - X[0] * y[2], X[0] * y[1] - X[1] * y[0]]; void r; return { X, Y: y, Z: Z[2] < 0 ? ([-Z[0], -Z[1], -Z[2]] as P3) : Z }; };
-export const fist = (f: Figure, k = f.b.hand, loose = 0): { palm: Sdf; fingers: Sdf[]; thumb: Sdf; all: Sdf; at: (x: number, y: number, z: number) => P3 } => {
-  const { X, Y, Z } = frame(f.r), o = f.r.ha, at = (x: number, y: number, z: number): P3 => [0, 1, 2].map((c) => o[c] + (X[c] * x + Y[c] * y + Z[c] * z) * k) as unknown as P3, c = (p: number[], q: number[], a: number, b: number) => cone(at(p[0], p[1], p[2]), at(q[0], q[1], q[2]), a * k, b * k);
-  const palm = any(1.6 * k, c([0.2, -1, 0.1], [0, 2.4, 0.2], 2.9, 3.1), c([2.6, 3, 0.4], [3.6, 8.2, 1.4], 2.1, 1.75), c([0.8, 3, 0.7], [1.2, 8.8, 1.9], 2.2, 1.85), c([-1, 3, 0.6], [-1.2, 8.5, 1.7], 2.1, 1.75), c([-2.4, 3, 0.2], [-3.4, 7.7, 1], 1.9, 1.6), c([1.4, 3, -1.2], [2.6, 5.6, -2], 2.2, 1.9), c([-2.4, 2.8, -0.8], [-2.8, 6, -1.4], 1.9, 1.7));
-  const FING = [[3.7, 8.3, 1.55, 1.38], [1.25, 8.9, 1.62, 1.42], [-1.2, 8.6, 1.56, 1.36], [-3.45, 7.8, 1.38, 1.18]], fingers = FING.map(([x, y, a, e], i) => { const j = loose * (1 + i * 0.12), l = [1, 1.06, 1, 0.82][i]; const k0 = [x, y, 1.7 - i * 0.12], k1 = [x + 0.15, y + 2.6 * l + j * 1.4, -1.9 * l + j * 0.6], k2 = [x + 0.1, y - 0.6 * l + j * 2.2, -4.6 * l + j * 0.2], k3 = [x, y - 2.6 * l + j * 2.4, -3.1 * l - j * 1.8]; return any(0.5 * k, ball(at(k0[0], k0[1], k0[2]), a * 1.08 * k), c(k0, k1, a, a * 0.95), ball(at(k1[0], k1[1], k1[2]), a * 1.0 * k), c(k1, k2, a * 0.94, e), c(k2, k3, e, e * 0.86)); });
-  const thumb = any(0.8 * k, c([2.4, 1.4, -0.6], [5, 4.6, -1.4], 2.1, 1.7), c([5, 4.6, -1.4], [5.1, 8.2, -3.2], 1.6, 1.42), c([5.1, 8.2, -3.2], [2.8, 9.4, -5.2], 1.42, 1.15));
-  return { palm, fingers, thumb, at, all: any(0.55 * k, any(1 * k, palm, fingers[0]), fingers[1], fingers[2], fingers[3], thumb) };
-};
 export const shoe = (f: Figure, k = f.b.foot): { upper: Sdf; sole: Sdf } => {
   const a = f.r.an, z = a[2], o: P3 = [a[0], 0, z], p = (x: number, y: number, d: number): P3 => [o[0] + x * k, y * k, o[2] + d * k];
   return { upper: any(2.4 * k, cone(p(-0.5, 13, 0), p(-0.8, 6, 0), 4.6 * k, 4.6 * k), egg(p(-3.4, 4.8, 0), [4.4 * k, 4.6 * k, 4 * k]), egg(p(5, 5.6, 0.1), [8.4 * k, 4.8 * k, 4.2 * k], [0, 0, -16]), egg(p(12, 3.6, 0.7), [7 * k, 3.3 * k, 4.7 * k], [0, 0, -4]), egg(p(15.6, 3, 0.2), [3.8 * k, 2.6 * k, 3.7 * k])), sole: any(1 * k, slab(p(-2.6, 0.9, 0), [5.6 * k, 1 * k, 3.9 * k], 0.9 * k), egg(p(11.5, 0.8, 0.7), [8.6 * k, 1.1 * k, 5 * k]), slab(p(5, 0.9, 0.2), [7 * k, 0.9 * k, 3.5 * k], 0.8 * k)) };

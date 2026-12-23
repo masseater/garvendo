@@ -1,7 +1,8 @@
 import { any, ball, both, clamp, cone, curve, cut, egg, fbm, field, grow, near, noise, ring, shell, slab, smax, smin, spline, step, sub, add, unit, type Field, type P3, type Sdf } from "./sdf.ts";
-import { B, along, type Bind, type Weigh } from "./rest.ts";
+import { B, along, mixed, type Weigh } from "./rest.ts";
 import { carve, finish, soup, strand, twin, type C3, type Paint, type Part, type Soup } from "./mesh.ts";
-import { figure, fist, type Bulk, type Figure } from "./figure.ts";
+import { figure, type Bulk, type Figure } from "./figure.ts";
+import { digitsOf, palmOf } from "./hand.ts";
 import { headOf, hex, lerp, tint, type Head, type Looks } from "./head.ts";
 import { locks } from "./garb.ts";
 import { drape, sew, type Cloth, type Node, type Sew } from "./drape.ts";
@@ -9,7 +10,7 @@ export type Body = { soup: Soup; nodes: Node[] };
 export const flip = (p: P3): P3 => [p[0], p[1], -p[2]];
 export const grime = (base: C3, dirt: C3, k = 0.5, f = 0.07, low = 34): Paint => (x, y, z) => lerp(base, dirt, (Math.max(0, fbm(x * f, y * f, z * f + 9) * 1.5 + 0.12) + Math.max(0, (low - y) / 60)) * k);
 export const plain = (c: C3): Paint => () => c;
-export const mixed = (a: Bind, b: Bind, t: number): Bind => { if (t <= 0) return a; if (t >= 1) return b; const m = new Map<number, number>(); for (const [k, w] of a) m.set(k, (m.get(k) ?? 0) + w * (1 - t)); for (const [k, w] of b) m.set(k, (m.get(k) ?? 0) + w * t); const q = [...m].sort((p, s) => s[1] - p[1]).slice(0, 4), n = q.reduce((s, v) => s + v[1], 0); return q.map(([k, w]) => [k, w / n] as const); };
+export { mixed };
 export const boxOf = (pts: readonly P3[], m: number): { lo: P3; hi: P3 } => ({ lo: [0, 1, 2].map((c) => Math.min(...pts.map((p) => p[c])) - m) as unknown as P3, hi: [0, 1, 2].map((c) => Math.max(...pts.map((p) => p[c])) + m) as unknown as P3 });
 export const only = (b: number): Weigh => () => [[b, 1]];
 type Mark = { pts: readonly (readonly [number, number])[]; w: number; k: number };
@@ -54,7 +55,11 @@ export const flesh = (f: Figure, q: Tone): Paint => {
 export const scarred = (s: Sdf, scars: readonly (readonly P3[])[], w = 0.7, k = 0.35): Sdf => { const S = scars.map((p) => near(p)); return (x, y, z) => { let d = s(x, y, z); if (Math.abs(d) < 2) for (const l of S) { const g = l(x, y, z) / w; if (g < 3.4) d += k * Math.exp(-g * g) - k * 0.7 * Math.exp(-((g - 1.7) ** 2) * 1.5) + (g < 1 ? 0.12 * Math.sin((x + y + z) * 3) * (1 - g) : 0); } return d; }; };
 export type Kit = { s: Soup; notes: Node[]; f: Figure; h: Head; put: (...p: Part[]) => void; pair: (...p: Part[]) => void; done: () => Body };
 export const kit = (ch: number, bulk: Bulk, looks: Looks, rows?: readonly (readonly number[])[], thick = 1): Kit => { const s = soup(), notes: Node[] = [], put = (...p: Part[]) => { for (const q of p) carve(s, q); }; return { s, notes, f: figure(ch, bulk, rows, thick), h: headOf(ch, looks), put, pair: (...p) => { for (const q of p) put(...twin(q)); }, done: () => { finish(s); return { soup: s, nodes: notes }; } }; };
-export const hands = (k: Kit, mat: number, paint: Paint, o: Partial<Part> & { grown?: number; loose?: number } = {}): Part => { const F = fist(k.f, k.f.b.hand, o.loose), tip = along(k.f.r.ha, unit(sub(k.f.r.ha, k.f.r.el)), 6 * k.f.b.hand); return { sdf: o.grown ? grow(F.all, o.grown) : F.all, ...boxOf([k.f.r.ha, tip], 10.5 * k.f.b.hand), res: 0.44, mat, paint, weigh: (x, y, z) => { const a = k.f.rig.arm(x, y, z), d = (x - k.f.r.ha[0]) * 0.62 + (y - k.f.r.ha[1]) * -0.72 + (z - k.f.r.ha[2]) * 0.31; return mixed(a, [[B.GN, 1]], step(-2, 2.5, d)); }, rub: 0.25, ...o }; };
+export const hands = (k: Kit, mat: number, paint: Paint, o: Partial<Part> & { grown?: number; nail?: C3; fat?: number } = {}): Part[] => {
+  const { grown = 0, nail, fat = 1, ...more } = o, { b, r } = k.f, H = b.hand, palm = palmOf(b, fat), base = { mat, paint, rub: 0.25, ...more }, res = (more.res ?? 0.42) as number;
+  const fingers = digitsOf(b, fat).flatMap((d): Part[] => [{ ...base, sdf: grow(d.sdf, grown), ...boxOf(d.pts, 2.6 * H), res: res * 0.86, weigh: d.weigh, ...(nail ? { paint: (x, y, z, a, c, e) => { const s = paint(x, y, z, a, c, e), q = d.nail(x, y, z); return q > 0.25 ? s : lerp(s, q > -0.12 * H ? tint(s, 0.5) : nail, step(0.25, 0.02, q)); }, gloss: (x, y, z) => (d.nail(x, y, z) < 0 ? 0.85 : 0.5) } : {}) }, ...d.knobs.map((q): Part => ({ ...base, sdf: ball(q.p, q.r + grown - 0.12 * H), ...boxOf([q.p], q.r + 1), res: 0.55, weigh: () => d.weigh(...q.p) }))]);
+  return [{ ...base, sdf: grow(palm.sdf, grown), ...boxOf([palm.at(0, -1, 0), palm.at(0, 9, 0)], 7.4 * H), res, weigh: (x, y, z) => { const d = (x - r.ha[0]) * 0.62 + (y - r.ha[1]) * -0.72 + (z - r.ha[2]) * 0.31; return mixed(k.f.rig.arm(x, y, z), [[B.GN, 1]], step(-2, 2.5, d)); } }, ...fingers];
+};
 export const strap = (base: Sdf, pts: readonly P3[], w: number, t: number, mat: number, paint: Paint, weigh: Weigh, o: Partial<Part> = {}): Part => { const L = near(pts); return { sdf: (x, y, z) => { const e = L(x, y, z) - w; if (e > 4) return e; return smax(Math.abs(base(x, y, z) - t * 0.55) - t * 0.55, e, 0.45); }, ...boxOf(pts, w + 4), res: 0.55, mat, paint, weigh, seam: (x, y, z) => Math.max(0, w - L(x, y, z)), rub: 0.7, ...o }; };
 export const girdle = (base: Sdf, f: Figure, y0: number, y1: number, t: number, mat: number, paint: Paint, weigh: Weigh, o: Partial<Part> = {}): Part => { const m = (y0 + y1) / 2, h = (y1 - y0) / 2, wx = 34, wz = f.b.sw + 14; return { sdf: (x, y, z) => { const e = Math.abs(y - m) - h; if (e > 4) return e; return smax(Math.abs(base(x, y, z) - t * 0.55) - t * 0.55, e, 0.5); }, lo: [-wx, y0 - 2, -wz], hi: [wx, y1 + 2, wz], res: 0.6, mat, paint, weigh, seam: (_x, y) => Math.max(0, h - Math.abs(y - m)), rub: 0.7, ...o }; };
 export const wound = (f: Figure, a: P3, b: P3, r0: (t: number) => number, turns: number, w: number, paint: Paint, weigh: Weigh, mat = 6, o: Partial<Part> = {}): Part => {
