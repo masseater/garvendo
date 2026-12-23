@@ -14,7 +14,7 @@ export const apart = (a: Body, b: Body, side: number, dz: number): number => {
   return far;
 };
 export const sunk = (a: Body, b: Body, by: V): number => {
-  let deep = 0; const B = spots(b); for (const [px, py, pz, pr] of spots(a)) for (const [qx, qy, qz, qr] of B) deep = Math.max(deep, pr + qr - Math.hypot(qx + by[0] - px, qy + by[1] - py, qz - pz)); return deep;
+  let deep = 0; const B = spots(b); spots(a).forEach(([px, py, pz, pr], i) => { for (const [qx, qy, qz, qr] of B) deep = Math.max(deep, pr + (i > 6 ? 5 : 0) + qr - Math.hypot(qx + by[0] - px, qy + by[1] - py, qz - pz)); }); return deep;
 };
 export const lowest = (b: Body): number => Math.min(...spots(b).map(([, y, , r]) => y - r * 0.92));
 export const girthAt = (ch: number, joint: string): number => (joint === "neck" ? 8.6 : 13.6) * GIRTH[ch];

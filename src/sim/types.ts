@@ -17,6 +17,7 @@ export type Move = {
   level: Level;
   push: number;
   stop: number;
+  stops?: readonly number[];
   hits?: number;
   gap?: number;
   launch?: readonly [number, number];
@@ -26,6 +27,7 @@ export type Move = {
   inv?: readonly [number, number];
   airInv?: readonly [number, number];
   low?: boolean;
+  dive?: boolean;
   chain?: readonly Slot[];
   onlyHit?: readonly Slot[];
   root?: number;

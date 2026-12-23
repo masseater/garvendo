@@ -7,4 +7,5 @@ export const RULE = {
   scale: [100, 88, 75, 63, 52, 43, 35, 29, 24, 20, 17, 15, 13, 12, 11, 10], comboMax: 16, comboFrames: 540, juggleMax: 9, airHits: 4, reins: 2, sink: 5, slam: 1500, superFloor: 55, finale: 16,
   counterPull: 12, failPull: 7, down: 26, rise: 18, wakeThrowInv: 7, techWindow: 10, blockRunLimit: 95, entrance: 132, intro: 100, ko: 170, setLife: 420, room: 22, lying: 46, crash: 1100, crashDmg: 34,
 };
+export const HOISTS = [{ peak: 18, slam: 24 }, { peak: 24, slam: 32 }, { peak: 15, slam: 20 }, { peak: 18, slam: 24 }] as const;
 export const SPINS = [{ t: 44, turn: 48, r: [90, 285], over: false }, { t: 54, turn: 80, r: [90, 240], over: false }, { t: 32, turn: 48, r: [80, 205], over: false }, { t: 32, turn: 16, r: [96, 185], over: true }] as const;

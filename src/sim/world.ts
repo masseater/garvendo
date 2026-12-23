@@ -1,5 +1,5 @@
 import { CAST, slotIndex, type Cast } from "./cast.ts";
-import { ROPE, RULE, STAGE, SPINS, U } from "../tuning.ts";
+import { HOISTS, ROPE, RULE, STAGE, SPINS, U } from "../tuning.ts";
 import { IN, PHASE, S, type Box, type Event, type Fighter, type Move, type Slot, type Via, type World } from "./types.ts";
 
 export const idiv = (a: number, b: number) => Math.trunc(a / b);
@@ -200,7 +200,7 @@ const advance = (w: World, i: number, inp: number) => {
       upgrade(w, i);
       if (moveOf(f) !== m) break;
       f.vx = f.contact && !m.hop ? idiv(f.vx * 80, 100) : idiv(f.vx * 86, 100);
-      if (m.go && !(f.contact && !m.hits)) for (const [a, b, v] of m.go) if (f.t >= a && f.t <= b) f.vx = f.face * v;
+      if (m.go && (!f.contact || m.hits || (m.dive && f.contact === 2))) for (const [a, b, v] of m.go) if (f.t >= a && f.t <= b) f.vx = f.face * v;
       if (m.hop && f.t === m.hop[0]) { f.vy = m.hop[1]; f.y = 1; f.vx = f.face * m.hop[2]; if (m.special === "ride") swing(w, i); }
       if (m.hop && f.y > 0) f.vx = f.face * m.hop[2];
       if (m.inv && f.t >= m.inv[0] && f.t <= m.inv[1]) f.inv = Math.max(f.inv, 1);
@@ -216,7 +216,7 @@ const advance = (w: World, i: number, inp: number) => {
         if (s && !(s.endsWith("E") && o.launched >= RULE.juggleMax) && (m.chain.includes(s) || (s === "SP" && m.chain.length > 0))) { begin(w, i, s); break; }
       }
       if (f.contact === 2 && !m.chain && m.dmg > 0 && m.slot.endsWith("C") && m.level !== "throw" && wants(w, f) === "SP") { begin(w, i, "SP"); break; }
-      if (f.t > totalOf(m) && f.y === 0) free(f);
+      if (f.t > totalOf(m) + (m.level === "throw" && m.slot !== "4T" && f.contact ? HOISTS[o.ch].slam - HOISTS[2].slam : 0) && f.y === 0) free(f);
       break;
     }
     case S.BLOCK:
@@ -311,7 +311,7 @@ const waves = (w: World) => {
 const apply = (w: World, c: Contact) => {
   const f = w.p[c.by], o = w.p[1 - c.by], m = c.m, n = m.hits ?? 1, last = f.struck + 1 >= n, wt = m.dmg >= 85 ? 3 : m.dmg >= 60 ? 2 : m.dmg >= 40 ? 1 : 0;
   const dir = o.x === f.x ? f.face : o.x > f.x ? 1 : -1;
-  f.struck++;
+  const beat = m.stops?.[f.struck] ?? m.stop; f.struck++;
   if (m.level === "throw") {
     const om = moveOf(o);
     if ((m.slot === "T" || m.slot === "4T") && (om?.slot === "T" || om?.slot === "4T") && o.st === S.ATK) { free(f); free(o); f.vx = -dir * 1200; o.vx = dir * 1200; f.stun = o.stun = 16; setState(f, S.BLOCK); setState(o, S.BLOCK); w.stop = 8; emit(w, "tech", c.by, idiv(f.x + o.x, 2), 110 * U); return; }
@@ -335,7 +335,7 @@ const apply = (w: World, c: Contact) => {
     if (m.pull) o.vx = -dir * Math.min(1100, idiv(m.pull * U * 14, 200));
     if (heavy) o.blockRun = 0;
     if (m.slot.endsWith("C") || m.slot === "SP") o.hp = Math.max(1, o.hp - Math.max(1, idiv(m.dmg * RULE.chip, 100)));
-    w.stop = Math.max(w.stop, m.stop - 1);
+    w.stop = Math.max(w.stop, beat - 1);
     emit(w, "block", c.by, c.x, c.y, dir, wt, c.via, low ? "low" : "high");
     return;
   }
@@ -365,7 +365,7 @@ const apply = (w: World, c: Contact) => {
   }
   o.face = -dir;
   if (m.pull) o.vx = -dir * Math.min(2200, idiv(m.pull * U * 14, 100));
-  w.stop = Math.max(w.stop, m.stop + (counter ? 3 : 0) + (m.slot === "SP" && last ? RULE.finale : 0));
+  w.stop = Math.max(w.stop, beat + (counter ? 3 : 0) + (m.slot === "SP" && last ? RULE.finale : 0));
   emit(w, "hit", c.by, c.x, c.y, dir, wt, c.via, note);
 };
 const COS = [1000, 981, 924, 831, 707, 556, 383, 195, 0, -195, -383, -556, -707, -831, -924, -981];
@@ -375,10 +375,10 @@ const cos256 = (n: number) => idiv(cos32(n >> 3) * (8 - (n & 7)) + cos32((n >> 3
 export const spinRadius = (k: number, ch: number) => { const { t, r } = SPINS[ch], q = t >> 1; return r[0] + idiv((r[1] - r[0]) * Math.min(k, q), q); };
 const whirl = (w: World, i: number, k: number) => {
   const f = w.p[i], o = w.p[1 - i], m = moveOf(f)!;
-  const n = turnAt(k, f.ch), r = spinRadius(k, f.ch); o.drag = 0; o.x = clamp(f.x + f.face * idiv(cos256(n) * r * U, 1000), STAGE.left, STAGE.right); o.y = idiv(Math.min(k, 20) * 34 * U, 20) + (SPINS[f.ch].over ? idiv(Math.max(0, cos256(n - 64)) * r * U, 1000) : 0);
-  if (k < SPINS[f.ch].t) return;
+  const n = turnAt(k, f.ch), r = spinRadius(k, f.ch), { t, over } = SPINS[f.ch], rise = over ? 6 : Math.min(6, t - k); o.drag = 0; o.vy = 0; o.x = clamp(f.x + f.face * idiv(cos256(n) * r * U, 1000), STAGE.left, STAGE.right); o.y = idiv(Math.min(k, 20) * rise * 34 * U, 120) + (over ? idiv(Math.max(0, cos256(n - 64)) * r * U, 1000) : 0);
+  if (k < t) return;
   const dir = -f.face; f.combo++; f.tugs++;
-  const dmg = Math.max(1, idiv(m.dmg * RULE.scale[Math.min(f.combo - 1, RULE.scale.length - 1)], 100)); o.hp = Math.max(0, o.hp - dmg); f.comboDmg += dmg; setState(o, S.AIRHIT); o.launched = Math.max(2, o.launched); o.y = Math.max(o.y, 60 * U); o.vy = 1000; o.vx = dir * 2500; o.face = -dir; o.stun = 99; f.grab = 0; f.face = dir;
+  const dmg = Math.max(1, idiv(m.dmg * RULE.scale[Math.min(f.combo - 1, RULE.scale.length - 1)], 100)); o.hp = Math.max(0, o.hp - dmg); f.comboDmg += dmg; setState(o, S.AIRHIT); o.launched = Math.max(2, o.launched); o.y = Math.max(o.y, over ? 60 * U : 1); o.vy = over ? 1000 : 600; o.vx = dir * 2500; o.face = -dir; o.stun = 99; f.grab = 0; f.face = dir;
   w.stop = 8; emit(w, "hit", i, o.x, 90 * U, dir, 3, "rope", "鎖で振り回された");
 };
 const thrown = (w: World, i: number) => {
@@ -392,7 +392,7 @@ const thrown = (w: World, i: number) => {
   if ((m.slot === "T" || m.slot === "4T") && k <= RULE.techWindow && o.bA < RULE.together && o.bB < RULE.together) {
     free(f); free(o); f.stun = o.stun = 18; setState(f, S.BLOCK); setState(o, S.BLOCK); f.vx = -f.face * 1100; o.vx = f.face * 1100; o.bA = o.bB = 99; emit(w, "tech", 1 - i, idiv(f.x + o.x, 2), 110 * U); return;
   }
-  if (k === 20) {
+  if (k === HOISTS[o.ch].slam) {
     o.hp = Math.max(0, o.hp - m.dmg); f.combo = 1; f.comboDmg = m.dmg; f.comboT = 0; setState(o, S.AIRHIT); o.launched = RULE.juggleMax; o.y = Math.max(o.y, 40 * U); o.vy = 700; o.vx = f.face * m.push * 2; o.stun = 99; f.grab = 0;
     w.stop = m.stop + (m.slot === "SP" ? RULE.finale >> 1 : 0); emit(w, "hit", i, o.x, 90 * U, f.face, 3, "body", m.slot === "T" ? "投げられた" : "掴み技");
   }
