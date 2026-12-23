@@ -55,7 +55,7 @@ float hgt(int L,vec2 u){
  if(L==1){ vec2 p=u*44.; float d=fract((p.x+p.y)*.5); return .8*sin(d*3.1416)+.24*abs(sin(p.y*3.1416*2.))+.3*fv(u*24.,vec2(24.)); }
  if(L==2){ vec2 q=u+.012*(vec2(vn(u*12.,vec2(12.)),vn(u*12.+5.,vec2(12.)))-.5),a=wo(q*30.,vec2(30.)),b=wo(q*6.,vec2(6.)); return .75*smoothstep(.0,.42,a.y-a.x)+.7*smoothstep(.0,.07,b.y-b.x+.05*vn(u*40.,vec2(40.)))+.3*fv(u*10.,vec2(10.)); }
  if(L==3){ float s=0.; s+=pow(vn(vec2(u.x*3.,u.y*170.),vec2(3.,170.)),9.)*1.5; s+=pow(vn(vec2((u.x+u.y)*4.,(u.x-u.y)*150.)+3.,vec2(4.,150.)),10.)*1.6; s+=pow(vn(vec2((u.x*2.+u.y)*3.,(u.y*2.-u.x)*90.)+9.,vec2(3.,90.)),11.)*1.8; float d=wo(u*7.,vec2(7.)).x; return .5-s*.6+.5*smoothstep(.0,.5,d)+.25*fv(u*16.,vec2(16.)); }
- if(L==4){ vec2 q=u+.03*(vec2(fv(u*7.,vec2(7.)),fv(u*7.+4.,vec2(7.)))-.5),a=wo(q*5.,vec2(5.)),b=wo(q*17.,vec2(17.)); return .55*smoothstep(.0,.11,a.y-a.x)+.25*smoothstep(.0,.14,b.y-b.x)*step(.45,vn(u*6.,vec2(6.)))+.5*fv(u*14.,vec2(14.))+.12*weave(u*90.,1.); }
+ if(L==4){ vec2 q=u+.03*(vec2(fv(u*7.,vec2(7.)),fv(u*7.+4.,vec2(7.)))-.5),a=wo(q*9.,vec2(9.)); return .2*smoothstep(.0,.2,a.y-a.x)*step(.5,vn(u*5.,vec2(5.)))+.6*fv(u*13.,vec2(13.))+.3*fv(u*vec2(40.,9.),vec2(40.,9.))+.42*weave(u*78.,.95); }
  if(L==5){ vec2 q=u+.006*(vec2(vn(u*vec2(10.,30.),vec2(10.,30.)),vn(u*vec2(30.,10.)+5.,vec2(30.,10.)))-.5); return .95*weave(q*22.,.84+.3*(vn(u*22.,vec2(22.))-.5))+.24*fv(u*vec2(44.),vec2(44.)); }
  if(L==6){ vec2 q=u+.004*(vec2(vn(u*vec2(8.,30.),vec2(8.,30.)),vn(u*vec2(30.,8.)+5.,vec2(30.,8.)))-.5); return .7*weave(q*40.,.66)+.35*fv(u*8.,vec2(8.)); }
  if(L==7){ return .6*fv(vec2(u.x*46.,u.y*3.),vec2(46.,3.))+.5*fv(vec2(u.x*12.,u.y*2.)+4.,vec2(12.,2.))-.4*smoothstep(.62,.7,vn(vec2(u.x*70.,u.y*4.),vec2(70.,4.))); }

@@ -31,7 +31,7 @@ export const strand = (out: Soup, pts: readonly P3[], r: (t: number) => number, 
   pts.forEach((p, i) => { const d = unit(sub(pts[Math.min(n - 1, i + 1)], pts[Math.max(0, i - 1)])); if (i === 0) side = Math.abs(d[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1]; const u = unit(cross(d, side)), w = cross(u, d); side = w; const k = r(i / (n - 1)); rows.push([0, 1, 2, 3].map((c) => { const a = (c / 4) * Math.PI * 2, x = Math.cos(a) * k, y = Math.sin(a) * k * flat; return vert(out, q, p[0] + w[0] * x + u[0] * y, p[1] + w[1] * x + u[1] * y, p[2] + w[2] * x + u[2] * y, d[0], d[1], d[2]); })); });
   for (let i = 0; i + 1 < n; i++) for (let c = 0; c < 4; c++) { const a = rows[i][c], b = rows[i][(c + 1) % 4], e = rows[i + 1][(c + 1) % 4], f = rows[i + 1][c]; out.idx.push(a, b, e, a, e, f); }
 };
-const LEGS: readonly (readonly number[])[] = [[B.TN, B.SN, B.ON, B.KN], [B.TF, B.SF, B.OF, B.KF]];
+const LEGS: readonly (readonly number[])[] = [[B.TN, B.SN, B.ON, B.KN, B.LN], [B.TF, B.SF, B.OF, B.KF, B.LF]];
 export const finish = (s: Soup) => {
   const n = s.pos.length / 3, P = Float32Array.from(s.pos), N = Float32Array.from(s.nor), sum = new Float32Array(n * 3), cnt = new Float32Array(n), I = s.idx; let H = new Float32Array(n);
   for (let i = 0; i < I.length; i += 3) for (let e = 0; e < 3; e++) { const a = I[i + e], b = I[i + ((e + 1) % 3)]; for (const [u, v] of [[a, b], [b, a]]) { sum[u * 3] += P[v * 3]; sum[u * 3 + 1] += P[v * 3 + 1]; sum[u * 3 + 2] += P[v * 3 + 2]; cnt[u]++; } }
