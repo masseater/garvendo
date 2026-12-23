@@ -23,7 +23,7 @@ export const solve = (f: Frame, p: Pose, ground = false, feet?: Ground): Joints 
   const leg = f.thigh + f.shin, arm = f.upper + f.fore, L = leg / 100, A = arm / 100;
   const pelvis: V = [p[X.px] * L, leg * 0.96 + 7 + p[X.py] * L], lean = -p[X.lean] * RAD, bend = p[X.bend] * RAD;
   const mid = at(pelvis, 0, f.torso * 0.5, lean + bend * 0.5), chest = at(mid, 0, f.torso * 0.5, lean - bend * 0.7);
-  const cl = lean - bend * 0.5, neck = at(chest, f.neck > 20 ? 12 : 1, f.neck, cl * 0.7), hang = p[X.hd] * RAD + cl * 0.55, head = at(neck, f.head * 0.16, f.head * 0.82, hang);
+  const cl = lean - bend * 0.5, loll = Math.max(0, Math.min(1, (cl - 0.95) / 0.45)), neck = at(chest, f.neck > 20 ? 12 - 7 * loll : 1, f.neck, cl * (0.7 + 0.48 * loll)), hang = p[X.hd] * RAD + cl * 0.55, head = at(neck, f.head * 0.16, f.head * 0.82, hang);
   const tw = p[X.tw] / 14, shN = at(chest, -f.sh * 0.55 + tw * 7, -2, cl), shF = at(chest, f.sh * 0.8 - tw * 7, -1, cl), hipN: V = add(pelvis, -f.hip * 0.6 + tw * 2, -2), hipF: V = add(pelvis, f.hip * 0.7 - tw * 2, -1);
   const w0 = p[X.w] * RAD, nt: V = [chest[0] + p[X.nhx] * A, chest[1] + p[X.nhy] * A], [elN, haN] = ik(shN, nt, f.upper, f.fore, -1);
   const near = Math.cos(p[X.wz] * RAD), on = p[X.on], ft: V = lerpV([chest[0] + p[X.fhx] * A, chest[1] + p[X.fhy] * A], [haN[0] + Math.cos(w0) * 34 * near, haN[1] + Math.sin(w0) * 34], on), [elF, haF] = ik(shF, ft, f.upper, f.fore, -1);

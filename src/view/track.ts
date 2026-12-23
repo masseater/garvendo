@@ -16,7 +16,7 @@ export const arc = (a: P3, b: P3, u: number, via?: Via): P3 => {
   const ra = Math.hypot(a[0], a[1]), rb = Math.hypot(b[0], b[1]), z = a[2] + (b[2] - a[2]) * u, qa = Math.atan2(a[1], a[0]); let d = Math.atan2(b[1], b[0]) - qa; if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; if (Math.abs(d) > 2.5 || ra < 12 || rb < 12) return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, z]; const r = ra + (rb - ra) * u, q = qa + d * u; return [Math.cos(q) * r, Math.sin(q) * r, z];
 };
 const NEAR = [X.nhx, X.nhy, X.nhz] as const, FAR = [X.fhx, X.fhy, X.fhz] as const, HAND = { n: NEAR, f: FAR };
-export type Step = { x: number; y: number; free: boolean; due: number };
+export type Step = { x: number; y: number; free: boolean; due: number; stay?: boolean; fix?: boolean; skid?: number };
 export type Shape = { pose: Pose; n: Step; f: Step; hot: number; bite: number };
 const relay = (a: Act, m: Move, t: number): Pose => { const g = m.gap ?? 4, hits = m.hits ?? 1, n = Math.min(hits - 1, Math.floor((t - m.s) / g)), u = n >= hits - 1 ? 0 : (t - m.s) / g - n, A = n % 2 ? a.K2! : a.K, B = n % 2 ? a.K : a.K2!; if (u <= 0) return A; const o = mix(A, B, soft(u)), p = arc([A[X.nhx], A[X.nhy], A[X.nhz]], [B[X.nhx], B[X.nhy], B[X.nhz]], u ** 1.8), q = arc([A[X.fhx], A[X.fhy], A[X.fhz]], [B[X.fhx], B[X.fhy], B[X.fhz]], u ** 1.8); NEAR.forEach((c, i) => (o[c] = p[i])); FAR.forEach((c, i) => (o[c] = q[i])); return o; };
 export const paceOf = (m: Move, how: How = {}) => { const D = clamp(m.s * 0.38, 2.4, 5.6) * (how.D ?? (m.special ? 1.5 : 1)), A = clamp(m.s * 0.44, 1.5, Math.max(1.5, m.s - D - 0.3)); return { D, A, B: m.s - D, end: m.s - 1 + m.a, out: m.s - 1 + m.a + m.r }; };
