@@ -1,16 +1,19 @@
 import { writeFileSync } from "node:fs";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
-import { CAST } from "../src/sim/cast.ts";
+import { CAST, SLOTS } from "../src/sim/cast.ts";
 import { IN, S, type World } from "../src/sim/types.ts";
 import { STAGE, U } from "../src/tuning.ts";
-import { arena, extend, type Route } from "../tests/lab.ts";
+import { attempt, rootOf, type Route } from "../src/sim/route.ts";
+import { arena } from "../tests/lab.ts";
 type Job = { a: number; b: number; len: number; wall: boolean; width: number };
 const held = new Set<number>([S.HIT, S.AIRHIT, S.THROWN, S.DOWN, S.KO]);
 const away = (w: World) => { const q = w.p[1], p = w.p[0]; return p.x > q.x ? IN.L : IN.R; };
 const key = (r: Route) => { const [p, q] = r.w.p; return [r.hits, p.mv, p.t, p.st, q.st, Math.round((q.x - p.x) / 1500), Math.round(q.y / 2500), Math.round((r.w.rope) / 6000), q.launched, Math.min(9, r.w.cut)].join(); };
+const MOVES = SLOTS.filter((s) => !["5E", "4E", "2E", "jE"].includes(s));
+const extend = (r: Route, foe: (w: World) => number, alive: (w: World) => boolean) => MOVES.flatMap((slot) => (slot[0] === "j" ? (r.hits ? ["j", "J"] : ["j"]) : r.hits ? ["", "w", "d", "c", "C", "2E+", "5E+", "4E+"] : ["", "w", "d"]).flatMap((lead) => attempt(r, slot, lead, foe, alive) ?? []));
 const search = (j: Job) => {
   const w = arena(j.a, j.b, 80, j.len); if (j.wall) { w.p[1].x = STAGE.right; w.p[0].x = STAGE.right - 80 * U; } for (const p of w.p) p.hp = 900000;
-  let beam: Route[] = [{ w, path: [], hits: 0, dmg: 0, frames: 0 }], best: Route | null = null, longest: Route | null = null, depth = 0, seen = 0;
+  let beam: Route[] = [rootOf(w)], best: Route | null = null, longest: Route | null = null, depth = 0, seen = 0;
   for (; depth < 22 && beam.length; depth++) {
     const next = new Map<string, Route>();
     for (const r of beam) for (const e of extend(r, depth === 0 ? () => 0 : away, (x) => depth === 0 || held.has(x.p[1].st))) { if (depth > 0 && e.hits <= r.hits) continue; seen++; const k = key(e), o = next.get(k); if (!o || o.dmg < e.dmg) next.set(k, e); if (!best || e.dmg > best.dmg) best = e; if (!longest || e.hits > longest.hits) longest = e; }

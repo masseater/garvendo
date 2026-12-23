@@ -1,6 +1,7 @@
 import { CAST } from "./cast.ts";
 import { RULE, STAGE, U } from "../tuning.ts";
 import { IN, PHASE, S, type Fighter, type World } from "./types.ts";
+import { compose, isHeld, type Route } from "./route.ts";
 import { castOf, cloneWorld, moveOf, planted, step, superReady, tied, totalOf } from "./world.ts";
 
 export type Rand = () => number;
@@ -78,13 +79,13 @@ export const play = (r: Runner, f: Fighter, held = false, o?: Fighter, ready = f
   }
 };
 export type Habit = { situation: "blocked" | "wake" | "far" | "near" | "air" | "lead" | "tight"; plan: string; rate: number };
-export type Style = { name: string; note: string; delay: number; noise: number; depth: number; samples: number; think: number; guardMiss: number; habits: Habit[]; blind?: boolean; only?: string[]; ban?: string[]; learn?: boolean; wide?: number; recheck?: number; links?: number };
+export type Style = { name: string; note: string; delay: number; noise: number; depth: number; samples: number; think: number; guardMiss: number; habits: Habit[]; blind?: boolean; only?: string[]; ban?: string[]; learn?: boolean; wide?: number; recheck?: number; links?: number; combo?: number; slip?: number };
 export const STYLES: Style[] = [
-  { name: "新入り", note: "跳びたがる。落とせば勝てる", delay: 26, noise: 120, depth: 24, samples: 1, think: 27, guardMiss: 62, habits: [{ situation: "far", plan: "jumpB", rate: 34 }, { situation: "near", plan: "jab", rate: 30 }], ban: ["sup", "c2"], links: 1 },
-  { name: "ごろつき", note: "ガードの後に必ず手を出す。攻めを一拍止めると当たる", delay: 23, noise: 24, depth: 30, samples: 2, think: 14, guardMiss: 26, habits: [{ situation: "blocked", plan: "jab", rate: 70 }, { situation: "near", plan: "throw", rate: 18 }], links: 3 },
-  { name: "用心棒", note: "鎖が張ると、すぐに引く。足を止めて待てば自分から飛んでくる", delay: 20, noise: 20, depth: 34, samples: 2, think: 13, guardMiss: 14, habits: [{ situation: "tight", plan: "tug", rate: 60 }, { situation: "far", plan: "wave", rate: 16 }] },
-  { name: "死刑囚", note: "起き上がりに昇り技を出す。起き攻めで待てば隙だらけ", delay: 17, noise: 8, depth: 40, samples: 4, wide: 20, think: 11, guardMiss: 7, habits: [{ situation: "wake", plan: "c2", rate: 58 }, { situation: "air", plan: "c2", rate: 40 }] },
-  { name: "胴元", note: "よく出す手を覚えて返す。同じ手を続けない", delay: 15, noise: 3, depth: 60, samples: 5, wide: 99, recheck: 20, think: 7, guardMiss: 2, habits: [{ situation: "lead", plan: "backdash", rate: 14 }], learn: true },
+  { name: "新入り", note: "跳びたがる。落とせば勝てる", delay: 26, noise: 120, depth: 24, samples: 1, think: 27, guardMiss: 62, habits: [{ situation: "far", plan: "jumpB", rate: 34 }, { situation: "near", plan: "jab", rate: 30 }], ban: ["sup", "c2"], links: 1, combo: 2 },
+  { name: "ごろつき", note: "ガードの後に必ず手を出す。攻めを一拍止めると当たる", delay: 23, noise: 24, depth: 30, samples: 2, think: 14, guardMiss: 26, habits: [{ situation: "blocked", plan: "jab", rate: 70 }, { situation: "near", plan: "throw", rate: 18 }], links: 3, combo: 4, slip: 16 },
+  { name: "用心棒", note: "鎖が張ると、すぐに引く。足を止めて待てば自分から飛んでくる", delay: 20, noise: 20, depth: 34, samples: 2, think: 13, guardMiss: 14, habits: [{ situation: "tight", plan: "tug", rate: 60 }, { situation: "far", plan: "wave", rate: 16 }], combo: 6, slip: 9 },
+  { name: "死刑囚", note: "起き上がりに昇り技を出す。起き攻めで待てば隙だらけ", delay: 17, noise: 8, depth: 40, samples: 4, wide: 20, think: 11, guardMiss: 7, habits: [{ situation: "wake", plan: "c2", rate: 58 }, { situation: "air", plan: "c2", rate: 40 }], combo: 9, slip: 5 },
+  { name: "胴元", note: "よく出す手を覚えて返す。同じ手を続けない", delay: 15, noise: 3, depth: 60, samples: 5, wide: 99, recheck: 20, think: 7, guardMiss: 2, habits: [{ situation: "lead", plan: "backdash", rate: 14 }], learn: true, slip: 1 },
 ];
 const IDEAL = [430, 230, 300, 360];
 const value = (w: World, me: number, h0: number, g0: number, blind: boolean): number => {
@@ -131,9 +132,23 @@ const slack = (o: Fighter, n: number) => { const m = moveOf(o); return o.y > 0 ?
 const later = (r: Rand, plan: Beat[], n = [0, 0, 0, 5, 10, 16][r() % 6]): Beat[] => { return n ? [{ dir: [5, 6, 1, 6][r() % 4], btn: 0, n, link: false }, ...plan] : plan; };
 const LEAD: Record<string, string> = { jab: "5A", lowjab: "2A", poke: "5B", sweep: "2B", over: "6B", throw: "T", c5: "5C", c6: "6C", c4: "4C", lash: "6E", whirl: "4T" };
 const SNARE: Beat[] = [{ dir: 1, btn: 0, n: 90, link: false, snare: true }, { dir: 5, btn: IN.E, n: 4, link: false }, { dir: 1, btn: 0, n: 24, link: false }];
+type Script = { keys: number[]; i: number };
+const juggler = (me: number, roll: Rand, style: Style) => {
+  let script: Script | null = null, hunt: Generator<undefined, Route> | null = null, wait = 0, counted = 0; const cap = style.only ? 0 : (style.combo ?? 16), guard = (w: World) => (w.p[me].x > w.p[1 - me].x ? IN.L : IN.R) | IN.D;
+  const settle = (r: Route) => { let end = r.keys.length; for (const m of r.marks) if (roll() % 100 < (style.slip ?? 0)) { end = m; break; } script = r.marks.length ? { keys: r.keys.slice(0, end), i: 0 } : null; hunt = null; };
+  return (w: World): number | null => {
+    const f = w.p[me], o = w.p[1 - me];
+    if (f.combo === 0 || !isHeld(o) || f.st === S.HIT || f.st === S.AIRHIT || w.phase !== PHASE.FIGHT) { script = null; hunt = null; counted = 0; wait = 0; return null; }
+    if (wait > 0) { for (let i = wait > 1 ? 120 : 1e9; i > 0 && hunt; i--) { const got = hunt.next(); if (got.done) settle(got.value); } wait--; return 0; }
+    if (script) { counted = f.combo; if (script.i < script.keys.length) return script.keys[script.i++]; script = null; return null; }
+    if (f.combo >= cap || f.combo <= counted || w.stop < 3) return null;
+    counted = f.combo; wait = Math.min(w.stop - 1, 7); const b = cloneWorld(w); if (style.blind) b.rules |= 1; for (let i = 0; i < wait; i++) if (me === 0) step(b, 0, guard(b)); else step(b, guard(b), 0);
+    hunt = compose(b, me, roll, cap, style.ban?.includes("sup") ? ["SP"] : []); wait--; return 0;
+  };
+};
 export type Cpu = { next: (w: World) => number; last: () => string };
 export const createCpu = (me: number, seed: number, style: Style): Cpu => {
-  const r = random(seed), pct = () => r() % 100, seen: World[] = [];
+  const r = random(seed), pct = () => r() % 100, seen: World[] = [], juggle = juggler(me, r, style);
   let run = runner(PLANS.wait), name = "wait", think = 0, foeSeen: { plan: string; wait: number }[] = [], lastFoe = -1, idle = 0, mark = 0, tried = ""; const memory: Record<string, number> = {};
   const all = (style.only ?? PLAN_NAMES).filter((n) => !(style.blind && SYSTEM.has(n)) && !style.ban?.includes(n) && planOf(OWNER[n] ?? 0, n).filter((b) => b.link).length <= (style.links ?? 99));
   const choose = (w: World) => {
@@ -175,6 +190,7 @@ export const createCpu = (me: number, seed: number, style: Style): Cpu => {
       if (style.learn && om && lastFoe < 0) { const map: Record<string, string> = { "5A": "jab", "2A": "lowjab", "5B": "poke", "2B": "sweep", "6B": "over", T: "throw", jB: "jumpB", jA: "jumpA", "5C": "c5", "6C": "c6", "2C": "c2", "4C": "c4", SP: "sup", "5E": "tug", "6E": "lash", "4E": "reel", "2E": "wave", jE: "airTug", "4T": "whirl" }; foeSeen.push({ plan: map[om.slot], wait: Math.min(18, idle) }); if (foeSeen.length > 24) foeSeen = foeSeen.slice(-24); }
       lastFoe = seen[0].p[1 - me].mv; if (seen[0].p[1 - me].st === S.FREE) idle = seen[0].p[1 - me].t;
       think--;
+      const flow = juggle(w); if (flow !== null) { run.done = true; return flow; }
       const ready = f.st === S.FREE || f.st === S.BLOCK || f.st === S.RISE;
       if (ready && w.stop === 0 && (run.done || (think <= 0 && (name === "wait" || name === "guard" || name === "low" || name === "fwd" || name === "back")))) { const worth = w.p[me].hp - w.p[1 - me].hp; if (style.learn && tried) for (const k of Object.keys(memory)) if (k !== tried) memory[k] *= 0.985; if (style.learn && tried) memory[tried] = (memory[tried] ?? 0) * 0.72 + Math.max(-90, Math.min(90, worth - mark)) * 0.28; name = choose(w); mark = worth; tried = name; run = runner(planOf(f.ch, name)); think = style.think + (r() % 5); }
       return play(run, f, w.stop > 0 || w.freeze > 0, w.p[1 - me], !style.ban?.includes("sup") && superReady(w, f));
