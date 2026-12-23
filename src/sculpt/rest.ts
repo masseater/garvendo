@@ -18,7 +18,7 @@ const unit = (a: P3): P3 => { const l = Math.hypot(a[0], a[1], a[2]); return [a[
 export const along = (a: P3, d: P3, k: number): P3 => [a[0] + d[0] * k, a[1] + d[1] * k, a[2] + d[2] * k];
 export const UPPER: P3 = unit([-0.04, -0.79, 0.61]), FORE: P3 = unit([0.62, -0.72, 0.31]), THIGH: P3 = unit([0.15, -0.985, 0.03]), SHIN: P3 = unit([-0.17, -0.985, 0.02]);
 export const rest = (b: Build): Rest => {
-  const an: P3 = [-1.5, 9, 0], hy = an[1] - b.shin * SHIN[1] - b.thigh * THIGH[1], hip: P3 = [0, hy, b.hw], kn = along(hip, THIGH, b.thigh), foot = along(kn, SHIN, b.shin), py = hy + 2, cy = py + b.torso, ny = cy + b.neck, nx = b.neck > 17 ? 8 : 1, sh: P3 = [-1, cy - 4, b.sw], el = along(sh, UPPER, b.upper), ha = along(el, FORE, b.fore), head: P3 = [nx + b.head * 0.16, ny + b.head * 0.82, 0];
+  const an: P3 = [-1.5, 9, 0], hy = an[1] - b.shin * SHIN[1] - b.thigh * THIGH[1], hip: P3 = [0, hy, b.hw], kn = along(hip, THIGH, b.thigh), foot = along(kn, SHIN, b.shin), py = hy + 2, cy = py + b.torso, ny = cy + b.neck, nx = b.neck > 17 ? 4.5 : 1, sh: P3 = [-1, cy - 4, b.sw], el = along(sh, UPPER, b.upper), ha = along(el, FORE, b.fore), head: P3 = [nx + b.head * 0.16, ny + b.head * 0.82, 0];
   return { pelvis: [0, py, 0], mid: [0, py + b.torso / 2, 0], chest: [0, cy, 0], neck: [nx, ny, 0], head, sh, el, ha, tipG: along(ha, FORE, 12), hip, kn, an: foot, toe: [foot[0] + 18, foot[1] - 3, foot[2] + 2], cl: [3, cy + 1, 2.5], jaw: [head[0] - 1.5, head[1] - 1.5, 0] };
 };
 const flip = (p: P3): P3 => [p[0], p[1], -p[2]];
