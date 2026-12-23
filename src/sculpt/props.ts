@@ -1,7 +1,7 @@
-import { carve, soup, type Part, type Soup } from "./mesh.ts";
+import { carve, finish, soup, type Part, type Soup } from "./mesh.ts";
 import { above, any, ball, below, both, bump, cone, cut, drum, egg, fbm, noise, ridge, ring, slab, type P3, type Sdf } from "./sdf.ts";
 type C3 = readonly [number, number, number];
-const form = (...parts: Omit<Part, "bones">[]): Soup => { const s = soup(); for (const p of parts) carve(s, { ...p, bones: [0] }, [[[0, 0, 0], [0, 1, 0]]]); return s; };
+const form = (...parts: Omit<Part, "weigh">[]): Soup => { const s = soup(); for (const p of parts) carve(s, { ...p, res: p.res * 1.4, weigh: () => [[0, 1]], rub: 0.2, soot: 0.3 }); finish(s); return s; };
 const blend = (a: C3, b: C3, t: number): C3 => { const u = Math.max(0, Math.min(1, t)); return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u]; };
 const RED: C3 = [0.5, 0.1, 0.085], DEEP: C3 = [0.27, 0.035, 0.035], FAT: C3 = [0.86, 0.74, 0.6], BONE: C3 = [0.85, 0.78, 0.64];
 const beef = (): Soup => {

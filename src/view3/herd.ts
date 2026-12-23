@@ -1,3 +1,4 @@
+import { HEAD, STRIDE } from "../sculpt/crate.ts";
 import { Geo } from "./gpu.ts";
 import { body } from "./load.ts";
 import type { V3 } from "./vec.ts";
@@ -12,7 +13,7 @@ export const herd = (geo: Geo, at: Spot[], far = false): Herd => {
 };
 export const unpack = (b: ArrayBuffer): Geo => {
   const v = new DataView(b), n = v.getUint32(0, true), m = v.getUint32(4, true), g = new Geo(false, Math.max(n, Math.ceil(m / 3)));
-  for (let i = 0; i < n; i++) { const o = 8 + i * 24, s = (k: number) => v.getInt16(o + k * 2, true) / 100, u = (k: number) => v.getInt8(o + 8 + k) / 127, c = (k: number) => v.getUint8(o + 12 + k) / 255; g.v([s(0), s(1), s(2)], [u(0), u(1), u(2)], [c(0), c(1), c(2)], c(3), v.getInt16(o + 6, true)); }
-  for (let i = 0; i < m; i++) g.t(v.getUint32(8 + n * 24 + i * 4, true)); return g;
+  for (let i = 0; i < n; i++) { const o = HEAD + i * STRIDE, s = (k: number) => v.getInt16(o + k * 2, true) / 100, c = (k: number) => v.getUint8(o + 12 + k) / 255, a = v.getInt16(o + 8, true) / 32767, e = v.getInt16(o + 10, true) / 32767, z = 1 - Math.abs(a) - Math.abs(e), x = z < 0 ? (1 - Math.abs(e)) * (a < 0 ? -1 : 1) : a, y = z < 0 ? (1 - Math.abs(a)) * (e < 0 ? -1 : 1) : e, l = Math.hypot(x, y, z) || 1; g.v([s(0), s(1), s(2)], [x / l, y / l, z / l], [c(0), c(1), c(2)], c(3), v.getUint8(o + 6)); }
+  for (let i = 0; i < m; i++) g.t(v.getUint32(HEAD + n * STRIDE + i * 4, true)); return g;
 };
 export const stock = async (base: string): Promise<Shelf> => Object.fromEntries(await Promise.all(NAMES.map(async (n) => [n, unpack(await body(`${base}${n}.bin`))] as const)));

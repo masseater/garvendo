@@ -1,41 +1,47 @@
-import type { P3, Sdf } from "./sdf.ts";
-export type Paint = (x: number, y: number, z: number, nx: number, ny: number, nz: number) => readonly [number, number, number];
-export type Part = { sdf: Sdf; lo: P3; hi: P3; res: number; bones: number[]; mat: number; paint: Paint; soft?: number };
-export type Soup = { pos: number[]; nor: number[]; col: number[]; mat: number[]; bone: number[]; wt: number[]; idx: number[] };
-export const soup = (): Soup => ({ pos: [], nor: [], col: [], mat: [], bone: [], wt: [], idx: [] });
-export type Seg = readonly [P3, P3];
-const near = (p: P3, [a, b]: Seg) => { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = d[0] * d[0] + d[1] * d[1] + d[2] * d[2], t = Math.max(0, Math.min(1, l ? ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1] + (p[2] - a[2]) * d[2]) / l : 0)); return Math.hypot(p[0] - a[0] - d[0] * t, p[1] - a[1] - d[1] * t, p[2] - a[2] - d[2] * t); };
-export const carve = (out: Soup, part: Part, segs: readonly Seg[]) => {
-  const { sdf, lo, hi } = part, res = part.res * (part.res < 0.5 ? 1.15 : 1.4), nx = Math.ceil((hi[0] - lo[0]) / res) + 1, ny = Math.ceil((hi[1] - lo[1]) / res) + 1, nz = Math.ceil((hi[2] - lo[2]) / res) + 1, g = new Float32Array(nx * ny * nz), at = (i: number, j: number, k: number) => i + nx * (j + ny * k);
-  for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) g[at(i, j, k)] = sdf(lo[0] + i * res, lo[1] + j * res, lo[2] + k * res);
-  const id = new Int32Array(nx * ny * nz).fill(-1), base = out.pos.length / 3; let n = 0;
-  const grad = (x: number, y: number, z: number, e: number): P3 => { const a = sdf(x + e, y, z) - sdf(x - e, y, z), b = sdf(x, y + e, z) - sdf(x, y - e, z), c = sdf(x, y, z + e) - sdf(x, y, z - e), l = Math.hypot(a, b, c) || 1; return [a / l, b / l, c / l]; };
+import { clamp, cross, grid, sub, unit, type P3, type Sdf } from "./sdf.ts";
+import { B, OTHER, type Weigh } from "./rest.ts";
+export type C3 = readonly [number, number, number];
+export type Paint = (x: number, y: number, z: number, nx: number, ny: number, nz: number) => C3;
+export type Part = { sdf: Sdf; lo: P3; hi: P3; res: number; mat: number; paint: Paint; weigh: Weigh; keep?: Sdf; seam?: Sdf; gloss?: Sdf; wear?: C3; dirt?: C3; rub?: number; soot?: number };
+export type Soup = { pos: number[]; nor: number[]; col: number[]; mat: number[]; seam: number[]; gloss: number[]; bone: number[]; wt: number[]; idx: number[]; tone: { from: number; to: number; wear: C3; dirt: C3; rub: number; soot: number }[] };
+export const soup = (): Soup => ({ pos: [], nor: [], col: [], mat: [], seam: [], gloss: [], bone: [], wt: [], idx: [], tone: [] });
+type Coat = { mat: number; paint: Paint; weigh: Weigh; seam?: Sdf; gloss?: Sdf; wear?: C3; dirt?: C3; rub?: number; soot?: number };
+export const SEAM = 2.5;
+export const vert = (out: Soup, q: Coat, x: number, y: number, z: number, nx: number, ny: number, nz: number, seam = 1): number => {
+  const c = q.paint(x, y, z, nx, ny, nz), w = q.weigh(x, y, z), n = out.pos.length / 3; out.pos.push(x, y, z); out.nor.push(nx, ny, nz); out.col.push(c[0], c[1], c[2], 1); out.mat.push(q.mat); out.seam.push(q.seam ? clamp(q.seam(x, y, z) / SEAM) : seam); out.gloss.push(q.gloss ? clamp(q.gloss(x, y, z)) : 0.5); for (let e = 0; e < 4; e++) { out.bone.push(w[e]?.[0] ?? 0); out.wt.push(w[e]?.[1] ?? 0); } return n;
+};
+export const tone = (out: Soup, from: number, q: Coat) => out.tone.push({ from, to: out.pos.length / 3, wear: q.wear ?? [1.35, 1.32, 1.25], dirt: q.dirt ?? [0.45, 0.4, 0.36], rub: q.rub ?? 0.5, soot: q.soot ?? 0.6 });
+export const carve = (out: Soup, part: Part) => {
+  const { sdf, lo, hi, res } = part, nx = Math.ceil((hi[0] - lo[0]) / res) + 1, ny = Math.ceil((hi[1] - lo[1]) / res) + 1, nz = Math.ceil((hi[2] - lo[2]) / res) + 1, g = grid(sdf, lo, nx, ny, nz, res), X = 1, Y = nx, Z = nx * ny, id = new Int32Array(nx * ny * nz).fill(-1), base = out.pos.length / 3, v = new Float32Array(8);
+  const grad = (x: number, y: number, z: number, e: number): P3 => unit([sdf(x + e, y, z) - sdf(x - e, y, z), sdf(x, y + e, z) - sdf(x, y - e, z), sdf(x, y, z + e) - sdf(x, y, z - e)]);
   for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
-    let m = 0; const v: number[] = []; for (let c = 0; c < 8; c++) { const q = g[at(i + (c & 1), j + ((c >> 1) & 1), k + (c >> 2))]; v.push(q); if (q < 0) m |= 1 << c; } if (m === 0 || m === 255) continue;
-    let sx = 0, sy = 0, sz = 0, cnt = 0; for (let a = 0; a < 8; a++) for (const s of [1, 2, 4]) { const b = a | s; if (b === a || (v[a] < 0) === (v[b] < 0)) continue; const t = v[a] / (v[a] - v[b]); sx += (a & 1) + (s === 1 ? t : 0); sy += ((a >> 1) & 1) + (s === 2 ? t : 0); sz += (a >> 2) + (s === 4 ? t : 0); cnt++; }
-    let x = lo[0] + (i + sx / cnt) * res, y = lo[1] + (j + sy / cnt) * res, z = lo[2] + (k + sz / cnt) * res;
-    const q = grad(x, y, z, res * 0.4), d = Math.max(-res, Math.min(res, sdf(x, y, z))) * 0.8; x -= q[0] * d; y -= q[1] * d; z -= q[2] * d; const nn = grad(x, y, z, res * 0.55);
-    let ao = 0; for (const [h, w] of [[1.5, 0.35], [4, 0.35], [9, 0.3]]) ao += w * Math.max(0, Math.min(1, sdf(x + nn[0] * h, y + nn[1] * h, z + nn[2] * h) / h));
-    const c = part.paint(x, y, z, nn[0], nn[1], nn[2]); id[at(i, j, k)] = base + n++; out.pos.push(x, y, z); out.nor.push(nn[0], nn[1], nn[2]); out.col.push(c[0], c[1], c[2], ao); out.mat.push(part.mat);
-    const ds = part.bones.map((b) => [b, near([x, y, z], segs[b])]).sort((p, r) => p[1] - r[1]).slice(0, 4), s = part.soft ?? 3.2, ws = ds.map(([, r]) => Math.exp(-(r - ds[0][1]) / s)), tot = ws.reduce((p, r) => p + r, 0); for (let e = 0; e < 4; e++) { out.bone.push(ds[e]?.[0] ?? 0); out.wt.push(ds[e] ? ws[e] / tot : 0); }
+    const n = i + Y * j + Z * k; let m = 0; for (let c = 0; c < 8; c++) { const q = g[n + (c & 1) * X + ((c >> 1) & 1) * Y + (c >> 2) * Z]; v[c] = q; if (q < 0) m |= 1 << c; } if (m === 0 || m === 255) continue;
+    let sx = 0, sy = 0, sz = 0, cnt = 0; for (let a = 0; a < 8; a++) for (let s = 1; s < 8; s <<= 1) { const b = a | s; if (b === a || v[a] < 0 === v[b] < 0) continue; const t = v[a] / (v[a] - v[b]); sx += (a & 1) + (s === 1 ? t : 0); sy += ((a >> 1) & 1) + (s === 2 ? t : 0); sz += (a >> 2) + (s === 4 ? t : 0); cnt++; }
+    let x = lo[0] + (i + sx / cnt) * res, y = lo[1] + (j + sy / cnt) * res, z = lo[2] + (k + sz / cnt) * res; for (let r = 0; r < 2; r++) { const q = grad(x, y, z, res * 0.35), d = clamp(sdf(x, y, z), -res, res) * 0.8; x -= q[0] * d; y -= q[1] * d; z -= q[2] * d; }
+    if (part.keep && part.keep(x, y, z) > 0) continue; const q = grad(x, y, z, res * 0.5); id[n] = vert(out, part, x, y, z, q[0], q[1], q[2]);
   }
+  const quad = (a: number, b: number, c: number, d: number, flip: boolean) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; const P = (n: number): P3 => [out.pos[n * 3], out.pos[n * 3 + 1], out.pos[n * 3 + 2]], ac = sub(P(a), P(c)), bd = sub(P(b), P(d)), long = ac[0] ** 2 + ac[1] ** 2 + ac[2] ** 2 > bd[0] ** 2 + bd[1] ** 2 + bd[2] ** 2; const t = long ? [a, b, d, b, c, d] : [a, b, c, a, c, d]; if (flip) out.idx.push(t[0], t[2], t[1], t[3], t[5], t[4]); else out.idx.push(...t); };
   for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
-    const s = g[at(i, j, k)] < 0; const quad = (a: number, b: number, c: number, d: number, flip: boolean) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; if (flip) out.idx.push(a, c, b, a, d, c); else out.idx.push(a, b, c, a, c, d); };
-    if (s !== g[at(i + 1, j, k)] < 0) quad(id[at(i, j - 1, k - 1)], id[at(i, j, k - 1)], id[at(i, j, k)], id[at(i, j - 1, k)], !s);
-    if (s !== g[at(i, j + 1, k)] < 0) quad(id[at(i - 1, j, k - 1)], id[at(i - 1, j, k)], id[at(i, j, k)], id[at(i, j, k - 1)], !s);
-    if (s !== g[at(i, j, k + 1)] < 0) quad(id[at(i - 1, j - 1, k)], id[at(i, j - 1, k)], id[at(i, j, k)], id[at(i - 1, j, k)], !s);
-  }
+    const n = i + Y * j + Z * k, s = g[n] < 0; if (s !== g[n + X] < 0) quad(id[n - Y - Z], id[n - Z], id[n], id[n - Y], !s); if (s !== g[n + Y] < 0) quad(id[n - X - Z], id[n - X], id[n], id[n - Z], !s); if (s !== g[n + Z] < 0) quad(id[n - X - Y], id[n - Y], id[n], id[n - X], !s);
+  } tone(out, base, part);
 };
-export const pack = (s: Soup): Uint8Array => {
-  const n = s.pos.length / 3, m = s.idx.length, stride = 24, out = new Uint8Array(8 + n * stride + m * 4), v = new DataView(out.buffer); v.setUint32(0, n, true); v.setUint32(4, m, true);
-  for (let i = 0; i < n; i++) {
-    const o = 8 + i * stride; for (let c = 0; c < 3; c++) v.setInt16(o + c * 2, Math.round(s.pos[i * 3 + c] * 100), true); v.setInt16(o + 6, s.mat[i], true);
-    for (let c = 0; c < 3; c++) v.setInt8(o + 8 + c, Math.round(s.nor[i * 3 + c] * 127)); v.setInt8(o + 11, 0);
-    for (let c = 0; c < 4; c++) v.setUint8(o + 12 + c, Math.max(0, Math.min(255, Math.round(s.col[i * 4 + c] * 255))));
-    let left = 255; const w = [0, 1, 2, 3].map((c) => Math.round(s.wt[i * 4 + c] * 255)); for (let c = 1; c < 4; c++) left -= w[c]; w[0] = Math.max(0, left);
-    for (let c = 0; c < 4; c++) { v.setUint8(o + 16 + c, s.bone[i * 4 + c]); v.setUint8(o + 20 + c, w[c]); }
-  }
-  for (let i = 0; i < m; i++) v.setUint32(8 + n * stride + i * 4, s.idx[i], true); return out;
+export const twin = (p: Part): Part[] => [p, { ...p, sdf: (x, y, z) => p.sdf(x, y, -z), lo: [p.lo[0], p.lo[1], -p.hi[2]], hi: [p.hi[0], p.hi[1], -p.lo[2]], paint: (x, y, z, a, b, c) => p.paint(x, y, -z, a, b, -c), weigh: (x, y, z) => p.weigh(x, y, -z).map(([k, w]) => [OTHER[k], w] as const), ...(p.seam ? { seam: (x, y, z) => p.seam!(x, y, -z) } : {}), ...(p.keep ? { keep: (x, y, z) => p.keep!(x, y, -z) } : {}), ...(p.gloss ? { gloss: (x, y, z) => p.gloss!(x, y, -z) } : {}) }];
+export const strand = (out: Soup, pts: readonly P3[], r: (t: number) => number, q: Coat, flat = 0.45) => {
+  const n = pts.length, rows: number[][] = []; let side: P3 = [0, 0, 1];
+  pts.forEach((p, i) => { const d = unit(sub(pts[Math.min(n - 1, i + 1)], pts[Math.max(0, i - 1)])); if (i === 0) side = Math.abs(d[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1]; const u = unit(cross(d, side)), w = cross(u, d); side = w; const k = r(i / (n - 1)); rows.push([0, 1, 2, 3].map((c) => { const a = (c / 4) * Math.PI * 2, x = Math.cos(a) * k, y = Math.sin(a) * k * flat; return vert(out, q, p[0] + w[0] * x + u[0] * y, p[1] + w[1] * x + u[1] * y, p[2] + w[2] * x + u[2] * y, d[0], d[1], d[2]); })); });
+  for (let i = 0; i + 1 < n; i++) for (let c = 0; c < 4; c++) { const a = rows[i][c], b = rows[i][(c + 1) % 4], e = rows[i + 1][(c + 1) % 4], f = rows[i + 1][c]; out.idx.push(a, b, e, a, e, f); }
 };
-export const squeeze = (d: Uint8Array): Uint8Array => { const v = new DataView(d.buffer, d.byteOffset, d.byteLength), n = v.getUint32(0, true), m = v.getUint32(4, true), o = new Uint8Array(d.length); o.set(d.subarray(0, 8)); let at = 8; for (let c = 0; c < 24; c++) for (let i = 0, prev = 0; i < n; i++) { const b = d[8 + i * 24 + c]; o[at++] = (b - prev) & 255; prev = b; } const q = new DataView(o.buffer), base = 8 + n * 24; const out = new Uint32Array(m); for (let i = 0, prev = 0; i < m; i++) { const x = v.getUint32(base + i * 4, true), e = x - prev; out[i] = ((e << 1) ^ (e >> 31)) >>> 0; prev = x; } for (let c = 0; c < 4; c++) for (let i = 0; i < m; i++) q.setUint8(at++, (out[i] >>> (c * 8)) & 255); return o; };
-export const swell = (o: Uint8Array): ArrayBuffer => { const q = new DataView(o.buffer, o.byteOffset, o.byteLength), n = q.getUint32(0, true), m = q.getUint32(4, true), d = new Uint8Array(o.length), v = new DataView(d.buffer); d.set(o.subarray(0, 8)); let at = 8; for (let c = 0; c < 24; c++) for (let i = 0, prev = 0; i < n; i++) { prev = (prev + o[at++]) & 255; d[8 + i * 24 + c] = prev; } const base = 8 + n * 24; for (let i = 0, prev = 0; i < m; i++) { const e = (o[at + i] | (o[at + m + i] << 8) | (o[at + m * 2 + i] << 16) | (o[at + m * 3 + i] << 24)) >>> 0; prev += (e >>> 1) ^ -(e & 1); v.setUint32(base + i * 4, prev, true); } return d.buffer; };
+const LEGS: readonly (readonly number[])[] = [[B.TN, B.SN, B.ON, B.KN], [B.TF, B.SF, B.OF, B.KF]];
+export const finish = (s: Soup) => {
+  const n = s.pos.length / 3, P = Float32Array.from(s.pos), N = Float32Array.from(s.nor), sum = new Float32Array(n * 3), cnt = new Float32Array(n), I = s.idx; let H = new Float32Array(n);
+  for (let i = 0; i < I.length; i += 3) for (let e = 0; e < 3; e++) { const a = I[i + e], b = I[i + ((e + 1) % 3)]; for (const [u, v] of [[a, b], [b, a]]) { sum[u * 3] += P[v * 3]; sum[u * 3 + 1] += P[v * 3 + 1]; sum[u * 3 + 2] += P[v * 3 + 2]; cnt[u]++; } }
+  for (let i = 0; i < n; i++) if (cnt[i]) { const x = sum[i * 3] / cnt[i] - P[i * 3], y = sum[i * 3 + 1] / cnt[i] - P[i * 3 + 1], z = sum[i * 3 + 2] / cnt[i] - P[i * 3 + 2]; H[i] = x * N[i * 3] + y * N[i * 3 + 1] + z * N[i * 3 + 2]; }
+  for (let r = 0; r < 3; r++) { const M = new Float32Array(n), C = new Float32Array(n); for (let i = 0; i < I.length; i += 3) for (let e = 0; e < 3; e++) { const a = I[i + e], b = I[i + ((e + 1) % 3)]; M[a] += H[b]; C[a]++; M[b] += H[a]; C[b]++; } H = H.map((h, i) => (C[i] ? h * 0.4 + (M[i] / C[i]) * 0.6 : h)); }
+  const res = 1.5, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]; for (let i = 0; i < n * 3; i++) { lo[i % 3] = Math.min(lo[i % 3], P[i]); hi[i % 3] = Math.max(hi[i % 3], P[i]); } const [nx, ny, nz] = [0, 1, 2].map((c) => Math.ceil((hi[c] - lo[c]) / res) + 2), occ = new Uint8Array(nx * ny * nz), side = (i: number) => { let a = 0, b = 0; for (let e = 0; e < 4; e++) { const k = s.bone[i * 4 + e], w = s.wt[i * 4 + e]; if (LEGS[0].includes(k)) a += w; else if (LEGS[1].includes(k)) b += w; } return a > 0.5 ? 2 : b > 0.5 ? 4 : 1; }; for (let i = 0; i < n; i++) if (s.mat[i] !== 12) occ[((P[i * 3] - lo[0]) / res | 0) + nx * (((P[i * 3 + 1] - lo[1]) / res | 0) + ny * ((P[i * 3 + 2] - lo[2]) / res | 0))] |= side(i);
+  const DIR: P3[] = Array.from({ length: 40 }, (_, i) => { const y = 1 - (i + 0.5) / 20, r = Math.sqrt(1 - y * y), a = i * 2.39996; return [Math.cos(a) * r, y, Math.sin(a) * r]; }), REACH = [1, 2, 3, 4.3, 6, 8, 10.5, 13.5];
+  for (let i = 0; i < n; i++) { let hit = 0, all = 0; const x = P[i * 3] + N[i * 3] * 1.9, y = P[i * 3 + 1] + N[i * 3 + 1] * 1.9, z = P[i * 3 + 2] + N[i * 3 + 2] * 1.9; if (s.mat[i] === 12) { s.col[i * 4 + 3] = 0.75; continue; }
+    const me = side(i), own = me === 1 ? 7 : me | 1; for (const d of DIR) { const c = d[0] * N[i * 3] + d[1] * N[i * 3 + 1] + d[2] * N[i * 3 + 2]; if (c < 0.12) continue; all += c; for (let q = 0; q < REACH.length; q++) { const t = REACH[q] * res, a = (x + d[0] * t - lo[0]) / res, b = (y + d[1] * t - lo[1]) / res, e = (z + d[2] * t - lo[2]) / res; if (a < 0 || b < 0 || e < 0 || a >= nx || b >= ny || e >= nz) break; if (occ[(a | 0) + nx * ((b | 0) + ny * (e | 0))] & own) { hit += c * (1 - q / (REACH.length + 1)); break; } } }
+    s.col[i * 4 + 3] = s.mat[i] === 0 || s.mat[i] === 8 ? 1 - 0.7 * (hit / all) : 1 - 0.92 * (hit / all); }
+  { let A = Float32Array.from({ length: n }, (_, i) => s.col[i * 4 + 3]); for (let r = 0; r < 2; r++) { const M = new Float32Array(n), C = new Float32Array(n); for (let i = 0; i < I.length; i += 3) for (let e = 0; e < 3; e++) { const a = I[i + e], b = I[i + ((e + 1) % 3)]; M[a] += A[b]; C[a]++; M[b] += A[a]; C[b]++; } A = A.map((h, i) => (C[i] ? h * 0.5 + (M[i] / C[i]) * 0.5 : h)); } for (let i = 0; i < n; i++) s.col[i * 4 + 3] = A[i]; }
+  for (const t of s.tone) { let m = 0; for (let i = t.from; i < t.to; i++) m += Math.abs(H[i]); m = Math.max(0.01, m / Math.max(1, t.to - t.from)); for (let i = t.from; i < t.to; i++) { const h = H[i] / m, e = clamp((-h - 0.9) / 3.2) * t.rub, d = clamp((h - 0.5) / 2.8) * t.soot; for (let c = 0; c < 3; c++) { const v = s.col[i * 4 + c]; s.col[i * 4 + c] = clamp(v * (1 + (t.wear[c] - 1) * e) * (1 + (t.dirt[c] - 1) * d)); } } }
+};

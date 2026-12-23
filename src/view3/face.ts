@@ -1,21 +1,18 @@
-import { B, BUILD, rest } from "../sculpt/rest.ts";
-import type { Spray } from "./gpu.ts";
-import { carried, type Skel } from "./skel.ts";
-import type { C3, V3 } from "./vec.ts";
-type Eye = { x: number; at: readonly [number, number, number, number]; c: C3 };
-type Mien = readonly [number, number, number, number];
-const spot = (ch: number, x: number, y: number, z: number, w: number, h: number, c: C3): Eye => { const o = rest(BUILD[ch]).head; return { x: o[0] + x, at: [o[1] + y, z, w, h], c }; };
-export const EYES: Eye[] = [spot(0, 10.4, 2.4, 4, 2.9, 1.9, [9, 4.2, 1.1]), spot(1, 13.4, 3.2, 7.4, 1.8, 1.8, [9, 1.5, 0.4]), spot(2, 11, 2.6, 4.8, 3.6, 3.6, [9, 0.8, 0.35]), spot(3, 9.8, 3, 5, 2.4, 3.4, [7, 6.2, 4.2])];
-const CALM: Mien = [0.5, 0.12, 0.9, 0.8], WRATH: Mien = [0.86, 0.6, 5.5, 1.1], MIEN: Mien[] = [CALM, [0.34, 0.55, 1.6, 1], [1.1, 0.4, 3.4, 1.1], [0.2, -0.55, 0.8, 1], [0.26, 0.3, 1.9, 1], [0.04, 0, 0.1, 0.9]];
+import { eyeOf, FACES } from "../sculpt/visage.ts";
+import type { Four } from "./gpu.ts";
+import type { Mien } from "./skel.ts";
+import type { C3 } from "./vec.ts";
+export type Eye = { at: Four; iris: C3 };
+export const EYES: Eye[] = FACES.map((f, i) => ({ at: eyeOf(i), iris: f.iris }));
+type Look = readonly [open: number, jaw: number, brow: number, squint: number];
+const TOP = 17.5, LOW = -21, SHUT = -2.4, WRATH: Look = [1.12, 14, -0.72, 0.4];
+const LOOKS: Look[] = [[0.82, SHUT, -0.3, 0.1], [0.72, 1.5, -0.7, 0.7], [1.02, 17, -0.6, 0.5], [0.12, 8, -0.8, 0.9], [0.7, SHUT, 0.1, 0.35], [0, 3, 0, 0]];
 export class Visage {
-  v: [number, number, number, number] = [...CALM]; private t: number; ch: number;
-  constructor(ch: number) { this.ch = ch; this.t = ch * 53; }
-  step(mood: number, wrath: boolean) {
-    this.t++; const to = wrath ? WRATH : MIEN[mood] ?? CALM, wink = mood === 0 && !wrath && this.t % 190 < 5, k = mood === 5 ? 0.12 : 0.45; for (let i = 0; i < 4; i++) this.v[i] += ((i === 0 && wink ? 0.03 : to[i]) - this.v[i]) * k; if (mood === 3) this.v[2] *= this.t % 5 < 2 ? 0.6 : 1.1;
+  v: number[] = [...LOOKS[0]]; to: [number, number] = [0, 0]; private at: [number, number] = [0, 0]; private t: number;
+  constructor(ch: number) { this.t = ch * 53; }
+  step(mood: number, wrath: boolean, aim: [number, number] = [0, 0]) {
+    this.t++; const to = wrath ? WRATH : LOOKS[mood] ?? LOOKS[0], n = this.t % 190, wink = !wrath && mood !== 3 && mood !== 5 && (n < 5 || (n > 96 && n < 100)), k = mood === 5 ? 0.12 : 0.42; for (let i = 0; i < 4; i++) this.v[i] += ((i === 0 && wink ? 0 : to[i]) - this.v[i]) * k; if (mood === 3) this.v[1] += Math.sin(this.t * 1.7) * 0.8; for (const i of [0, 1] as const) this.at[i] += (aim[i] + 0.03 * Math.sin(this.t * 0.043 + i * 2) - this.at[i]) * 0.35;
   }
-  pair(s: Skel): [V3, V3] { const e = EYES[this.ch]; return [carried(s, this.ch, B.HEAD, [e.x, e.at[0], e.at[1]]), carried(s, this.ch, B.HEAD, [e.x, e.at[0], -e.at[1]])]; }
-  emit(o: Spray, s: Skel) {
-    const e = EYES[this.ch], g = this.v[2] * Math.min(1, this.v[0] * 3), now = this.pair(s), dim = Math.min(1, 3 / (e.c[0] * 0.3 + e.c[1] * 0.6 + e.c[2] * 0.1)), tone = (k: number): C3 => [e.c[0] * k * dim, e.c[1] * k * dim, e.c[2] * k * dim];
-    if (g > 0.5) for (const p of now) { const q: V3 = [p[0], p[1], p[2] + 3]; o.puff(q, 3.5 + g * 1.9, 0, tone(0.035 * g), 0); if (g > 4.2) o.quad([q[0] - 30, q[1] - 0.45, q[2]], [q[0] + 30, q[1] - 0.45, q[2]], [q[0] + 30, q[1] + 0.45, q[2]], [q[0] - 30, q[1] + 0.45, q[2]], 2, tone(0.12 * (g - 4)), 0); }
-  }
+  mien(): Mien { const [o, jaw, brow, s] = this.v; return { lid: (1 - o) * 28 + s * 3, bag: Math.max(0, 1 - o) * 10 + s * 5, jaw, brow }; }
+  gaze(): Four { const { lid, bag } = this.mien(), R = Math.PI / 180; return [this.at[0], this.at[1], Math.sin((TOP - lid) * R), Math.sin((LOW + bag) * R)]; }
 }
