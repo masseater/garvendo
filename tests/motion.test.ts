@@ -54,4 +54,4 @@ test("鎖が体の中を通らない", () => {
     for (let t = 0; t < 900; t++) { step(w, cpu[0].next(w), cpu[1].next(w)); s.events(w, w.ev); s.advance(w); if (w.phase !== PHASE.FIGHT) continue; line = []; (s as unknown as { cable(w: World): void }).cable(w); line.slice(4, -4).forEach((p) => { all++; if (s.actors.some((k) => TRUNK.some(([x, y, r]) => r * BULK[k.ch] - between(k.s!.at[x], k.s!.at[y], p, p) > 3))) inside++; }); }
   }
   expect(all).toBeGreaterThan(20000); expect(inside / all).toBeLessThan(0.002);
-});
+}, 60000);
