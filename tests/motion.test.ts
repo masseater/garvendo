@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
 import { CAST } from "../src/sim/cast.ts";
-import { createCpu, STYLES } from "../src/sim/cpu.ts";
 import { press } from "../src/sim/route.ts";
 import { IN, PHASE, S, type Slot, type World } from "../src/sim/types.ts";
 import { createWorld, moveOf, step } from "../src/sim/world.ts";
@@ -12,19 +11,9 @@ import { THROWS as HOISTS } from "../src/view/toss.ts";
 import type { Node } from "../src/sculpt/drape.ts";
 import type { Links } from "../src/view3/chain.ts";
 import type { Cast3 } from "../src/view3/load.ts";
-import type { Gpu } from "../src/view3/gpu.ts";
 import type { Shelf } from "../src/view3/herd.ts";
-import { Scene } from "../src/view3/scene3.ts";
-import type { Set3 } from "../src/view3/stage3.ts";
-class Dry extends Scene {
-  override setStage(i: number) { this.set = { herds: [] } as unknown as Set3; this.stageId = i; }
-}
-const gpu = { linkMesh() {}, drop() {}, scatter() {} } as unknown as Gpu, bodies = CAST.map(() => ({ skin: {}, nodes: [] }) as unknown as Cast3);
-const open = (a: number, b: number, gap: number): { w: World; s: Scene; go: (x?: number, y?: number) => void } => {
-  const w = createWorld(a, b), s = new Dry(gpu, bodies, {} as Shelf); w.phase = PHASE.FIGHT; w.p[0].x = STAGE.center - (gap * U) / 2; w.p[1].x = STAGE.center + (gap * U) / 2; w.rope = 620 * U; s.reset(w, [0, 0]); const go = (x = 0, y = 0) => { step(w, x, y); s.events(w, w.ev); s.advance(w); }; for (let i = 0; i < 40; i++) go(); return { w, s, go };
-};
-const turn = (a: number[], b: number[]) => (Math.acos(Math.max(-1, Math.min(1, a.reduce((m, v, i) => m + v * b[i], 0) / (Math.hypot(...a) * Math.hypot(...b) || 1)))) * 180) / Math.PI, less = (a: readonly number[], b: readonly number[]) => a.map((v, i) => v - b[i]);
-const NAMES = CAST.map((c, i) => [c.name, i] as const), BLOWS: Slot[] = ["5A", "2A", "5B", "2B", "6B"];
+import { ARMS, between, BULK, Dry, duel, gpu, less, NAMES, open, type P3, TRUNK, turn } from "./dry.ts";
+const BLOWS: Slot[] = ["5A", "2A", "5B", "2B", "6B"];
 describe.each(NAMES)("%s の動き", (_, ch) => {
   test.each([["前", IN.R], ["後ろ", IN.L]])("%s歩きで、床に着いた足が滑らない", (_n, key) => {
     const { s, go } = open(ch, (ch + 1) % 4, key === IN.R ? 700 : 260), feet = s.actors[0].flesh.feet.s; let was = feet.map((q) => ({ x: q.x, mode: q.mode })), steps = 0;
@@ -47,9 +36,6 @@ describe.each(NAMES)("%s の動き", (_, ch) => {
     if (m!.s >= 9) expect(run.at(-1)! / whole).toBeLessThan(0.62); expect(hit[1]).toBeGreaterThan(x0 - 6); expect(hit[1]).toBeLessThan(x1 + 16); expect(hit[2]).toBeGreaterThan(y0 - 14); expect(hit[2]).toBeLessThan(y1 + 14);
   });
 });
-type P3 = [number, number, number];
-const between = (a: P3, b: P3, c: P3, d: P3): number => { let best = Infinity; for (let i = 0; i <= 12; i++) { const p = a.map((v, k) => v + ((b[k] - v) * i) / 12), e = d.map((v, k) => v - c[k]), l = e.reduce((q, v) => q + v * v, 1e-9), t = Math.max(0, Math.min(1, p.reduce((q, v, k) => q + (v - c[k]) * e[k], 0) / l)); best = Math.min(best, Math.hypot(...p.map((v, k) => v - c[k] - e[k] * t))); } return best; };
-const BULK = [1, 1.42, 0.86, 0.86], TRUNK = [["pelvis", "mid", 13], ["mid", "chest", 14], ["chest", "neck", 10.4], ["neck", "head", 9.7]] as const, ARMS = [["shN", "elN"], ["elN", "haN"], ["shF", "elF"], ["elF", "haF"]] as const;
 const THROWS: [string, number, Slot][] = [...NAMES.map(([n, i]): [string, number, Slot] => [`${n}の投げ`, i, "T"]), ["ゴズの解体", 1, "6C"]];
 describe.each(THROWS)("%s", (_, ch, slot) => {
   test.each(NAMES)("%s を持ち上げて叩きつけるまで、胴と腕が相手の胴に入らず、当たる瞬間に落ちている", (_n, foe) => {
@@ -62,9 +48,9 @@ describe.each(THROWS)("%s", (_, ch, slot) => {
 test("試合を通して、首が折れず、画面が止まるあいだに足が滑らず、型の表が書き換わらない", () => {
   const book = JSON.stringify([BOOKS, FALLS, GRAND, HOISTS, LEAPS, SWAYS]); let bent = 0, all = 0, slid = 0, held = 0;
   for (const [a, b, seed] of [[0, 1, 3], [2, 3, 5]]) {
-    const w = createWorld(a, b), s = new Dry(gpu, bodies, {} as Shelf), cpu = [createCpu(0, seed, STYLES[4]), createCpu(1, seed + 100, STYLES[4])]; s.reset(w, [0, 0]);
+    const { w, s, next } = duel(a, b, seed);
     for (let t = 0; t < 3600; t++) {
-      const was = s.actors.map((k) => k.flesh.feet.s.map((q) => (q.mode === 0 ? q.x : null))), stop = w.stop > 1; step(w, cpu[0].next(w), cpu[1].next(w)); s.events(w, w.ev); s.advance(w); if (w.phase !== PHASE.FIGHT) continue;
+      const was = s.actors.map((k) => k.flesh.feet.s.map((q) => (q.mode === 0 ? q.x : null))), stop = w.stop > 1; next(); if (w.phase !== PHASE.FIGHT) continue;
       s.actors.forEach((k, i) => { const q = k.s!.at; all++; if (turn(less(q.chest, q.mid), less(q.head, q.neck)) > 72) bent++; if (stop && w.stop > 0) k.flesh.feet.s.forEach((v, j) => { const x = was[i][j]; if (x === null || v.mode !== 0) return; held++; if (Math.abs(v.x - x) > 0.01) slid++; }); });
     }
   }
@@ -81,8 +67,8 @@ test("燕尾は腰より前へ出ず、着地すると垂れる", () => {
 });
 test("鎖が体の中を通らない", () => {
   let inside = 0, all = 0; for (const [a, b, seed] of [[0, 1, 3], [2, 3, 5]]) {
-    const w = createWorld(a, b), s = new Dry(gpu, bodies, {} as Shelf), cpu = [createCpu(0, seed, STYLES[4]), createCpu(1, seed + 100, STYLES[4])]; let line: P3[] = []; s.links = { reset() {}, coil() {}, run(p: P3[]) { if (p.length > 30) line = p; return 0; } } as unknown as Links; s.reset(w, [0, 0]);
-    for (let t = 0; t < 900; t++) { step(w, cpu[0].next(w), cpu[1].next(w)); s.events(w, w.ev); s.advance(w); if (w.phase !== PHASE.FIGHT) continue; line = []; (s as unknown as { cable(w: World): void }).cable(w); line.slice(4, -4).forEach((p) => { all++; if (s.actors.some((k) => TRUNK.some(([x, y, r]) => r * BULK[k.ch] - between(k.s!.at[x], k.s!.at[y], p, p) > 3))) inside++; }); }
+    const { w, s, next } = duel(a, b, seed); let line: P3[] = []; s.links = { reset() {}, coil() {}, run(p: P3[]) { if (p.length > 30) line = p; return 0; } } as unknown as Links;
+    for (let t = 0; t < 900; t++) { next(); if (w.phase !== PHASE.FIGHT) continue; line = []; (s as unknown as { cable(w: World): void }).cable(w); line.slice(4, -4).forEach((p) => { all++; if (s.actors.some((k) => TRUNK.some(([x, y, r]) => r * BULK[k.ch] - between(k.s!.at[x], k.s!.at[y], p, p) > 3))) inside++; }); }
   }
   expect(all).toBeGreaterThan(20000); expect(inside / all).toBeLessThan(0.002);
 }, 60000);
