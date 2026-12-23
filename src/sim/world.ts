@@ -141,7 +141,7 @@ const pull = (w: World, i: number) => {
   if (castOf(f).light) { f.st = S.AIR; f.t = 0; f.y = 1; f.vy = 860; f.airUsed = 0; f.vx = 0; f.drag = 18; f.dragV = -idiv(need, 20); return; }
   setState(f, S.REEL); f.drag = clamp(idiv(Math.abs(need), 2600), 6, 15); f.stun = f.drag; f.dragV = -idiv(need, f.drag);
 };
-const WAVE: Move = { slot: "6E", name: "波打ち", s: 1, a: 0, r: 18, box: [0, 0, 0, 0], dmg: 30, onHit: 4, onBlock: -4, level: "low", push: 260, stop: 7 };
+const WAVE: Move = { slot: "6E", name: "波打ち", s: 1, a: 0, r: 18, box: [0, 0, 0, 0], dmg: 44, onHit: 0, onBlock: 2, level: "low", push: 300, stop: 9, down: true };
 const special = (w: World, i: number, m: Move) => {
   const f = w.p[i];
   if (m.special === "pull") pull(w, i);
@@ -325,7 +325,7 @@ const apply = (w: World, c: Contact) => {
     f.contact = Math.max(f.contact, 1);
     const heavy = o.blockRun > RULE.blockRunLimit;
     setState(o, S.BLOCK); o.crouch = low ? 1 : 0; o.guard = 1; o.mv = -1; o.stun = last ? rest + m.onBlock : (m.gap ?? 1) + 12; o.struck = 0; o.stunMax = o.stun;
-    o.face = -dir; o.vx = dir * idiv(m.push * (heavy ? 300 : 165), 100);
+    o.face = -dir; o.vx = dir * idiv(m.push * (heavy ? 320 : 225), 100);
     if (m.pull) o.vx = -dir * Math.min(1100, idiv(m.pull * U * 14, 200));
     if (heavy) o.blockRun = 0;
     if (m.slot.endsWith("C") || m.slot === "SP") o.hp = Math.max(1, o.hp - Math.max(1, idiv(m.dmg * RULE.chip, 100)));
@@ -347,7 +347,7 @@ const apply = (w: World, c: Contact) => {
   o.guard = 0; o.crouch = 0; o.low = 0; o.mv = -1; o.root = 0; o.drag = 0; o.waveV = 0;
   if (last && (m.launch || m.down || m.blow || air || cap || o.hp === 0)) {
     o.st = S.AIRHIT; o.t = 0; o.launched++; o.y = Math.max(o.y, 1);
-    const [lx, ly] = m.launch ?? m.blow ?? [m.down ? 900 : 620, air ? 760 : m.level === "low" ? 520 : 700];
+    const [lx, ly] = m.launch ?? m.blow ?? [m.down ? 1350 : 700, air ? 760 : m.level === "low" ? 520 : 700];
     o.vx = dir * lx; o.vy = Math.max(260, ly - (o.launched - 1) * 110); o.stun = 99;
     if (f.y > 0 && c.via === "body" && m.slot === "jA") { o.vx = idiv(f.vx * 9, 10); o.vy = 640; f.vy = Math.max(f.vy, 480); }
     if (cap) o.launched = RULE.juggleMax;

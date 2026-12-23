@@ -10,7 +10,7 @@ type Job = { kind: string; a: number; b: number; sa: Style; sb: Style; seed: num
 type Out = { kind: string; a: number; b: number; r: number; f: number; rounds: number; swings: number[]; hits: Record<string, number>; scene: Record<string, Record<string, number>>; lead: number; down: number; back: number; dmg: Record<string, number>; maxCombo: number; notes: Record<string, number> };
 const inc = (o: Record<string, number>, k: string, n = 1) => { o[k] = (o[k] ?? 0) + n; };
 const run = (j: Job): Out => {
-  const out: Out = { kind: j.kind, a: j.a, b: j.b, r: -1, f: 0, rounds: 0, swings: Array(32).fill(0), hits: {}, scene: { 立ち回り: {}, 攻め: {}, 守り: {}, 逆転: {} }, lead: 0, down: 0, back: 0, dmg: {}, maxCombo: 0, notes: {} };
+  const out: Out = { kind: j.kind, a: j.a, b: j.b, r: -1, f: 0, rounds: 0, swings: Array(38).fill(0), hits: {}, scene: { 立ち回り: {}, 攻め: {}, 守り: {}, 逆転: {} }, lead: 0, down: 0, back: 0, dmg: {}, maxCombo: 0, notes: {} };
   let sign = 0; let worst = [0, 0];
   const w = playMatch(j.a, j.b, j.seed, j.sa, j.sb, (w) => {
     const [p, q] = w.p, pr = (p.hp / CAST[p.ch].hp) * 100, qr = (q.hp / CAST[q.ch].hp) * 100;
@@ -18,11 +18,11 @@ const run = (j: Job): Out => {
     worst = [Math.max(worst[0], qr - pr), Math.max(worst[1], pr - qr)];
     for (const e of w.ev) {
       if (e.k === "swing" || e.k === "super") {
-        const f = w.p[e.who], o = w.p[1 - e.who], mv = e.k === "super" ? 12 : slotIndex[e.note as keyof typeof slotIndex]; out.swings[e.who * 16 + mv]++;
+        const f = w.p[e.who], o = w.p[1 - e.who], mv = e.k === "super" ? 12 : slotIndex[e.note as keyof typeof slotIndex]; out.swings[e.who * 19 + mv]++;
         const mr = e.who ? qr : pr, or = e.who ? pr : qr, foeAtk = o.st === S.ATK && Math.abs(o.x - f.x) < 330 * U;
         const scene = or - mr > 30 ? "逆転" : o.st === S.HIT || o.st === S.AIRHIT || o.st === S.BLOCK || o.st === S.DOWN || o.st === S.RISE ? "攻め" : foeAtk || f.blockRun > 0 ? "守り" : "立ち回り";
         const m = CAST[f.ch].moves[mv]; let use = "";
-        if (e.k === "super") use = "張った鎖の超必殺"; else if (e.note === "5E") use = planted(o) ? "踏ん張った相手へ飛び込む" : "浮いた相手を引き寄せる"; else if (e.note === "6E") use = "鎖を波打たせる"; else if (e.note === "4E") use = "鎖を縮める"; else if (m.line) use = "張った鎖を払う"; else if (m.special === "peg" || m.special === "zip") use = "杭に鎖を掛ける"; else if (m.special === "pin") use = "鎖を踏む"; else if (m.special === "ride") use = "鎖を渡る";
+        if (e.k === "super") use = "張った鎖の超必殺"; else if (e.note === "5E") use = planted(o) ? "踏ん張った相手へ飛び込む" : "浮いた相手を引き寄せる"; else if (e.note === "2E") use = "鎖に波を走らせる"; else if (e.note === "6E") use = "鎖を鞭にして打つ"; else if (e.note === "4T") use = "鎖で振り回す"; else if (e.note === "jE") use = "空中から鎖で渡る"; else if (m.special === "out") use = "鎖を繰り出す"; else if (e.note === "4E") use = "鎖を縮める"; else if (m.line) use = "張った鎖を払う"; else if (m.special === "peg" || m.special === "zip") use = "杭に鎖を掛ける"; else if (m.special === "pin") use = "鎖を踏む"; else if (m.special === "ride") use = "鎖を渡る";
         else if (f.t <= 2 && m.dmg > 0 && w.rope <= 380 * U && m.blow) use = "短い鎖で跳ね返す";
         inc(out.scene[scene], use || "鎖を使わない技");
       }
@@ -52,7 +52,7 @@ else {
   const total = matrix.map((r, i) => +((r.reduce((s, v, j) => s + (i === j ? 0 : v), 0)) / 3).toFixed(3));
   const scene: Record<string, Record<string, number>> = {}; for (const x of pair) for (const [k, v] of Object.entries(x.scene)) { scene[k] ??= {}; for (const [q, n] of Object.entries(v)) inc(scene[k], q, n); }
   const share = Object.fromEntries(Object.entries(scene).map(([k, v]) => { const s = Object.values(v).reduce((a, b) => a + b, 0); return [k, Object.fromEntries(Object.entries(v).sort((a, b) => b[1] - a[1]).map(([q, n]) => [q, +(n / s).toFixed(3)]))]; }));
-  const swings = CAST.map((c, k) => { const s = Array(16).fill(0); for (const x of pair) { if (x.a === k) for (let m = 0; m < 16; m++) s[m] += x.swings[m]; if (x.b === k) for (let m = 0; m < 16; m++) s[m] += x.swings[16 + m]; } const t = s.reduce((a, b) => a + b, 0); return [c.name, Object.fromEntries(s.map((v, m) => [c.moves[m].slot, +(v / t).toFixed(3)]))]; });
+  const swings = CAST.map((c, k) => { const s = Array(19).fill(0); for (const x of pair) { if (x.a === k) for (let m = 0; m < 19; m++) s[m] += x.swings[m]; if (x.b === k) for (let m = 0; m < 19; m++) s[m] += x.swings[19 + m]; } const t = s.reduce((a, b) => a + b, 0); return [c.name, Object.fromEntries(s.map((v, m) => [c.moves[m].slot, +(v / t).toFixed(3)]))]; });
   const hits: Record<string, number> = {}, notes: Record<string, number> = {}; for (const x of pair) { for (const [k, v] of Object.entries(x.hits)) inc(hits, k, v); for (const [k, v] of Object.entries(x.notes)) inc(notes, k, v); }
   const rounds = pair.reduce((s, x) => s + x.rounds, 0);
   const bl = [...res.filter((x) => x.kind === "blind").map((x) => x.r === 0), ...res.filter((x) => x.kind === "blind~").map((x) => x.r === 1)];

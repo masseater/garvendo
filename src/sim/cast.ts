@@ -11,7 +11,7 @@ const SPECIALS: Slot[] = ["5C", "6C", "2C", "4C", "5E", "6E", "4E", "2E", "4T"];
 const tug = (name: string, special: "pull" | "wave" | "reel" | "out", s = 7, r = 14): Spec => ({ name, s, a: 2, r, box: [0, 0, 0, 0], dmg: 0, onHit: 0, onBlock: 0, level: "mid", push: 0, stop: 0, special, firm: true });
 const toss = (name: string, dmg: number, reach = 92): Spec => ({ name, s: 5, a: 2, r: 28, box: [0, reach, 40, 150], dmg, onHit: 0, onBlock: 0, level: "throw", push: 900, stop: 10, down: true, firm: true });
 
-const lash = (name: string, s: number, near: number, reach: number, dmg: number, more: Partial<Spec> = {}): Spec => ({ name, s, a: 5, r: 24, box: [near, reach, 50, 150], dmg, onHit: 3, onBlock: -8, level: "mid", push: 380, stop: 11, rope: true, ...more });
+const lash = (name: string, s: number, near: number, reach: number, dmg: number, more: Partial<Spec> = {}): Spec => ({ name, s, a: 5, r: 24, box: [near, reach, 50, 150], dmg, onHit: 3, onBlock: -8, level: "mid", push: 380, stop: 11, rope: true, onlyHit: ["5E", "SP"], ...more });
 const whirl = (name: string, dmg: number, reach = 92): Spec => ({ ...toss(name, dmg, reach), s: 11, a: 3, r: 72 });
 export const CAST: Cast[] = [
   {

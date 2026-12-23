@@ -33,7 +33,7 @@ const common = (ch: number): Record<string, string> => { const [FULL, LOW, END] 
   jab: `${FULL} >6C 1*4`, jabThrow: "5A 5*11 5T 5*4", poke: "5B 5*3 >5C 1*4", pokeUp: `5B 5*3 ${ch === 1 ? END : `!6B 5*3 !2C ${AIR}`}`, lowUp: `${LOW} ${END}`, jumpLong: `9*4 5*22 5B 5*9 ${FULL} ${END}`, jabUp: `${FULL} ${END}`, jabPull: `${FULL} !6B 5*3 !4C 1*4`, pokePull: "5B 5*3 >4C 1*4", poke2: "5B 1*6", sweep: "2B 1*8", lowjab: "2A 5*3 >2B 1*6", overLong: `6B 5*3 ${ch === 1 ? "!5C 1*4" : `!2C ${AIR}`}`, over: "6B 1*8", throw: "5T 1*6",
   backJab: `1*12 ${FULL} ${END}`, backThrow: "1*13 5T 5*4", afterJab: `~ ${FULL} ${END}`, afterPoke: "~ 5B 5*3 >5C 1*4", afterRise: ch === 1 ? "~ 2C 1*4" : `~ 2C ${AIR}`, afterWave: "~ 2E 1*3", yieldGuard: "= 1*4", yieldJab: `= ${FULL} ${END}`, yieldPoke: "= 5B 5*3 >5C 1*4", jabOver: "5A 5*3 >6B 1*8", pokeTug: `5B 5*3 >5E ^ ${FULL} ${END}`, jabTug: `${FULL} >5E ^ ${FULL} ${END}`, pokeReel: "5B 5*3 >4E 1*4", pokeWave: `5B 5*3 >2E 5*18 5E ^ ${FULL} ${END}`, sweepTug: `2B 5*8 5E ^ ${FULL} ${END}`,
   pokeSnap: ch === 3 ? `5B 5*3 >4C 5*24 5E ^ ${FULL} ${END}` : `5B 5*3 !5C 5*${[28, 27, 25][ch]} 5E ^ ${FULL} ${END}`, jabSnap: ch === 3 ? `${FULL} !6B 5*3 !4C 5*24 5E ^ ${FULL} ${END}` : `${FULL} !5C 5*${[28, 27, 25][ch]} 5E ^ ${FULL} ${END}`, snapLift: ch === 1 ? `5B 5*3 !5C 5*27 5A 5*3 >5B 5*3 !5C 1*4` : `5B 5*3 !5C 5*24 2C ${AIR}`,
-  c5: "5C 1*6", c6: "6C 1*6", c2: ch === 1 ? "2C 1*6" : `2C ${AIR}`, c4: "4C 1*6", sup: "5S 5*8", strB: ">5B 5*3 >5C 1*6", strC: ">6C 1*8", strT: "1*2 5T 1*6", tug: `5E ^ ${FULL} ${END}`, tugThrow: "5E 5*17 5T 1*4", tugGuard: "5E 1*24", lateTug: `1*10 5E ^ ${FULL} ${END}`, lash: "6E 1*6", lashTug: `6E 5*8 5E ^ ${FULL} ${END}`, dashLash: "6*2 5*2 6*8 6E 1*6", backLash: "4*2 5*2 4*2 5*20 6E 1*6", airTug: `9*4 5*12 5E 5*9 5B 5*9 ${FULL} ${END}`, airTugLate: "8*4 5*20 5E 5*8 5A 5*6", whirl: "4T 5*8", jabWhirl: `${FULL} !4T 5*66 5E ^`, pokeWhirl: "5B 5*3 !4T 5*66 5E ^", lashDash: `6E 5*10 6*2 5*2 6*2 5*6 ${FULL} ${END}`, dashWhirl: "6*2 5*2 6*2 5*6 4T 5*40", wave: "2E 1*10", waveTug: `2E 5*20 5E ^ ${FULL} ${END}`, reel: "4E 1*8", reelJab: `4E 5*15 ${FULL} ${END}`, strain: "4*30 5S 5*6",
+  c5: "5C 1*6", c6: "6C 1*6", c2: ch === 1 ? "2C 1*6" : `2C ${AIR}`, c4: "4C 1*6", sup: "5S 5*8", strB: ">5B 5*3 >5C 1*6", strC: ">6C 1*8", strT: "1*2 5T 1*6", tug: `5E ^ ${FULL} ${END}`, tugThrow: "5E 5*17 5T 1*4", tugGuard: "5E 1*24", lateTug: `1*10 5E ^ ${FULL} ${END}`, lash: "6E 1*6", lashTug: `6E 5*3 !5E ^ ${FULL} ${END}`, dashLash: "6*2 5*2 6*8 6E 1*6", backLash: "4*2 5*2 4*2 5*20 6E 1*6", airTug: `9*4 5*12 5E 5*9 5B 5*9 ${FULL} ${END}`, airTugLate: "8*4 5*20 5E 5*8 5A 5*6", whirl: "4T 5*8", jabWhirl: `${FULL} !4T 5*66 5E ^`, pokeWhirl: "5B 5*3 !4T 5*66 5E ^", lashDash: `6E 5*10 6*2 5*2 6*2 5*6 ${FULL} ${END}`, dashWhirl: "6*2 5*2 6*2 5*6 4T 5*40", wave: "2E 1*10", waveTug: `2E 5*26 5E ^ ${FULL} ${END}`, reel: "4E 1*8", reelJab: `4E 5*15 ${FULL} ${END}`, strain: "4*30 5S 5*6",
 }; };
 const FULL = "5A 5*3 >2A 5*3 >5B 5*3", SIGNATURE: Record<string, string>[] = [
   { ropeTug: `4C 5*3 >5E ^ ${FULL} !2C ${AIR}`, ropeWave: "4C 1*20 2E 1*4" },
@@ -86,6 +86,7 @@ export const STYLES: Style[] = [
   { name: "死刑囚", note: "起き上がりに昇り技を出す。起き攻めで待てば隙だらけ", delay: 17, noise: 8, depth: 40, samples: 4, wide: 20, think: 11, guardMiss: 7, habits: [{ situation: "wake", plan: "c2", rate: 58 }, { situation: "air", plan: "c2", rate: 40 }] },
   { name: "胴元", note: "よく出す手を覚えて返す。同じ手を続けない", delay: 15, noise: 3, depth: 60, samples: 5, wide: 99, recheck: 20, think: 7, guardMiss: 2, habits: [{ situation: "lead", plan: "backdash", rate: 14 }], learn: true },
 ];
+const IDEAL = [430, 230, 300, 360];
 const value = (w: World, me: number, h0: number, g0: number, blind: boolean): number => {
   const f = w.p[me], o = w.p[1 - me], d = Math.abs(f.x - o.x) / U;
   let v = (g0 - o.hp) - (h0 - f.hp);
@@ -94,7 +95,7 @@ const value = (w: World, me: number, h0: number, g0: number, blind: boolean): nu
   if (f.st === S.ATK) { const m = moveOf(f)!; if (!f.contact && f.t >= m.s) v -= 9; }
   if (o.st === S.THROWN) v += castOf(f).moves[f.mv]?.dmg ?? 90; if (f.st === S.THROWN) v -= castOf(o).moves[o.mv]?.dmg ?? 90;
   const wall = Math.min(f.x - STAGE.left, STAGE.right - f.x) / U; if (wall < 90) v -= (90 - wall) / 7;
-  const ideal = CAST[f.ch].moves[2].box[1] + 30; v -= Math.abs(d - ideal) * 0.05;
+  v -= Math.max(0, Math.abs(d - IDEAL[f.ch]) - 60) * 0.06;
   if (!blind) { if (superReady(w, f)) v += o.st === S.HIT || o.st === S.AIRHIT ? 18 : 7; if (f.setT > 0) v += 9; if (o.setT > 0) v -= 9; }
   return v;
 };
