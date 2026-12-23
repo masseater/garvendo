@@ -25,7 +25,7 @@ const all = [
   ["勝ち抜き", true, async (t) => {
     await confirm(t, "ladder", 1); let lost = 0;
     for (let r = 0, n = 0; r < 6 && n < 30; n++) { await t.see(`${r + 1}人目の紹介`, "#card", `${r + 1}人目`); await t.press("Enter"); const w = await t.over([n === 0 ? null : 4, null]); if (w === "カチ") { await t.go("next"); r++; } else { lost++; await t.go("again"); } }
-    if (!lost) throw new Error("負けを確かめていない"); await t.see("勝ち抜いた後", "#res", "6人を倒した"); await t.go("title"); await t.see("題字へ戻る", "#title");
+    if (!lost) throw new Error("負けを確かめていない"); await t.see("勝ち抜いた後", "#res", "6人を動かなくした"); await t.go("title"); await t.see("題字へ戻る", "#title");
   }],
   ["CPU戦", true, async (t) => {
     await confirm(t, "cpu", 4); const lose = await t.over([null, null]); if (lose !== "マケ") throw new Error("棒立ちで負けない: " + lose); await t.see("負けた理由", "#res", "決め手"); await t.go("again"); await t.over([4, null]); await t.go("watch"); await t.over([null, null]); await t.see("再生の一致", "#res", "最後の状態まで一致した"); await t.go("title"); await t.go("replays"); await t.see("記録の一覧", "#list", "CPU戦"); await t.press("Enter"); await t.run(200); await t.press("Escape"); await t.see("再生中の一時停止", "#stop"); await t.pick("speed"); await t.press("KeyD", "KeyD", "KeyD"); await t.go("resume"); await t.over([null, null]); await t.go("title"); await t.go("cpu"); await t.press("Enter", "KeyG", "KeyG"); await t.see("選ぶ途中で戻る", "#title");
