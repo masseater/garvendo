@@ -72,7 +72,7 @@ export const CAST: Cast[] = [
     }),
   },
   {
-    id: "yomi", name: "ヨミ", title: "葬儀屋", height: 198, crouch: 122, width: 28, hp: 1082, walkF: 330, walkB: 300, dash: 840, dashT: 19, back: 740, backT: 23, jumpV: 1540, jumpX: 420,
+    id: "yomi", name: "ヨミ", title: "葬儀屋", height: 198, crouch: 122, width: 28, hp: 1104, walkF: 330, walkB: 300, dash: 840, dashT: 19, back: 740, backT: 23, jumpV: 1540, jumpX: 420,
     moves: build({
       "5A": { name: "指弾き", s: 6, a: 3, r: 9, box: [24, 122, 104, 156], dmg: 32, onHit: 4, onBlock: -1, level: "mid", push: 460, stop: 7, firm: true, chain: ["2A", "5B", "2B", "6B", ...SPECIALS] },
       "2A": { name: "袖払い", s: 7, a: 3, r: 10, box: [24, 132, 2, 48], dmg: 26, onHit: 3, onBlock: -2, level: "low", push: 430, stop: 6, firm: true, low: true, chain: ["5B", "2B", ...SPECIALS] },

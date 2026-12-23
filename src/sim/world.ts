@@ -72,7 +72,7 @@ const begin = (w: World, i: number, slot: Slot) => {
   const m = castOf(f).moves[f.mv]; if (slot === "6E") emit(w, "lash", i, f.x, f.y + 90 * U, f.face, 1, "rope");
   if (air) { f.t = 1; f.airUsed++; } else { f.st = S.ATK; f.t = 1; f.vx = idiv(f.vx, 3); f.crouch = 0; f.low = m.low ? 1 : 0; }
   if (m.inv && m.inv[0] === 1) f.inv = Math.max(f.inv, 1);
-  if (slot === "SP") { w.freeze = m.freeze ?? 0; f.used++; emit(w, "super", i, f.x, f.y + 120 * U, f.face, 3, "body", m.name); }
+  if (slot === "SP") { w.freeze = Math.max(w.freeze, m.freeze ?? 0); f.used++; emit(w, "super", i, f.x, f.y + 120 * U, f.face, 3, "body", m.name); }
   else emit(w, "swing", i, f.x, f.y + ((m.box[2] + m.box[3]) >> 1) * U, f.face, m.dmg >= 75 ? 2 : m.dmg >= 50 ? 1 : 0, "body", slot);
 };
 const readButtons = (f: Fighter, inp: number, age = 1) => {
@@ -111,7 +111,11 @@ const upgrade = (w: World, i: number) => {
 const spent = (f: Fighter) => f.tugs + f.snaps >= RULE.reins;
 const shy = (n: number, by: number) => sign(n) * Math.max(0, Math.abs(n) - by);
 const fresh = (w: World, i: number) => { const f = w.p[i], o = w.p[1 - i]; if (o.st !== S.HIT && o.st !== S.AIRHIT) { f.combo = 0; f.comboDmg = 0; f.comboT = 0; f.tugs = 0; f.snaps = 0; o.launched = 0; o.crashed = 0; } };
-const spot = (w: World, i: number) => { const f = w.p[i], o = w.p[1 - i], dir = o.x >= f.x ? 1 : -1, front = f.x + dir * ((castOf(f).width + castOf(o).width) * U + ROPE.gap); return f.setT > 0 && (f.setX - f.x) * dir > 0 ? f.setX : front; };
+const spot = (w: World, i: number) => { const f = w.p[i], o = w.p[1 - i], dir = sign(o.x - f.x) || f.face, front = f.x + dir * ((castOf(f).width + castOf(o).width) * U + ROPE.gap); return f.setT > 0 && (f.setX - f.x) * dir > 0 ? f.setX : front; };
+const clash = (w: World, i: number) => {
+  const gap = w.p[1].x - w.p[0].x, mid = idiv(w.p[0].x + w.p[1].x, 2); for (const q of w.p) { free(q); q.stun = 18; q.stunMax = 18; setState(q, S.BLOCK); q.drag = 10; q.dragV = castOf(q).heavy ? 0 : idiv(q === w.p[0] ? gap : -gap, 28); q.bE = 99; }
+  w.stop = 10; emit(w, "tug", i, mid, 100 * U, 0, 3, "rope", "clash");
+};
 const glide = (w: World, i: number) => { const f = w.p[i], need = shy(spot(w, i) - w.p[1 - i].x, ROPE.stand >> 1); f.mv = -1; f.airUsed = 0; f.drag = 13; f.dragV = -idiv(need, 13); f.vx = 0; f.vy = 160; emit(w, "tug", i, f.x, f.y, f.face, 1, "rope", "self"); };
 const haul = (w: World, i: number, extra: number) => {
   const f = w.p[i], o = w.p[1 - i]; fresh(w, i);
@@ -120,10 +124,10 @@ const haul = (w: World, i: number, extra: number) => {
   const last = spent(f); f.combo++; f.contact = 2; f.tugs++;
   const dmg = Math.max(1, idiv(ROPE.dmg * RULE.scale[Math.min(f.combo - 1, RULE.scale.length - 1)], 100)), flying = o.y > 0;
   o.hp = Math.max(0, o.hp - dmg); f.comboDmg += dmg;
-  o.guard = 0; o.crouch = 0; o.low = 0; o.mv = -1; o.root = 0; o.face = f.x >= o.x ? 1 : -1; o.vx = 0; o.waveV = 0;
+  o.guard = 0; o.crouch = 0; o.low = 0; o.mv = -1; o.root = 0; o.face = sign(f.x - o.x) || -f.face; o.vx = 0; o.waveV = 0;
   if (last) { o.st = S.AIRHIT; o.t = 0; o.launched = RULE.juggleMax; o.y = Math.max(1, o.y); o.vy = flying ? -RULE.slam : 520; o.stun = 99; o.drag = 12; o.dragV = idiv(need, 24); }
   else if (!(f.setT > 0) && (flying || Math.abs(o.x - f.x) < ROPE.fling)) {
-    const dir = o.x >= f.x ? -1 : 1, big = castOf(o).heavy ? 1 : 0, far = Math.abs(o.x - f.x) + ROPE.over;
+    const dir = sign(f.x - o.x) || -f.face, big = castOf(o).heavy ? 1 : 0, far = Math.abs(o.x - f.x) + ROPE.over;
     f.face = dir; o.face = -dir; o.st = S.AIRHIT; o.t = 0; o.launched++; o.y = Math.max(1, o.y); o.stun = 99; o.vx = dir * idiv(far, ROPE.flingT[big]); o.vy = ROPE.flingUp[big]; o.drag = 40; o.dragV = 0;
   } else if (flying || o.hp === 0) { o.st = S.AIRHIT; o.t = 0; o.launched++; o.y = Math.max(1, o.y); o.vy = 560; o.stun = 99; o.drag = 16; o.dragV = idiv(need, 16); }
   else { const n = clamp(idiv(Math.abs(need), 2600), 8, 16); setState(o, S.HIT); o.stun = n + extra; o.stunMax = o.stun; o.drag = n; o.dragV = idiv(need, n); }
@@ -134,10 +138,7 @@ const pull = (w: World, i: number) => {
   if (!tied(w) || o.st === S.THROWN || o.st === S.KO) { emit(w, "tug", i, f.x, 100 * U, 0, 0, "rope", "miss"); return; }
   const need = spot(w, i) - o.x, flat = o.st === S.DOWN || o.st === S.RISE;
   if (flat && f.y === 0) { o.drag = 12; o.dragV = Math.abs(need) < ROPE.gap ? 0 : idiv(need, castOf(o).heavy ? 34 : 24); emit(w, "tug", i, f.x, 100 * U, o.face, 1, "rope", "floor"); return; }
-  if (o.st === S.ATK && om?.special === "pull" && o.t >= 3 && o.t <= om.s + 1) {
-    const mid = idiv(f.x + o.x, 2); for (const q of [f, o]) { free(q); q.stun = 18; q.stunMax = 18; setState(q, S.BLOCK); const n = idiv(mid - q.x, 14); q.drag = 10; q.dragV = castOf(q).heavy ? 0 : n; q.bE = 99; }
-    w.stop = 10; emit(w, "tug", i, mid, 100 * U, 0, 3, "rope", "clash"); return;
-  }
+  if (o.st === S.ATK && om?.special === "pull" && o.t >= 3 && o.t <= om.s + 1) { clash(w, i); return; }
   if (!planted(o) && !flat && o.inv === 0) { haul(w, i, 16); return; }
   if (f.y > 0) { glide(w, i); return; }
   if (f.setT > 0) { o.drag = 10; o.dragV = idiv(need, 34); emit(w, "tug", i, f.x, 100 * U, o.face, 1, "rope", "drag"); return; }
@@ -147,10 +148,10 @@ const pull = (w: World, i: number) => {
   setState(f, S.REEL); f.drag = clamp(idiv(Math.abs(go), 2600), 6, 15); f.stun = f.drag; f.dragV = idiv(go, f.drag);
 };
 const WAVE: Move = { slot: "6E", name: "波打ち", s: 1, a: 0, r: 18, box: [0, 0, 0, 0], dmg: 44, onHit: 0, onBlock: 2, level: "low", push: 300, stop: 9, down: true };
-const special = (w: World, i: number, m: Move) => {
+const special = (w: World, i: number, m: Move, slack: number) => {
   const f = w.p[i];
   if (m.special === "pull") pull(w, i);
-  else if (m.special === "wave") { if (tied(w) && w.rope - ropeSpan(w) > ROPE.slack) { f.waveV = f.face * ROPE.wave; f.waveX = f.x + f.face * 30 * U; } emit(w, "wave", i, f.x, 90 * U, f.face, f.waveV ? 1 : 0, "rope"); w.rope = Math.min(ROPE.max, w.rope + ROPE.pay); }
+  else if (m.special === "wave") { if (tied(w) && slack > ROPE.slack) { f.waveV = f.face * ROPE.wave; f.waveX = f.x + f.face * 30 * U; } emit(w, "wave", i, f.x, 90 * U, f.face, f.waveV ? 1 : 0, "rope"); w.rope = Math.min(ROPE.max, w.rope + ROPE.pay); }
   else if (m.special === "out") { if (tied(w)) { w.rope = Math.min(ROPE.max, Math.max(w.rope, ropeSpan(w)) + ROPE.out); w.pin = Math.max(w.pin, 70); } emit(w, "reel", i, f.x, 100 * U, f.face, 1, "rope", "out"); }
   else if (m.special === "reel") { if (tied(w)) { w.rope = Math.max(ROPE.min, Math.min(w.rope, ropeSpan(w)) - ROPE.reel); w.pin = Math.max(w.pin, 40); } emit(w, "reel", i, f.x, 100 * U, f.face, tied(w) ? 1 : 0, "rope"); }
   else if (m.special === "pin") { if (tied(w)) { w.rope = Math.max(ROPE.min, Math.min(w.rope, ropeSpan(w))); w.pin = 90; emit(w, "reel", i, f.x, 0, f.face, 2, "rope", "pin"); } }
@@ -171,10 +172,13 @@ const act = (w: World, i: number, inp: number) => {
   if (f.bDash < 0) { setState(f, S.BACKDASH); f.bDash = 0; f.guard = 0; f.crouch = 0; emit(w, "dash", i, f.x, 0, -f.face); return; }
   if (!f.crouch) { if (inp & fwd) f.vx = f.face * c.walkF; else if (inp & back) f.vx = -f.face * c.walkB; }
 };
-const advance = (w: World, i: number, inp: number) => {
-  const f = w.p[i], o = w.p[1 - i], c = castOf(f);
+type Due = "" | "guard" | "cut" | NonNullable<Move["special"]>;
+type Sight = { beaten: boolean; air: boolean; launched: number; vx: number; room: number };
+const sight = (f: Fighter, o: Fighter): Sight => ({ beaten: o.st === S.HIT || o.st === S.AIRHIT || o.st === S.THROWN, air: o.st === S.AIRHIT, launched: o.launched, vx: o.vx, room: ahead(f, o) });
+const advance = (w: World, i: number, inp: number, see: Sight): Due => {
+  const f = w.p[i], o = w.p[1 - i], c = castOf(f); let due: Due = "";
   if (f.inv > 0) f.inv--; if (f.tinv > 0) f.tinv--; if (f.root > 0) f.root--; if (f.setT > 0) f.setT--;
-  if (o.st !== S.HIT && o.st !== S.AIRHIT && o.st !== S.THROWN) f.comboT = 0; else f.comboT++;
+  if (see.beaten) f.comboT++; else f.comboT = 0;
   f.t++;
   switch (f.st) {
     case S.DASH:
@@ -183,7 +187,7 @@ const advance = (w: World, i: number, inp: number) => {
       if (f.t >= c.dashT) free(f);
       break;
     case S.BACKDASH: f.vx = f.t < c.backT - 8 ? -f.face * c.back : idiv(-f.face * c.back, 4); if (f.t < 6) f.tinv = 2; if (f.t >= c.backT) free(f); break;
-    case S.PREJUMP: f.vx = 0; if (f.t >= RULE.prejump) { f.st = S.AIR; f.t = 0; f.mv = -1; f.airUsed = 0; f.vy = c.jumpV; f.vx = f.jumpDir === 2 ? clamp(o.vx + idiv(o.x - f.x - f.face * 80 * U, 14), -900, 900) : f.face * f.jumpDir * c.jumpX; f.y = 1; f.crouch = 0; emit(w, "jump", i, f.x, 0); } break;
+    case S.PREJUMP: f.vx = 0; if (f.t >= RULE.prejump) { f.st = S.AIR; f.t = 0; f.mv = -1; f.airUsed = 0; f.vy = c.jumpV; f.vx = f.jumpDir === 2 ? clamp(see.vx + idiv(o.x - f.x - f.face * 80 * U, 14), -900, 900) : f.face * f.jumpDir * c.jumpX; f.y = 1; f.crouch = 0; emit(w, "jump", i, f.x, 0); } break;
     case S.REEL:
       f.vx = 0; if (f.t >= f.stun - 2) { const s = wants(w, f); if (s) { begin(w, i, s); break; } }
       if (f.t >= f.stun + ROPE.late) free(f);
@@ -193,27 +197,27 @@ const advance = (w: World, i: number, inp: number) => {
       if (!f.airUsed || (f.contact === 2 && f.airUsed < RULE.airHits && moveOf(f)?.slot === "jA")) {
         if (f.bE < RULE.buffer && tied(w) && !f.airUsed) begin(w, i, "jE"); else if (f.bB < RULE.buffer) begin(w, i, "jB"); else if (f.bA < RULE.buffer && f.airUsed < RULE.airHits - 1) begin(w, i, "jA");
       }
-      if (moveOf(f)?.slot === "jE" && f.t === moveOf(f)!.s) pull(w, i);
+      if (moveOf(f)?.slot === "jE" && f.t === moveOf(f)!.s) due = "pull";
       break;
     case S.ATK: {
       const m = moveOf(f)!;
       upgrade(w, i);
       if (moveOf(f) !== m) break;
       f.vx = f.contact && !m.hop ? idiv(f.vx * 80, 100) : idiv(f.vx * 86, 100);
-      if (m.go && (!f.contact || m.hits || (m.dive && f.contact === 2))) for (const [a, b, v] of m.go) if (f.t >= a && f.t <= b) f.vx = f.face * (m.dive ? v : Math.min(v, ahead(f, o)));
+      if (m.go && (!f.contact || m.hits || (m.dive && f.contact === 2))) for (const [a, b, v] of m.go) if (f.t >= a && f.t <= b) f.vx = f.face * (m.dive ? v : Math.min(v, see.room));
       if (m.hop && f.t === m.hop[0]) { f.vy = m.hop[1]; f.y = 1; f.vx = f.face * m.hop[2]; if (m.special === "ride") swing(w, i); }
       if (m.hop && f.y > 0) f.vx = f.face * m.hop[2];
       if (m.inv && f.t >= m.inv[0] && f.t <= m.inv[1]) f.inv = Math.max(f.inv, 1);
-      if (m.special && f.t === m.s) { special(w, i, m); if (moveOf(f) !== m) break; }
-      if (m.slot === "SP" && f.t === m.s + m.a) { w.cut = ROPE.cut; w.hot = 0; for (const q of w.p) { q.setT = 0; q.waveV = 0; } }
-      if (f.contact === 2 && m.launch && o.st === S.AIRHIT) {
+      if (m.special && f.t === m.s) { due = m.special; break; }
+      if (m.slot === "SP" && f.t === m.s + m.a) due = "cut";
+      if (f.contact === 2 && m.launch && see.air) {
         if (m.hop && f.y > 0 && (f.bA < RULE.buffer || f.bB < RULE.buffer)) { f.st = S.AIR; f.airUsed = 0; begin(w, i, f.bB < RULE.buffer ? "jB" : "jA"); break; }
         if (!m.hop && inp & IN.U) { setState(f, S.PREJUMP); f.mv = -1; f.jumpDir = 2; break; }
       }
       if (f.contact === 2 && m.onlyHit && f.t < m.s + m.a + m.r - 2) { const s = wants(w, f); if (s && m.onlyHit.includes(s)) { begin(w, i, s); break; } }
       if (f.contact && m.chain && f.t < m.s + m.a + m.r - 2) {
         const s = wants(w, f);
-        if (s && !(s.endsWith("E") && o.launched >= RULE.juggleMax) && (m.chain.includes(s) || (s === "SP" && m.chain.length > 0))) { begin(w, i, s); break; }
+        if (s && !(s.endsWith("E") && see.launched >= RULE.juggleMax) && (m.chain.includes(s) || (s === "SP" && m.chain.length > 0))) { begin(w, i, s); break; }
       }
       if (f.contact === 2 && !m.chain && m.dmg > 0 && m.slot.endsWith("C") && m.level !== "throw" && wants(w, f) === "SP") { begin(w, i, "SP"); break; }
       if (f.t > totalOf(m) + (m.level === "throw" && m.slot !== "4T" && f.contact ? HOISTS[o.ch].slam - HOISTS[2].slam : 0) && f.y === 0) free(f);
@@ -221,11 +225,7 @@ const advance = (w: World, i: number, inp: number) => {
     }
     case S.BLOCK:
       f.vx = idiv(f.vx * 86, 100);
-      if (f.bE < 2 && !f.struck && tied(w)) {
-        f.struck = 1; f.bE = 99;
-        if (o.st === S.ATK && !planted(o) && o.inv === 0) { haul(w, i, RULE.counterPull); free(f); emit(w, "tug", i, f.x, 100 * U, f.face, 2, "rope", "guard"); break; }
-        f.stun += RULE.failPull; f.stunMax = f.stun; emit(w, "tug", i, f.x, 100 * U, 0, 0, "rope", "guardmiss");
-      }
+      if (f.bE < 2 && !f.struck && tied(w)) { f.struck = 1; f.bE = 99; due = "guard"; break; }
       if (f.t >= f.stun) { free(f); f.tinv = 4; } break;
     case S.HIT: f.vx = idiv(f.vx * 86, 100); if (f.t >= f.stun) { free(f); f.tinv = 6; f.launched = 0; } break;
     case S.THROWN: f.vx = 0; break;
@@ -235,10 +235,27 @@ const advance = (w: World, i: number, inp: number) => {
   }
   if (f.st !== S.BLOCK && f.blockRun > 0) f.blockRun -= Math.min(f.blockRun, 3); else if (f.st === S.BLOCK) f.blockRun++;
   if (f.st === S.FREE) act(w, i, inp);
+  return due;
+};
+const parry = (w: World, i: number) => {
+  const f = w.p[i], o = w.p[1 - i];
+  if (o.st === S.ATK && !planted(o) && o.inv === 0) { haul(w, i, RULE.counterPull); free(f); emit(w, "tug", i, f.x, 100 * U, f.face, 2, "rope", "guard"); return; }
+  f.stun += RULE.failPull; f.stunMax = f.stun; emit(w, "tug", i, f.x, 100 * U, 0, 0, "rope", "guardmiss");
+};
+const DUES: Due[] = ["guard", "peg", "zip", "wave", "out", "pin", "reel", "pull", "cut"];
+const settle = (w: World, due: Due[]) => {
+  const held = w.p.map(moveOf), slack = w.rope - ropeSpan(w);
+  if (due[0] === "pull" && due[1] === "pull" && tied(w)) { clash(w, 0); return; }
+  for (const k of DUES) for (const i of [0, 1]) {
+    if (due[i] !== k) continue;
+    if (k === "cut") { w.cut = ROPE.cut; w.hot = 0; for (const q of w.p) { q.setT = 0; q.waveV = 0; } }
+    else if (k === "guard") parry(w, i);
+    else if (moveOf(w.p[i]) === held[i]) { if (w.p[i].st === S.AIR) pull(w, i); else special(w, i, held[i]!, slack); }
+  }
 };
 export const fallOf = (f: Fighter) => RULE.gravity + (f.st === S.AIRHIT ? f.launched * RULE.sink : 0);
-const move = (w: World, i: number) => {
-  const f = w.p[i], o = w.p[1 - i];
+const move = (w: World, i: number): number => {
+  const f = w.p[i];
   if (f.y > 0 || f.vy > 0) {
     f.vy -= fallOf(f); f.y += f.vy;
     if (f.y <= 0) {
@@ -250,9 +267,9 @@ const move = (w: World, i: number) => {
   f.x += f.vx; if (f.drag > 0) { f.drag--; f.x += f.dragV; }
   const cx = clamp(f.x, STAGE.left, STAGE.right);
   if (cx !== f.x && f.st === S.AIRHIT && !f.crashed && Math.abs(f.vx) >= RULE.crash) { f.crashed = 1; f.hp = Math.max(0, f.hp - RULE.crashDmg); f.vx = -idiv(f.vx * 30, 100); f.vy = 1050; f.y = Math.max(f.y, 30 * U); f.drag = 0; w.stop = Math.max(w.stop, 9); emit(w, "crash", i, cx, f.y + 90 * U, cx > f.x ? 1 : -1, 3); }
-  if (cx !== f.x && (f.st === S.HIT || f.st === S.BLOCK) && o.st === S.ATK && o.y === 0) o.x = clamp(o.x + (cx - f.x), STAGE.left, STAGE.right);
-  f.x = cx;
+  const past = cx - f.x; f.x = cx; return past;
 };
+const recoil = (w: World, past: number[]) => { for (const i of [0, 1]) { const f = w.p[i], o = w.p[1 - i]; if (past[i] && (f.st === S.HIT || f.st === S.BLOCK) && o.st === S.ATK && o.y === 0) o.x = clamp(o.x + past[i], STAGE.left, STAGE.right); } };
 export const flung = (f: Fighter) => f.st === S.AIRHIT && f.drag > 0 && f.dragV === 0;
 const separate = (w: World) => {
   const [a, b] = w.p;
@@ -267,7 +284,7 @@ const separate = (w: World) => {
   if (mb?.slot === "6C" && b.ch === 2 && b.st === S.ATK) return;
   const need = (castOf(a).width + castOf(b).width + RULE.room) * U, gap = b.x - a.x;
   if (Math.abs(gap) >= need || a.y > b.y + bodyHeight(b) * 0.72 || b.y > a.y + bodyHeight(a) * 0.72) return;
-  const dir = gap === 0 ? a.face : sign(gap), over = need - Math.abs(gap), half = Math.min(700, idiv(over + 1, 2));
+  const lead = a.y - b.y || a.st - b.st || a.t - b.t, dir = sign(gap) || (lead > 0 ? -b.face : a.face), over = need - Math.abs(gap), half = Math.min(700, idiv(over + 1, 2));
   a.x = clamp(a.x - dir * half, STAGE.left, STAGE.right); b.x = clamp(b.x + dir * half, STAGE.left, STAGE.right);
   const left = need - Math.abs(b.x - a.x);
   if (left > 0) { if (a.x === STAGE.left || a.x === STAGE.right) b.x = clamp(b.x + dir * Math.min(left, 700), STAGE.left, STAGE.right); else if (b.x === STAGE.left || b.x === STAGE.right) a.x = clamp(a.x - dir * Math.min(left, 700), STAGE.left, STAGE.right); }
@@ -301,21 +318,24 @@ const unpeg = (w: World, i: number) => {
 };
 const waves = (w: World) => {
   if (w.p[0].waveV && w.p[1].waveV && w.p[0].waveX >= w.p[1].waveX === w.p[0].waveV > 0) { emit(w, "wave", -1, w.p[0].waveX, 40 * U, 0, 0, "rope", "meet"); w.p[0].waveV = 0; w.p[1].waveV = 0; return; }
-  for (const i of [0, 1]) {
-    const f = w.p[i], o = w.p[1 - i]; if (!f.waveV) continue;
-    if (!tied(w) || w.rope - ropeSpan(w) < ROPE.slack >> 2) { f.waveV = 0; continue; }
-    f.waveX += f.waveV; if ((f.waveX - o.x) * f.waveV < 0) continue;
-    f.waveV = 0; if (o.y > 0 || o.inv > 0 || o.st === S.DOWN || o.st === S.RISE || o.st === S.THROWN || o.st === S.KO) continue;
-    const { struck, contact } = f; apply(w, { by: i, m: WAVE, via: "rope", x: o.x, y: 24 * U }); if (o.st === S.AIRHIT) o.launched = RULE.juggleMax; f.struck = struck; f.contact = contact;
+  const ends = [0, 1].filter((i) => {
+    const f = w.p[i], o = w.p[1 - i]; if (!f.waveV) return false;
+    if (!tied(w) || w.rope - ropeSpan(w) < ROPE.slack >> 2) { f.waveV = 0; return false; }
+    f.waveX += f.waveV; if ((f.waveX - o.x) * f.waveV < 0) return false;
+    f.waveV = 0; return !(o.y > 0 || o.inv > 0 || o.st === S.DOWN || o.st === S.RISE || o.st === S.THROWN || o.st === S.KO);
+  });
+  for (const i of ends) {
+    const f = w.p[i], o = w.p[1 - i], { struck, contact } = f; apply(w, { by: i, m: WAVE, via: "rope", x: o.x, y: 24 * U }); if (o.st === S.AIRHIT) o.launched = RULE.juggleMax; f.struck = struck; f.contact = contact;
   }
 };
-const apply = (w: World, c: Contact) => {
+const plain = (m: Move | null) => m?.slot === "T" || m?.slot === "4T";
+const part = (w: World, i: number, dir: number) => { const f = w.p[i], o = w.p[1 - i]; free(f); free(o); f.vx = -dir * 1200; o.vx = dir * 1200; f.stun = o.stun = 16; setState(f, S.BLOCK); setState(o, S.BLOCK); w.stop = 8; emit(w, "tech", i, idiv(f.x + o.x, 2), 110 * U); };
+const apply = (w: World, c: Contact, pace = w.p[c.by].vx) => {
   const f = w.p[c.by], o = w.p[1 - c.by], m = c.m, n = m.hits ?? 1, last = f.struck + 1 >= n, wt = m.dmg >= 85 ? 3 : m.dmg >= 60 ? 2 : m.dmg >= 40 ? 1 : 0;
   const dir = o.x === f.x ? f.face : o.x > f.x ? 1 : -1;
   const beat = m.stops?.[f.struck] ?? m.stop; f.struck++;
   if (m.level === "throw") {
-    const om = moveOf(o);
-    if ((m.slot === "T" || m.slot === "4T") && (om?.slot === "T" || om?.slot === "4T") && o.st === S.ATK) { free(f); free(o); f.vx = -dir * 1200; o.vx = dir * 1200; f.stun = o.stun = 16; setState(f, S.BLOCK); setState(o, S.BLOCK); w.stop = 8; emit(w, "tech", c.by, idiv(f.x + o.x, 2), 110 * U); return; }
+    if (plain(m) && plain(moveOf(o)) && o.st === S.ATK) { part(w, c.by, dir); return; }
     if (o.st !== S.HIT) { f.combo = 0; f.comboDmg = 0; f.comboT = 0; f.tugs = 0; f.snaps = 0; o.launched = 0; o.crashed = 0; }
     if (m.slot === "4T") emit(w, "spin", c.by, f.x, 110 * U, dir, 2, "rope");
     f.contact = 2; f.grab = 1; f.vx = 0; free(o); setState(o, S.THROWN); o.vx = 0; o.drag = 0; o.waveV = 0; o.face = -dir; o.guard = 0; w.stop = 6; f.t = m.s + m.a;
@@ -356,7 +376,7 @@ const apply = (w: World, c: Contact) => {
     o.st = S.AIRHIT; o.t = 0; o.launched++; o.y = Math.max(o.y, 1);
     const [lx, ly] = m.launch ?? m.blow ?? [m.down ? 1350 : 700, air ? 760 : m.level === "low" ? 520 : 700];
     o.vx = dir * lx; o.vy = Math.max(260, ly - (o.launched - 1) * 70); o.stun = 99;
-    if (f.y > 0 && c.via === "body" && m.slot === "jA") { o.vx = idiv(f.vx * 9, 10); o.vy = 640; f.vy = Math.max(f.vy, 480); }
+    if (f.y > 0 && c.via === "body" && m.slot === "jA") { o.vx = idiv(pace * 9, 10); o.vy = 640; f.vy = Math.max(f.vy, 480); }
     if (cap) o.launched = RULE.juggleMax;
   } else if (air) { o.st = S.AIRHIT; o.t = 0; o.y = Math.max(o.y, 1); o.vx = dir * 120; o.vy = 420; o.stun = 99; }
   else {
@@ -404,10 +424,11 @@ const tether = (w: World, x0: number, x1: number) => {
   if (w.pin > 0) w.pin--; else if (w.rope !== ROPE.rest) w.rope += clamp(ROPE.rest - w.rope, -ROPE.give, ROPE.give);
   const was = [x0, x1], held = w.p.some((p) => p.st === S.THROWN); let over = ropeSpan(w) - w.rope;
   if (over > 0 && !held) {
+    const outs = [0, 1].map((i) => Math.max(0, -(w.p[i].x - was[i]) * toward(w, i))), sum = outs[0] + outs[1], first = over;
     for (const i of [0, 1]) {
-      const f = w.p[i], dir = toward(w, i), out = -(f.x - was[i]) * dir; if (out <= 0) continue;
+      const f = w.p[i], dir = toward(w, i), out = outs[i]; if (out <= 0) continue;
       if (f.st === S.AIRHIT && f.hp > 0 && !spent(w.p[1 - i]) && f.launched < RULE.juggleMax && out > 300) { w.p[1 - i].snaps++; f.vx = dir * ROPE.back; f.vy = Math.max(f.vy, ROPE.lift); f.drag = 0; w.stop = Math.max(w.stop, 7); emit(w, "snap", i, f.x, f.y + 90 * U, dir, 2, "rope"); }
-      const k = Math.min(out, over); f.x += dir * k; over -= k; if (f.drag > 0 && f.dragV * dir < 0) f.drag = 0;
+      const k = Math.min(out, idiv(first * out, sum)); f.x += dir * k; over -= k; if (f.drag > 0 && f.dragV * dir < 0) f.drag = 0;
     }
     if (over > 0) {
       const k = Math.min(over, ROPE.haul), g = w.p.map((p) => (planted(p) ? (castOf(p).heavy ? 1 : 2) : 6)), s = g[0] + g[1];
@@ -426,17 +447,16 @@ const combat = (w: World, i0: number, i1: number) => {
   for (const i of [0, 1]) readButtons(w.p[i], inp[i], w.freeze > 0 || w.stop > 0 ? 0 : 1);
   if (w.freeze > 0) { w.freeze--; return; }
   if (w.stop > 0) { w.stop--; return; }
-  advance(w, 0, i0); advance(w, 1, i1);
+  const see = [sight(w.p[0], w.p[1]), sight(w.p[1], w.p[0])]; settle(w, [advance(w, 0, i0, see[0]), advance(w, 1, i1, see[1])]);
   thrown(w, 0); thrown(w, 1);
-  const x0 = w.p[0].x, x1 = w.p[1].x; move(w, 0); move(w, 1); separate(w); tether(w, x0, x1);
+  const x0 = w.p[0].x, x1 = w.p[1].x; recoil(w, [move(w, 0), move(w, 1)]); separate(w); tether(w, x0, x1);
   const a = scan(w, 0), b = scan(w, 1);
   unpeg(w, 0); unpeg(w, 1);
   if (a && b) {
     const ta = a.m.level === "throw", tb = b.m.level === "throw";
-    if (ta && tb && a.m.slot === "T" && b.m.slot === "T") apply(w, a);
-    else if (ta && !tb) apply(w, b); else if (tb && !ta) apply(w, a);
-    else if (ta && tb) apply(w, a.m.slot === "T" ? b : a);
-    else { apply(w, a); apply(w, b); }
+    if (ta && tb) { if (plain(a.m) === plain(b.m)) part(w, 0, sign(w.p[1].x - w.p[0].x) || w.p[0].face); else apply(w, plain(a.m) ? b : a); }
+    else if (ta) apply(w, b); else if (tb) apply(w, a);
+    else { const pace = w.p[1].vx; apply(w, a); apply(w, b, pace); }
   } else if (a) apply(w, a); else if (b) apply(w, b);
   waves(w);
 };
