@@ -75,7 +75,7 @@ export const draw = (w: World, i: number, me: Self): Aim => {
     const { A, B } = paceOf(m, a.how), t0 = A + (B - A) * 0.7, all = m.freeze ?? 0, t = key === "SP" && f.t < m.s ? (w.freeze > 0 ? t0 : t0 + ((m.s - t0) * f.t) / m.s) : f.t, st = STYLE[ch];
     const q = strike(m, a, base, t, l, { ...st, hit: f.contact > 0, creep: me.creep, since: me.since }); if (f.st === S.AIR || f.y > 0) { q.n.free = q.f.free = true; }
     if (key === "SP" && w.freeze > 0 && f.t < m.s) return aim(flow([[0, base], ...GRAND[ch], [all - 3, q.pose]], all - w.freeze, 1.5), key, 2, { loose: 0.9 });
-    return { pose: q.pose, n: q.n, f: q.f, key, half: clamp(m.s * 0.15, 0.8, 2.4), walk: false, run: false, skid: 0, limp: 0, loose: 0.55, hot: q.hot, bite: q.bite, limb: l, rem: 0, yaw: 34, snap: 0.5, lift: 0 };
+    return { pose: q.pose, n: q.n, f: q.f, key, half: clamp(m.s * 0.15, 0.8, 2.4), walk: false, run: false, skid: 0, limp: 0, loose: 0.55, hot: q.hot, bite: q.bite, limb: l, rem: 0, yaw: a.how?.yaw === undefined ? 34 : 34 + (a.how.yaw - 34) * (t < m.s ? soft((t - A) / (m.s - A - 1)) : 1 - soft((t - m.s - m.a - 1) / (m.r * 0.55))), snap: 0.5, lift: 0 };
   }
   if (f.st === S.AIR) { const p = lift(f); return aim(p, "air", 2, { n: { ...tread(p, X.nfx, X.nfy), free: true }, f: { ...tread(p, X.ffx, X.ffy), free: true } }); }
   if (f.guard && threat(w, i)) return aim(f.crouch ? b.guardLow : mix(idle, b.guard, 0.85), "ward" + f.crouch, 2);

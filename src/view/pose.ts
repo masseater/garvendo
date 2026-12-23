@@ -5,7 +5,7 @@ export const SIZE = 26, ON = 999, GRIP = 41.5;
 export const k = (px: number, py: number, lean: number, bend: number, tw: number, hd: number, nhx: number, nhy: number, fhx: number, fhy: number, nfx: number, nfy: number, ffx: number, ffy: number, w = 0, e = 0, L = 80): Pose => { const on = fhx === ON, q = (w * Math.PI) / 180; return [px, py, lean, bend, tw, hd, nhx, nhy, on ? nhx + GRIP * Math.cos(q) : fhx, on ? nhy + GRIP * Math.sin(q) : fhy, nfx, nfy, ffx, ffy, w, e, L, on ? 1 : 0, tw, 0, 0, 0, 0, 0, 0, 0]; };
 export const mix = (a: Pose, b: Pose, t: number): Pose => a.map((v, i) => (i === X.e ? (t < 0.5 ? v : b[i]) : v + (b[i] - v) * t));
 export type Via = readonly [number, number, number];
-export type How = { n?: Via; f?: Via; bn?: Via; bf?: Via; rn?: Via; rf?: Via; foot?: Via; D?: number; coil?: number; step?: string; back?: number };
+export type How = { n?: Via; f?: Via; bn?: Via; bf?: Via; rn?: Via; rf?: Via; foot?: Via; D?: number; coil?: number; step?: string; back?: number; yaw?: number };
 export type Act = { W: Pose; K: Pose; F?: Pose; K2?: Pose; C?: Pose; how?: How; pre?: readonly (readonly [number, Pose])[]; seq?: readonly Pose[]; limbs?: readonly Limb[]; zones?: readonly Zone[] };
 export type Book = { idle: [Pose, Pose]; walk: Pose[]; crouch: Pose; guard: Pose; guardLow: Pose; dash: Pose; back: Pose; pre: Pose; hitHi: Pose; hitLo: Pose; air: Pose; down: Pose; rise: Pose; win: Pose[]; lose: Pose; grab: Pose; hold: Pose; acts: Record<string, Act> };
 export const ENTER: readonly (readonly [Pose, Pose, Pose])[] = [
@@ -45,7 +45,7 @@ const odel: Book = {
     "4C": { W: k(-16, -44, -8, 6, -16, 6, -44, 20, ON, 0, -50, 0, 30, 0, 64, 1, 90), K: k(8, -62, 40, -16, 18, -24, 58, -50, ON, 0, -72, 0, 54, 0, -20, 2, 74), F: k(6, -56, 34, -14, 20, -20, 46, -56, ON, 0, -66, 0, 50, 0, -26, 1, 74) },
     SP: {
       W: k(-30, -40, 6, -2, -22, 6, -34, -40, ON, 0, -66, 0, 44, 0, 5, 1, 96), K: k(40, -34, 30, -8, 18, -20, 90, 30, ON, 0, -84, 0, 90, 0, 0, 2, 160), F: k(30, -30, 22, -8, 8, -12, 50, -10, ON, 0, -70, 0, 80, 0, 10, 1, 110), limbs: ["tip", "tip", "tip"], zones: ["head", "gut", "head"],
-      seq: [k(40, -34, 30, -8, 18, -20, 90, 30, ON, 0, -84, 0, 90, 0, 0, 2, 160), k(8, -46, 20, -8, -14, -10, 26, 4, ON, 0, -84, 0, 90, 0, 2, 1, 120), k(42, -56, 48, -16, 20, -32, 90, 8, ON, 0, -84, 0, 90, 0, -2, 2, 160), k(6, -50, 26, -10, -16, -10, 18, -46, ON, 0, -84, 0, 90, 0, 14, 1, 116), k(46, -12, 18, -4, 22, -2, 84, 6, ON, 0, -92, 14, 90, 0, 14, 2, 160)],
+      seq: [k(40, -34, 30, -8, 18, -20, 90, 30, ON, 0, -84, 0, 90, 0, 0, 2, 160), k(8, -46, 20, -8, -14, -10, 26, 4, ON, 0, -84, 0, 90, 0, 2, 1, 120), k(42, -48, 42, -16, 20, -28, 90, 8, ON, 0, -84, 0, 90, 0, -2, 2, 160), k(6, -50, 26, -10, -16, -10, 18, -46, ON, 0, -84, 0, 90, 0, 14, 1, 116), k(46, -16, 18, -4, 22, -2, 84, 6, ON, 0, -92, 14, 90, 0, 14, 2, 160)],
     },
     "5E": { W: k(16, -14, 24, -8, 12, 2, 66, 6, ON, 0, -46, 0, 50, 0, 18, 1, 118), K: k(-28, -36, -38, 14, -14, 26, 6, -34, ON, 0, -34, 0, 54, 8, 48, 2, 104) },
     "2E": { W: k(-10, -6, -20, 10, -10, 14, -6, 34, ON, 0, -40, 0, 30, 14, 66, 1, 84), K: k(16, -56, 44, -18, 14, -20, 60, -62, ON, 0, -66, 0, 52, 0, -5, 2, 96) },
@@ -66,7 +66,7 @@ const brunn: Book = {
   acts: {
     "5A": { W: k(-18, -20, -10, 0, 20, 2, 34, -44, -66, 14, -46, 0, 32, 6, 0, 1), K: k(8, -22, 20, -8, -28, -8, -10, -50, 114, 16, -56, 0, 56, 0, 0, 2) },
     "2A": { W: k(-10, -54, 26, -12, -8, -18, 0, -40, 40, -40, -50, 0, 40, 0, 0, 1), K: k(20, -58, 48, -18, 12, -34, 84, -56, 20, -60, -62, 0, 52, 0, 0, 1) },
-    "5B": { W: k(-22, -14, -30, 14, -30, 18, -80, 54, 64, 10, -56, 0, 24, 26, 0, 1), K: k(28, -34, 44, -20, 34, -26, 88, 0, -76, 10, -72, 0, 70, 0, 0, 1), F: k(32, -36, 54, -24, 32, -36, 52, -64, -72, 24, -70, 0, 70, 0, 0, 1) },
+    "5B": { W: k(-22, -14, -30, 14, -30, 18, -80, 54, 64, 10, -56, 0, 24, 26, 0, 1), K: k(28, -34, 44, -20, 34, -26, 88, 0, -76, 2, -72, 0, 70, 0, 0, 1), F: k(32, -36, 54, -24, 32, -36, 52, -64, -46, -34, -70, 0, 70, 0, 0, 1) },
     "2B": { W: k(-16, -50, 10, -4, -20, -4, -60, -30, 40, -40, -52, 0, 36, 0, 0, 1), K: k(34, -60, 62, -20, 22, -46, 96, -46, -20, -40, -78, 0, 62, 0, 0, 2), F: k(12, -58, 58, -20, 28, -42, 30, -80, -20, -40, -62, 0, 52, 0, 0, 1) },
     "6B": { W: k(0, -4, -20, 12, 0, 10, 4, 92, 16, 90, -34, 0, 26, 20, 0, 2), K: k(26, -34, 52, -20, 6, -36, 70, -40, 78, -34, -60, 0, 64, 0, 0, 2), F: k(26, -40, 60, -24, 6, -40, 50, -76, 58, -72, -58, 0, 62, 0, 0, 1) },
     jA: { W: k(0, 2, 6, -4, -10, 0, -20, 20, 30, 10, -30, 30, 26, 40, 0, 1), K: k(0, 2, 44, -14, 12, -26, 52, -52, 0, -30, -44, 40, 20, 44, 0, 1) },
@@ -129,7 +129,7 @@ const savo: Book = {
   acts: {
     "5A": { W: k(-10, -16, 2, -16, -8, 6, 0, 10, 40, 30, -34, 0, 28, 0, 0, 4), K: k(10, -16, 22, -18, 10, -4, 98, 2, -40, -40, -40, 0, 42, 0, 0, 4) },
     "2A": { W: k(-12, -58, 14, -20, -6, 2, 0, -20, 40, 20, -44, 0, 30, 0, 0, 4), K: k(16, -60, 36, -26, 8, -12, 97, -50, -30, -40, -58, 0, 42, 0, 0, 0) },
-    "5B": { W: k(-16, -4, -8, -8, -24, 16, -56, 40, 50, -34, -22, 0, 20, 0, 0, 4), K: k(40, -10, 14, -10, 24, 4, 126, -10, -58, -50, -60, 12, 10, 0, 0, 4), F: k(34, -12, 14, -12, 14, 0, 98, -54, -50, -50, -52, 6, 14, 0, 0, 4) },
+    "5B": { W: k(-16, -4, -8, -8, -24, 16, -56, 40, 50, -34, -22, 0, 20, 0, 0, 4), K: k(40, -10, 14, -10, 24, 4, 111, -10, -58, -50, -60, 12, 10, 0, 0, 4), F: k(34, -12, 14, -12, 14, 0, 98, -54, -50, -50, -52, 6, 14, 0, 0, 4) },
     "2B": { W: k(-14, -56, 58, -34, -8, 6, 6, -50, 44, -60, -56, 0, 26, 0, 0, 0), K: k(34, -52, 96, -12, 14, 26, 104, -24, 16, -54, -96, 0, 6, 0, 0, 1), F: k(22, -52, 84, -22, 10, 12, 70, -46, 30, -50, -84, 0, 14, 0, 0, 1) },
     "6B": { W: k(-4, 2, -18, 0, -16, 14, -44, 96, 88, 30, -22, 0, 46, 44, 0, 4), K: k(26, -16, 22, -22, 12, -6, 94, 4, 100, -16, -50, 0, 54, 0, 0, 1), K2: k(30, -28, 44, -30, 14, -18, 80, -48, 86, -56, -50, 0, 56, 0, 0, 1), F: k(30, -30, 48, -32, 14, -20, 74, -54, 80, -62, -50, 0, 56, 0, 0, 1) },
     jA: { W: k(0, 0, 0, -10, 0, 4, 10, 40, 40, 50, -20, 10, 20, 24, 0, 4), K: k(14, 0, 30, -16, 0, -10, 88, -50, -40, 60, -40, 30, 0, 30, 0, 4) },
@@ -195,7 +195,7 @@ export const LEAPS: Pose[][] = [
 ];
 type Shift = Partial<Record<keyof typeof X, number>>;
 const PATHS: Record<string, How> = {
-  "05A": { back: 18, rn: [56, 2, 40] }, "02A": { back: 22 }, "05B": { back: 34 }, "02B": { n: [-20, -46, -46], D: 1.1 }, "15A": { f: [14, -2, -26] }, "12B": { n: [34, -58, 78] }, "12A": { n: [30, -54, 50] }, "25A": { n: [34, 4, 44] }, "25B": { foot: [34, 74, 84] }, "22B": { foot: [52, 5, 66] }, "26C": { foot: [46, 4, 40] }, "32A": { n: [40, -46, 62] }, "36B": { step: "nf" }, "25C": { D: 0.72 }, "2jB": { n: [62, 70, 34] }, "06C": { D: 0.8, n: [2, -74, 46] },
+  "05A": { back: 18, rn: [56, 2, 40] }, "02A": { back: 22 }, "05B": { back: 34 }, "02B": { n: [-20, -46, -46], D: 1.1 }, "15A": { f: [14, -2, -26] }, "12B": { n: [34, -58, 78] }, "12A": { n: [30, -54, 50] }, "25A": { n: [34, 4, 44] }, "25B": { foot: [34, 74, 84], yaw: -24 }, "22B": { foot: [52, 5, 66] }, "26C": { foot: [46, 4, 40] }, "32A": { n: [40, -46, 62] }, "36B": { step: "nf" }, "25C": { D: 0.72 }, "2jB": { n: [62, 70, 34] }, "06C": { D: 0.8, n: [2, -74, 46] },
 };
 const LAYERS: Record<string, Partial<Record<"W" | "K" | "F" | "K2", Shift>>> = {
   "02B": { W: { wz: -92, side: -7 }, K: { side: 5 }, F: { wz: 48, side: 8 } }, "05B": { W: { side: -5, hy: -10 }, K: { side: 4 } }, "06B": { W: { side: -6 }, K: { side: 6 } }, "05A": { W: { side: 5 }, K: { side: -4 } },
@@ -206,5 +206,8 @@ const LAYERS: Record<string, Partial<Record<"W" | "K" | "F" | "K2", Shift>>> = {
 const CLEAR = 20, apart = (p: Pose) => { p[X.nhz] += CLEAR; p[X.fhz] += CLEAR; };
 for (const a of Object.values(odel.acts)) for (const p of new Set([a.W, a.K, a.F, a.K2, a.C, ...(a.seq ?? []), ...(a.pre ?? []).map(([, q]) => q)])) if (p) apart(p);
 for (const z of ["head", "gut", "leg"] as const) apart(RECOIL[0][z]);
+for (const { idle: [rest], acts } of BOOKS) for (const slot of ["5A", "2A"]) for (const c of [X.px, X.lean, X.bend, X.hip]) { const { W, K } = acts[slot], from = slot === "5A" ? rest[c] : (rest[c] + K[c]) / 2; W[c] = from + (W[c] - from) * 0.45; }
+const TORSO = [X.px, X.py, X.lean, X.bend, X.tw, X.hip, X.hd], GIVE = 0.45;
+for (const { acts: { SP: { seq = [] } } } of BOOKS) for (let i = 1; i < seq.length - 1; i += 2) for (const c of TORSO) { const mid = (seq[i - 1][c] + seq[i + 1][c]) / 2; seq[i][c] = mid + (seq[i][c] - mid) * GIVE; }
 for (const [q, how] of Object.entries(PATHS)) BOOKS[+q[0]].acts[q.slice(1)].how = how;
 for (const [q, l] of Object.entries(LAYERS)) { const a = BOOKS[+q[0]].acts[q.slice(1)]; for (const [n, o] of Object.entries(l) as [keyof typeof l, Shift][]) if (a[n]) a[n] = plus(a[n], o); }
