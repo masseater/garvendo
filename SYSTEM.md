@@ -59,6 +59,7 @@
 | [テイガー](https://www.blazblue.jp/cf/manual-switch/en/character/tager.html)（『BLAZBLUE』） | 磁力を付けた相手を引き寄せる | 磁力は片方だけが使い、時間で消える |
 | [アクセル](https://upcomer.com/guilty-gear-strive-axl-low-character-guide)（『GUILTY GEAR』） | 鎖鎌で遠くから打つ | つながってはいない。モズの遠い間合いの手本にした |
 | スコーピオン（『Mortal Kombat』）、ビリー（『餓狼伝説』） | 遠くの相手を鎖や棍で引き寄せる | 当てれば必ず引ける。こちらは当てなくても引けるが、踏ん張られると自分が飛ぶ |
+| [CHAINED BEASTS](https://store.steampowered.com/app/3569420)（2026年10月） | 1〜4人の剣闘士が鎖でつながれたまま、闘技場で協力して敵と戦う | 鎖が結ぶのは味方どうしで、1対1の対戦は無い。世界観はいちばん近い |
 | プロレスの[チェーン・デスマッチ](https://en.wikipedia.org/wiki/Professional_wrestling_match_types) | 2人の手首や首を鎖でつないで戦う | 世界観と絵の元。引き合い、鎖で打つ、巻き付ける動きを技にした |
 | [TETHER](https://github.com/Torpdoug11/tether)、[Chainbreaker](https://play.google.com/store/apps/details?id=com.adelyons.chainbreaker)、[Tug Fighters](https://komtech.itch.io/tug-fighters-super-2d-summer-edition) | つながって戦う、綱を引き合う | 引いた結果を、力や連打でなく足元の状態で決める |
 

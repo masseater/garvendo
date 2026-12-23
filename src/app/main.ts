@@ -182,7 +182,7 @@ class App {
     items.push({ id: "default", text: "最初の割り当てに戻す", go: () => { s.keys[i] = structuredClone(DEFAULT_KEYS[i]); s.pads[i] = structuredClone(DEFAULT_PAD); store(s); menu.paint(); } }, { id: "back", text: "戻る", go: () => this.settings() }); const menu = this.menu(items, undefined, "menu compact"); this.list(i ? "ニバン".replace("ニバン", "フタリ目") : "ヒトリ目", menu, doc, () => this.settings(), this.foot(["弱 / Enter", "変える"], ["強 / Esc", "戻る"]));
   }
   measure() {
-    this.leave(); this.kind = "measure"; const m = new Match({ chars: [0, 1], skins: [0, 0], stage: 0 }); m.cpus = [createCpu(0, 5, STYLES[4]), createCpu(1, 6, STYLES[4])]; this.enter(m); this.probe = { t: [], cpu: [], end: performance.now() + 12500, size: this.target(), lat: [] }; this.add(carve(h("div", "#meas.sheet", h("h2", "big", "ハカル"), h("p", "", "1440p で12秒間、綱元どうしの試合を描いて測る。そのあいだに好きなキーを何度か押すと、入力の遅れも測る。")), 81));
+    this.leave(); this.kind = "measure"; const m = new Match({ chars: [0, 1], skins: [0, 0], stage: 0 }); m.cpus = [createCpu(0, 5, STYLES[4]), createCpu(1, 6, STYLES[4])]; this.enter(m); this.probe = { t: [], cpu: [], end: performance.now() + 12500, size: this.target(), lat: [] }; this.add(carve(h("div", "#meas.sheet", h("h2", "big", "ハカル"), h("p", "", "1440p で12秒間、胴元どうしの試合を描いて測る。そのあいだに好きなキーを何度か押すと、入力の遅れも測る。")), 81));
     const key = (e: KeyboardEvent) => { if (!this.probe) { removeEventListener("keydown", key); return; } const t0 = e.timeStamp; requestAnimationFrame(() => requestAnimationFrame((t) => this.probe?.lat.push(t - t0))); }; addEventListener("keydown", key);
   }
   sample(dt: number, cpu: number) {
