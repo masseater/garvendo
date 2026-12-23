@@ -10,7 +10,7 @@ export class Audio {
   private readonly early = Promise.all([fetch("./audio/fx.json").then((r) => (r.ok ? (r.json() as Promise<Sheet>) : null)), fetch("./audio/fx.m4a").then((r) => (r.ok ? r.arrayBuffer() : null))]).catch(() => [null, null] as const);
   wake() {
     if (this.ctx) { if (this.ctx.state === "suspended" && !document.hidden) void this.ctx.resume(); return; }
-    const c = new AudioContext({ latencyHint: "interactive" }); this.ctx = c; const out = c.createDynamicsCompressor(); out.threshold.value = -7; out.knee.value = 3; out.ratio.value = 16; out.attack.value = 0.001; out.release.value = 0.12; out.connect(c.destination);
+    const c = new AudioContext({ latencyHint: "interactive" }); this.ctx = c; const out = c.createDynamicsCompressor(); out.threshold.value = -5; out.knee.value = 3; out.ratio.value = 16; out.attack.value = 0.001; out.release.value = 0.12; out.connect(c.destination);
     this.sfx = c.createGain(); this.sfx.connect(out); this.music = c.createGain(); this.duck = c.createGain(); this.tone = c.createBiquadFilter(); this.tone.type = "lowpass"; this.tone.frequency.value = 18000; this.music.connect(this.tone); this.tone.connect(this.duck); this.duck.connect(out); this.volume(); void this.open(c); if (this.song >= 0) void this.start(this.song);
   }
   private async open(c: AudioContext) {
