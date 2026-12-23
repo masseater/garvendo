@@ -52,6 +52,8 @@ export const FALLS: Fall[] = [
 ];
 const FLOPS = new Map<number, Drop>();
 export const flopOf = (ch: number): Drop => { let d = FLOPS.get(ch); if (!d) { const p = FALLS[ch].face.pose, up = (y: number, lean: number, bend: number, n: number, f: number) => plus(p, { py: p[X.py] + y, lean: p[X.lean] + lean, bend: p[X.bend] + bend, hd: p[X.hd] + 12, nfy: n, ffy: f }); FLOPS.set(ch, (d = drop([0.3, 0.2], [0.01, p], [0.42, up(16, 4, 20, 10, 20)], [0.78, up(5, 2, 8, 24, 12)]))); } return d; };
+const JACKS = new Map<number, Drop>();
+export const jackOf = (ch: number): Drop => { let d = JACKS.get(ch); if (!d) { const [, , , tail] = flopOf(ch).ks, p = FALLS[ch].face.pose, hung = (y: number, lean: number, bend: number, legs: number, arms: number) => plus(p, { py: p[X.py] + y, lean, bend, hd: 24, nhx: 34, nhy: arms, fhx: 22, fhy: arms - 8, nfx: -46, nfy: legs, ffx: -30, ffy: legs - 10 }); JACKS.set(ch, (d = drop([0.24, 0.12], [0.01, hung(30, 58, 52, -14, -72)], [0.42, hung(26, 66, 36, 4, -60)], [0.8, plus(p, { py: p[X.py] + 10, bend: 12, hd: 0, nfy: 20, ffy: 12 })], ...(tail ? [tail] : [])))); } return d; };
 export const lieOf = (ch: number, z: Zone, back: boolean): Lie => { const q = FALLS[ch]; return !back ? q.face : z === "leg" ? q.side : z === "gut" ? q.half : q.flat; };
 export const RISES: [readonly [number, Pose][], readonly [number, Pose][]][] = [
   [

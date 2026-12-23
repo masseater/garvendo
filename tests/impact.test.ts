@@ -47,19 +47,19 @@ test.each([["モズ", 0], ["ゴズ", 1]] as const)("%s は、跳ぶ向きで体�
   const [back, up, front] = [IN.U | IN.L, IN.U, IN.U | IN.R].map((key) => { const p = open(ch, (ch + 1) % 4, 500); for (let t = 0; t < 60; t++) { p.go(t < 4 ? key : 0); const f = p.w.p[0]; if (f.st !== S.AIR || f.t !== 14) continue; const k = p.s.actors[0].s!.at; return (Math.atan2((k.neck[0] - k.pelvis[0]) * f.face, k.neck[1] - k.pelvis[1]) * 180) / Math.PI; } return NaN; });
   expect(up - back).toBeGreaterThan(6); expect(front - up).toBeGreaterThan(6);
 });
-test("試合を通して、当たった瞬間に手足が届き、体が跳ばず、倒れた体が床に沈まず揺れない", () => {
-  const reach: number[] = [], leap: number[] = [], slip: number[] = [], sway: number[] = [], sunk = new Map<number, number[]>(); let stood = 0;
+test("試合を通して、当たった瞬間に手足が届き、体が跳ばず、宙で急に回らず、倒れた体が床に沈まず揺れない", () => {
+  const reach: number[] = [], leap: number[] = [], slip: number[] = [], sway: number[] = [], spin: number[] = [], sunk = new Map<number, number[]>(); let stood = 0;
   for (const [a, b, seed] of [[0, 1, 3], [2, 3, 5]]) {
-    const { w, s, next } = duel(a, b, seed, solid); let round = w.round, was: { chest: P3; pelvis: P3; st: number }[] = [], stop = 0;
+    const { w, s, next } = duel(a, b, seed, solid); let round = w.round, was: { chest: P3; pelvis: P3; st: number; lean: number }[] = [], stop = 0;
     for (let t = 0; t < 3600; t++) {
       next(); if (w.round !== round) { round = w.round; was = []; s.actors.forEach((k, i) => { stood++; expect(k.s!.at.head[1]).toBeGreaterThan([170, 165, 120, 170][k.ch]); expect(Math.abs(k.s!.at.pelvis[0] - w.p[i].x / U)).toBeLessThan(30); }); }
       for (const e of w.ev) if (e.k === "hit" && e.via === "body") { const f = w.p[e.who], o = w.p[1 - e.who], m = moveOf(f); if (!m || o.st === S.THROWN || m.rope || m.level === "throw" || (f.ch === 3 && m.slot === "4C") || f.grab) continue; const A = s.actors[e.who], q = touch(A.s!.at, A.aim?.limb ?? limbOf(f.ch, m.slot, A.j!), s.actors[1 - e.who].s!.at, o.ch); reach.push(Math.hypot(q.to[0] - q.from[0], q.to[1] - q.from[1])); }
-      const now = s.actors.map((k, i) => ({ chest: k.s!.at.chest.slice() as P3, pelvis: k.s!.at.pelvis.slice() as P3, st: w.p[i].st })), first = w.stop > 0 && stop === 0, live = w.phase === PHASE.FIGHT || w.phase === PHASE.KO;
-      if (was.length && live) now.forEach((q, i) => { const p = was[i], d = Math.hypot(...less(q.chest, p.chest)); if (first && q.st !== S.THROWN && p.st !== S.THROWN) leap.push(d); if (!first && !w.stop && q.st !== S.THROWN && p.st !== S.THROWN && q.st !== S.ATK) slip.push(Math.hypot(...less(q.pelvis, p.pelvis))); if (q.st === S.DOWN && p.st === S.DOWN && w.p[i].t > 16) sway.push(Math.abs(q.chest[1] - p.chest[1])); });
+      const now = s.actors.map((k, i) => ({ chest: k.s!.at.chest.slice() as P3, pelvis: k.s!.at.pelvis.slice() as P3, st: w.p[i].st, lean: Math.atan2(k.s!.at.neck[0] - k.s!.at.pelvis[0], k.s!.at.neck[1] - k.s!.at.pelvis[1]) })), first = w.stop > 0 && stop === 0, live = w.phase === PHASE.FIGHT || w.phase === PHASE.KO;
+      if (was.length && live) now.forEach((q, i) => { const p = was[i], d = Math.hypot(...less(q.chest, p.chest)); if (first && q.st !== S.THROWN && p.st !== S.THROWN) leap.push(d); if (!first && !w.stop && q.st !== S.THROWN && p.st !== S.THROWN && q.st !== S.ATK) slip.push(Math.hypot(...less(q.pelvis, p.pelvis))); if (q.st === S.AIRHIT && p.st === S.AIRHIT) spin.push(Math.abs((Math.atan2(Math.sin(q.lean - p.lean), Math.cos(q.lean - p.lean)) * 180) / Math.PI)); if (q.st === S.DOWN && p.st === S.DOWN && w.p[i].t > 16) sway.push(Math.abs(q.chest[1] - p.chest[1])); });
       s.actors.forEach((k, i) => { const st = w.p[i].st; if (live) sunk.set(st, [...(sunk.get(st) ?? []), Math.min(...lows(solid[k.ch].feel!, k.s!.palette))]); }); was = now; stop = w.stop;
     }
   }
-  expect(reach.length).toBeGreaterThan(40); expect(mean(reach)).toBeLessThan(2); expect(Math.max(...reach)).toBeLessThan(24); expect(Math.max(...leap)).toBeLessThan(68); expect(Math.max(...slip)).toBeLessThan(48); expect(Math.max(...sway)).toBeLessThan(5); expect(stood).toBeGreaterThan(3);
+  expect(reach.length).toBeGreaterThan(40); expect(mean(reach)).toBeLessThan(2); expect(Math.max(...reach)).toBeLessThan(24); expect(Math.max(...leap)).toBeLessThan(68); expect(Math.max(...slip)).toBeLessThan(48); expect(Math.max(...sway)).toBeLessThan(5); expect(spin.length).toBeGreaterThan(300); expect(Math.max(...spin)).toBeLessThan(36); expect(stood).toBeGreaterThan(3);
   for (const [st, v] of sunk) expect([st, Math.min(...v)][1]).toBeGreaterThan(st === S.AIRHIT ? -12 : st === S.RISE ? -6 : -4);
 }, 60000);
 test("鎖と投げた銛は、使い手のやられ判定を伸ばさない", () => {
