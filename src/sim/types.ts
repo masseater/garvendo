@@ -34,6 +34,7 @@ export type Move = {
   pull?: number;
   blow?: readonly [number, number];
   rope?: boolean;
+  thrown?: boolean;
   special?: "pull" | "wave" | "reel" | "out" | "peg" | "zip" | "ride" | "pin";
   line?: "flat" | "any";
   firm?: boolean;

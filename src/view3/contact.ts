@@ -7,7 +7,7 @@ type At = Skel["at"];
 const BULK = [1, 1.35, 0.9, 0.95], BODY: [keyof At, keyof At, number][] = [["head", "head", 15], ["neck", "chest", 16], ["chest", "mid", 18], ["mid", "pelvis", 17], ["hipN", "knN", 10], ["hipF", "knF", 10], ["knN", "anN", 7], ["knF", "anF", 7], ["shN", "elN", 7], ["shF", "elF", 7], ["elN", "haN", 6], ["elF", "haF", 6]];
 const striking = (A: At, l: Limb): V3[] => {
   const run = (a: V3, b: V3, n: number) => Array.from({ length: n }, (_, i) => v3.mix(a, b, i / n));
-  if (l === "tip") return run(A.tip, A.haN, 10); if (l === "butt") return run(A.butt, A.haN, 8); if (l === "both") return [A.haN, A.haF, v3.mix(A.haN, A.haF, 0.5)]; if (l === "knN") return [A.knN, v3.mix(A.knN, A.anN, 0.25), v3.mix(A.knN, A.hipN, 0.25)]; if (l === "anN") return [A.toeN, ...run(A.anN, A.knN, 4)]; if (l === "anF") return [A.toeF, ...run(A.anF, A.knF, 4)]; return l === "elF" ? run(A.elF, A.shF, 3) : l === "haF" ? run(A.haF, A.elF, 3) : run(A.haN, A.elN, 3);
+  if (l === "tip") return run(A.tip, A.haN, 10); if (l === "butt") return run(A.butt, A.haN, 8); if (l === "both") return [A.haN, A.haF, v3.mix(A.haN, A.haF, 0.5), ...run(A.haN, A.elN, 2), ...run(A.haF, A.elF, 2)]; if (l === "knN") return [A.knN, v3.mix(A.knN, A.anN, 0.25), v3.mix(A.knN, A.hipN, 0.25)]; if (l === "anN") return [A.toeN, ...run(A.anN, A.knN, 4)]; if (l === "anF") return [A.toeF, ...run(A.anF, A.knF, 4)]; return l === "elF" ? run(A.elF, A.shF, 3) : l === "haF" ? run(A.haF, A.elF, 3) : run(A.haN, A.elN, 3);
 };
 export const touch = (A: At, l: Limb, B: At, ch: number): { from: V3; to: V3 } => {
   let best = Infinity, from: V3 = A.haN, to: V3 = B.chest;

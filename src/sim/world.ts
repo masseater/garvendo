@@ -52,7 +52,7 @@ const worldBox = (f: Fighter, b: Box): Box => {
 export const limbBox = (m: Move): Box => { const [x0, x1, y0, y1] = m.box, mid = idiv(y0 + y1, 2); return [x0, x1, Math.max(0, y0, mid - 26), Math.min(y1, mid + 26)]; };
 export const hurtBoxes = (f: Fighter): Box[] => {
   const c = castOf(f), h = bodyHeight(f), out: Box[] = [[f.x - c.width * U, f.x + c.width * U, f.y, f.y + h]], m = moveOf(f);
-  if (m && (f.st === S.ATK || f.st === S.AIR) && m.dmg > 0 && f.t >= m.s && f.t < m.s + m.a + idiv(m.r * 2, 3)) {
+  if (m && !m.rope && !m.thrown && (f.st === S.ATK || f.st === S.AIR) && m.dmg > 0 && f.t >= m.s && f.t < m.s + m.a + idiv(m.r * 2, 3)) {
     const [x0, x1, y0, y1] = m.box, mid = (y0 + y1) / 2 | 0;
     out.push(worldBox(f, [x0, idiv(x1 * 82, 100), Math.max(y0, mid - 26), Math.min(y1, mid + 26)]));
   }
@@ -200,7 +200,7 @@ const advance = (w: World, i: number, inp: number) => {
       upgrade(w, i);
       if (moveOf(f) !== m) break;
       f.vx = f.contact && !m.hop ? idiv(f.vx * 80, 100) : idiv(f.vx * 86, 100);
-      if (m.go && (!f.contact || m.hits || (m.dive && f.contact === 2))) for (const [a, b, v] of m.go) if (f.t >= a && f.t <= b) f.vx = f.face * v;
+      if (m.go && (!f.contact || m.hits || (m.dive && f.contact === 2))) for (const [a, b, v] of m.go) if (f.t >= a && f.t <= b) f.vx = f.face * (m.dive ? v : Math.min(v, ahead(f, o)));
       if (m.hop && f.t === m.hop[0]) { f.vy = m.hop[1]; f.y = 1; f.vx = f.face * m.hop[2]; if (m.special === "ride") swing(w, i); }
       if (m.hop && f.y > 0) f.vx = f.face * m.hop[2];
       if (m.inv && f.t >= m.inv[0] && f.t <= m.inv[1]) f.inv = Math.max(f.inv, 1);
@@ -272,6 +272,7 @@ const separate = (w: World) => {
   const left = need - Math.abs(b.x - a.x);
   if (left > 0) { if (a.x === STAGE.left || a.x === STAGE.right) b.x = clamp(b.x + dir * Math.min(left, 700), STAGE.left, STAGE.right); else if (b.x === STAGE.left || b.x === STAGE.right) a.x = clamp(a.x - dir * Math.min(left, 700), STAGE.left, STAGE.right); }
 };
+const ahead = (f: Fighter, o: Fighter): number => { const gap = (o.x - f.x) * f.face; return gap <= 0 || o.y > f.y + bodyHeight(f) * 0.72 || f.y > o.y + bodyHeight(o) * 0.72 ? 9999 : Math.max(0, gap - (castOf(f).width + castOf(o).width) * U); };
 const overlap = (a: Box, b: Box) => a[0] < b[1] && a[1] > b[0] && a[2] < b[3] && a[3] > b[2];
 type Contact = { by: number; m: Move; via: Via; x: number; y: number };
 const scan = (w: World, i: number): Contact | null => {
