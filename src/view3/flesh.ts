@@ -40,7 +40,7 @@ export class Flesh {
     const vl = this.last ? p[X.lean] - this.last[X.lean] - (this.past ? this.last[X.lean] - this.past[X.lean] : 0) : 0; if (!g.hold) { this.past = this.last; this.last = p.slice(); } else if (g.hurt) this.last = p.slice(); else this.last ??= p.slice();
     if (!g.hold) {
       const a = aim.loose, F = this.rate; for (const [c, v] of this.bolt) F[c] += v; this.bolt = []; F[X.lean] -= ax * 0.5 * a; F[X.bend] += ay * 0.3 * a; F[X.py] -= Math.max(0, ay) * 0.34 * a; F[X.hd] -= (ax * 0.5 + ay * 0.5) * a - clamp(vl, -8, 8) * 0.32 * a; F[X.nhx] -= ax * 0.8 * a; F[X.fhx] -= ax * 0.8 * a; F[X.nhy] -= ay * 0.7 * a; F[X.fhy] -= ay * 0.8 * a; F[X.w] -= (ax * 0.5 + ay * 0.5) * a;
-      const n = this.feet.landed, heed = aim.limp ? 0.2 : 1; if (n) { F[X.py] -= n * TREADS[this.ch].bob; F[X.bend] += n * TREADS[this.ch].bob * 0.8; F[X.hd] -= n * TREADS[this.ch].bob * 0.7; }
+      const n = this.limp ? 0 : this.feet.landed, heed = aim.limp ? 0.2 : 1; if (n) { F[X.py] -= n * TREADS[this.ch].bob; F[X.bend] += n * TREADS[this.ch].bob * 0.8; F[X.hd] -= n * TREADS[this.ch].bob * 0.7; }
       for (const [c, hz, z, g] of SPRINGS) { const w = (Math.PI * 2 * hz * TEMPO[this.ch]) / 60, v = this.last![c] - (this.past ?? this.last!)[c]; F[c] -= w * w * this.sway[c] + 2 * z * w * F[c] + clamp(v - this.pace[c], -30, 30) * g * heed; this.pace[c] = v; const keep = 1 - aim.bite * (HANDY.has(c) ? 1 : 0.65); F[c] *= keep; this.sway[c] = (this.sway[c] + F[c]) * keep; }
     }
     if (aim.key === "down") { const s = Math.sign(aim.pose[X.lean]); if (this.sway[X.lean] * s > 3) { this.sway[X.lean] = 3 * s; this.rate[X.lean] *= -0.25; } }
