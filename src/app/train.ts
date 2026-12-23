@@ -6,7 +6,7 @@ import { ROPE, STAGE, U } from "../tuning.ts";
 const PURE = structuredClone(CAST);
 export const restoreCast = () => { PURE.forEach((c, i) => { CAST[i].moves = structuredClone(c.moves); }); };
 export const DUMMY = ["立つ", "しゃがむ", "跳ぶ", "立ちガード", "しゃがみガード", "CPU", "記録を再生"] as const;
-export const GAPS = ["中くらい", "近い", "縄が張る距離"] as const;
+export const GAPS = ["中くらい", "近い", "鎖が張る距離"] as const;
 const rel = (v: number, face: number) => (face > 0 ? v : (v & ~3) | (v & 1 ? 2 : 0) | (v & 2 ? 1 : 0));
 export type Reading = { slot: string; name: string; s: number; a: number; r: number; onHit: number; onBlock: number; realS: number; realA: number; realAll: number; adv: number | null; via: string; dmg: number };
 export class Training {
@@ -31,7 +31,7 @@ export class Training {
   after() {
     const w = this.w, p = w.p[0], q = w.p[1]; if (w.timer < 4000) w.timer = 4500; if (w.phase !== 1) this.reset();
     const m = moveOf(p); if (m && (p.st === S.ATK || p.st === S.AIR)) { if (p.t === 1 && this.seen !== w.f) { this.reading = { slot: m.slot, name: m.name, s: m.s, a: m.a, r: m.r, onHit: m.onHit, onBlock: m.onBlock, realS: 0, realA: 0, realAll: 0, adv: null, via: "", dmg: 0 }; this.count = 0; this.act = 0; } if (w.stop === 0 && w.freeze === 0 && this.reading) { this.count = p.t; if (isActive(m, p.t)) { if (!this.reading.realS) this.reading.realS = p.t; this.act++; this.reading.realA = this.act; } this.reading.realAll = this.count; } this.seen = w.f; }
-    for (const e of w.ev) if ((e.k === "hit" || e.k === "block") && e.who === 0 && this.reading) { this.wait = { a: 0, d: 0, t: 0 }; this.reading.via = (e.k === "hit" ? "ヒット" : "ガード") + (e.via === "body" ? "" : "（縄）"); this.reading.dmg = p.comboDmg; }
+    for (const e of w.ev) if ((e.k === "hit" || e.k === "block") && e.who === 0 && this.reading) { this.wait = { a: 0, d: 0, t: 0 }; this.reading.via = (e.k === "hit" ? "ヒット" : "ガード") + (e.via === "body" ? "" : "（鎖）"); this.reading.dmg = p.comboDmg; }
     const s = this.wait; if (s && w.stop === 0 && w.freeze === 0) { s.t++; if (!s.a && p.st === S.FREE) s.a = s.t; if (!s.d && q.st === S.FREE) s.d = s.t; if (s.a && s.d) { if (this.reading) this.reading.adv = s.d - s.a; this.wait = null; } if (s.t > 200) this.wait = null; }
     if (this.taut) { w.cut = 0; w.hot = Math.max(w.hot, ROPE.hot + 8); }
     if (this.heal && p.st === S.FREE && q.st === S.FREE) { p.hp = CAST[p.ch].hp; q.hp = CAST[q.ch].hp; }

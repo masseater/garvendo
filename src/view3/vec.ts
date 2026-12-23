@@ -1,0 +1,11 @@
+export type V3 = [number, number, number];
+export type C3 = readonly [number, number, number];
+export const v3 = { add: (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub: (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot: (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len: (a: V3) => Math.hypot(a[0], a[1], a[2]), mix: (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], cross: (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit: (a: V3): V3 => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; } };
+export type M4 = Float32Array;
+export const mul = (a: ArrayLike<number>, b: ArrayLike<number>): M4 => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3]; return o; };
+export const frame = (x: V3, y: V3, z: V3, o: V3): M4 => new Float32Array([x[0], x[1], x[2], 0, y[0], y[1], y[2], 0, z[0], z[1], z[2], 0, o[0], o[1], o[2], 1]);
+export const rigidInv = (m: M4): M4 => { const o = new Float32Array(16); for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) o[c * 4 + r] = m[r * 4 + c]; for (let r = 0; r < 3; r++) o[12 + r] = -(m[r * 4] * m[12] + m[r * 4 + 1] * m[13] + m[r * 4 + 2] * m[14]); o[15] = 1; return o; };
+export const point = (m: ArrayLike<number>, p: V3): V3 => [m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14]];
+export const persp = (hw: number, hh: number, dist: number, n: number, f: number): M4 => new Float32Array([dist / hw, 0, 0, 0, 0, dist / hh, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, (2 * f * n) / (n - f), 0]);
+export const ortho = (w: number, h: number, n: number, f: number): M4 => new Float32Array([1 / w, 0, 0, 0, 0, 1 / h, 0, 0, 0, 0, -2 / (f - n), 0, 0, 0, -(f + n) / (f - n), 1]);
+export const look = (eye: V3, at: V3, up: V3 = [0, 1, 0]): M4 => { const z = v3.unit(v3.sub(eye, at)), x = v3.unit(v3.cross(up, z)), y = v3.cross(z, x); return rigidInv(frame(x, y, z, eye)); };

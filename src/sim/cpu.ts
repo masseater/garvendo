@@ -31,12 +31,12 @@ const common = (ch: number): Record<string, string> => { const [FULL, LOW, END] 
   wait: "5*8", guard: "4*14", low: "1*14", fwd: "6*10", back: "4*9", dash: "6*2 5*2 6*2 5*8", backdash: "4*2 5*2 4*2 5*14",
   dashA: `6*2 5*2 6*2 5*5 ${FULL} ${END}`, dashT: "6*2 5*2 6*2 5*6 5T 5*6", jumpB: "9*4 5*22 5B 5*12", jumpBlate: "9*4 5*28 5B 5*8", jumpA: "9*4 5*16 5A 5*10", hop: "7*4 5*20", rise: "8*4 5*18 5B 5*8",
   jab: `${FULL} >6C 1*4`, jabThrow: "5A 5*11 5T 5*4", poke: "5B 5*3 >5C 1*4", pokeUp: `5B 5*3 ${ch === 1 ? END : `!6B 5*3 !2C ${AIR}`}`, lowUp: `${LOW} ${END}`, jumpLong: `9*4 5*22 5B 5*9 ${FULL} ${END}`, jabUp: `${FULL} ${END}`, jabPull: `${FULL} !6B 5*3 !4C 1*4`, pokePull: "5B 5*3 >4C 1*4", poke2: "5B 1*6", sweep: "2B 1*8", lowjab: "2A 5*3 >2B 1*6", overLong: `6B 5*3 ${ch === 1 ? "!5C 1*4" : `!2C ${AIR}`}`, over: "6B 1*8", throw: "5T 1*6",
-  backJab: `1*12 ${FULL} ${END}`, backThrow: "1*13 5T 5*4", afterJab: `~ ${FULL} ${END}`, afterPoke: "~ 5B 5*3 >5C 1*4", afterRise: ch === 1 ? "~ 2C 1*4" : `~ 2C ${AIR}`, afterWave: "~ 6E 1*3", yieldGuard: "= 1*4", yieldJab: `= ${FULL} ${END}`, yieldPoke: "= 5B 5*3 >5C 1*4", jabOver: "5A 5*3 >6B 1*8", pokeTug: `5B 5*3 >5E ^ ${FULL} ${END}`, jabTug: `${FULL} >5E ^ ${FULL} ${END}`, pokeReel: "5B 5*3 >4E 1*4", pokeWave: `5B 5*3 >6E 5*18 5E ^ ${FULL} ${END}`, sweepTug: `2B 5*8 5E ^ ${FULL} ${END}`,
+  backJab: `1*12 ${FULL} ${END}`, backThrow: "1*13 5T 5*4", afterJab: `~ ${FULL} ${END}`, afterPoke: "~ 5B 5*3 >5C 1*4", afterRise: ch === 1 ? "~ 2C 1*4" : `~ 2C ${AIR}`, afterWave: "~ 2E 1*3", yieldGuard: "= 1*4", yieldJab: `= ${FULL} ${END}`, yieldPoke: "= 5B 5*3 >5C 1*4", jabOver: "5A 5*3 >6B 1*8", pokeTug: `5B 5*3 >5E ^ ${FULL} ${END}`, jabTug: `${FULL} >5E ^ ${FULL} ${END}`, pokeReel: "5B 5*3 >4E 1*4", pokeWave: `5B 5*3 >2E 5*18 5E ^ ${FULL} ${END}`, sweepTug: `2B 5*8 5E ^ ${FULL} ${END}`,
   pokeSnap: ch === 3 ? `5B 5*3 >4C 5*24 5E ^ ${FULL} ${END}` : `5B 5*3 !5C 5*${[28, 27, 25][ch]} 5E ^ ${FULL} ${END}`, jabSnap: ch === 3 ? `${FULL} !6B 5*3 !4C 5*24 5E ^ ${FULL} ${END}` : `${FULL} !5C 5*${[28, 27, 25][ch]} 5E ^ ${FULL} ${END}`, snapLift: ch === 1 ? `5B 5*3 !5C 5*27 5A 5*3 >5B 5*3 !5C 1*4` : `5B 5*3 !5C 5*24 2C ${AIR}`,
-  c5: "5C 1*6", c6: "6C 1*6", c2: ch === 1 ? "2C 1*6" : `2C ${AIR}`, c4: "4C 1*6", sup: "5S 5*8", strB: ">5B 5*3 >5C 1*6", strC: ">6C 1*8", strT: "1*2 5T 1*6", tug: `5E ^ ${FULL} ${END}`, tugThrow: "5E 5*17 5T 1*4", tugGuard: "5E 1*24", lateTug: `1*10 5E ^ ${FULL} ${END}`, wave: "6E 1*10", waveTug: `6E 5*20 5E ^ ${FULL} ${END}`, reel: "4E 1*8", reelJab: `4E 5*15 ${FULL} ${END}`, strain: "4*30 5S 5*6",
+  c5: "5C 1*6", c6: "6C 1*6", c2: ch === 1 ? "2C 1*6" : `2C ${AIR}`, c4: "4C 1*6", sup: "5S 5*8", strB: ">5B 5*3 >5C 1*6", strC: ">6C 1*8", strT: "1*2 5T 1*6", tug: `5E ^ ${FULL} ${END}`, tugThrow: "5E 5*17 5T 1*4", tugGuard: "5E 1*24", lateTug: `1*10 5E ^ ${FULL} ${END}`, lash: "6E 1*6", lashTug: `6E 5*8 5E ^ ${FULL} ${END}`, dashLash: "6*2 5*2 6*8 6E 1*6", backLash: "4*2 5*2 4*2 5*20 6E 1*6", airTug: `9*4 5*12 5E 5*9 5B 5*9 ${FULL} ${END}`, airTugLate: "8*4 5*20 5E 5*8 5A 5*6", whirl: "4T 5*8", jabWhirl: `${FULL} !4T 5*66 5E ^`, pokeWhirl: "5B 5*3 !4T 5*66 5E ^", lashDash: `6E 5*10 6*2 5*2 6*2 5*6 ${FULL} ${END}`, dashWhirl: "6*2 5*2 6*2 5*6 4T 5*40", wave: "2E 1*10", waveTug: `2E 5*20 5E ^ ${FULL} ${END}`, reel: "4E 1*8", reelJab: `4E 5*15 ${FULL} ${END}`, strain: "4*30 5S 5*6",
 }; };
 const FULL = "5A 5*3 >2A 5*3 >5B 5*3", SIGNATURE: Record<string, string>[] = [
-  { ropeTug: `4C 5*3 >5E ^ ${FULL} !2C ${AIR}`, ropeWave: "4C 1*20 6E 1*4" },
+  { ropeTug: `4C 5*3 >5E ^ ${FULL} !2C ${AIR}`, ropeWave: "4C 1*20 2E 1*4" },
   { pinGrab: "2C 5*28 6*4 6C 1*4", pinSlam: "2C 5*31 5B 5*3 !5E ^ 5A 5*3 >5B 5*3 !6B 5*3 !5C 1*4", pinCharge: "2C 5*26 4C 1*4" },
   { rideJab: `4C 5*22 5A 5*3 >5B 5*3 !6B 5*3 !2C ${AIR}`, rideThrow: "4C 5*26 5T 1*4", tugDive: "5E 5*18 5B 5*16 5A 5*3 >5B 5*3 >6C 1*4" },
   { zipJab: `6C 5*13 ${FULL} !2C ${AIR}`, zipThrow: "6C 5*14 5T 1*4", pegTug: `5C 5*16 5E ^ ${FULL} !2C ${AIR}`, pegGuard: "5C 1*10" },
@@ -45,8 +45,8 @@ export const OWNER: Record<string, number> = Object.fromEntries(SIGNATURE.flatMa
 const BOOK = CAST.map((_, ch) => Object.fromEntries(Object.entries(Object.assign({}, common(ch), ...SIGNATURE) as Record<string, string>).map(([k, v]) => [k, parse(v)])) as Record<string, Beat[]>);
 export const PLANS = BOOK[0], planOf = (ch: number, n: string) => BOOK[ch][n];
 export const PLAN_NAMES = Object.keys(PLANS).filter((n) => !n.startsWith("str"));
-const SYSTEM = new Set(["afterWave", "yieldGuard", "yieldJab", "yieldPoke", "pokeTug", "jabTug", "pokeReel", "pokeWave", "sweepTug", "tug", "tugThrow", "tugGuard", "lateTug", "wave", "waveTug", "reel", "reelJab", "strain", "sup", "pokeSnap", "jabSnap", "ropeTug", "ropeWave", "tugDive", "pegTug", "pegGuard"]);
-const FOES = ["low", "low", "guard", "jab", "sweep", "poke", "c5", "fwd", "throw", "jumpB", "wait", "c2", "back", "c4", "dashA", "tug", "wave", "tug"];
+const SYSTEM = new Set(["lash", "lashTug", "dashLash", "backLash", "airTug", "airTugLate", "whirl", "dashWhirl", "jabWhirl", "pokeWhirl", "lashDash", "afterWave", "yieldGuard", "yieldJab", "yieldPoke", "pokeTug", "jabTug", "pokeReel", "pokeWave", "sweepTug", "tug", "tugThrow", "tugGuard", "lateTug", "wave", "waveTug", "reel", "reelJab", "strain", "sup", "pokeSnap", "jabSnap", "ropeTug", "ropeWave", "tugDive", "pegTug", "pegGuard"]);
+const FOES = ["low", "low", "guard", "jab", "sweep", "poke", "c5", "fwd", "throw", "jumpB", "wait", "c2", "back", "c4", "dashA", "tug", "wave", "tug", "lash", "lash", "airTug"];
 const encode = (f: Fighter, dir: number, btn: number) => {
   const col = (dir - 1) % 3, row = Math.floor((dir - 1) / 3), r = f.face > 0;
   return (col === 2 ? (r ? IN.R : IN.L) : col === 0 ? (r ? IN.L : IN.R) : 0) | (row === 0 ? IN.D : row === 2 ? IN.U : 0) | btn;
@@ -92,8 +92,9 @@ const value = (w: World, me: number, h0: number, g0: number, blind: boolean): nu
   if (w.phase === PHASE.KO) v += o.hp === 0 ? 300 : f.hp === 0 ? -300 : 0;
   if (o.st === S.DOWN || o.st === S.AIRHIT) v += 14; if (f.st === S.DOWN || f.st === S.AIRHIT) v -= 14;
   if (f.st === S.ATK) { const m = moveOf(f)!; if (!f.contact && f.t >= m.s) v -= 9; }
+  if (o.st === S.THROWN) v += castOf(f).moves[f.mv]?.dmg ?? 90; if (f.st === S.THROWN) v -= castOf(o).moves[o.mv]?.dmg ?? 90;
   const wall = Math.min(f.x - STAGE.left, STAGE.right - f.x) / U; if (wall < 90) v -= (90 - wall) / 7;
-  const ideal = CAST[f.ch].moves[2].box[1] + 30; v -= Math.abs(d - ideal) * 0.02;
+  const ideal = CAST[f.ch].moves[2].box[1] + 30; v -= Math.abs(d - ideal) * 0.05;
   if (!blind) { if (superReady(w, f)) v += o.st === S.HIT || o.st === S.AIRHIT ? 18 : 7; if (f.setT > 0) v += 9; if (o.setT > 0) v -= 9; }
   return v;
 };
@@ -114,7 +115,7 @@ export const situationOf = (w: World, me: number): Habit["situation"] | "mid" =>
   const f = w.p[me], o = w.p[1 - me], d = Math.abs(f.x - o.x) / U;
   if (f.st === S.BLOCK) return "blocked"; if (f.st === S.RISE || f.st === S.DOWN) return "wake"; if (o.y > 0 && d < 260) return "air";
   if (tied(w) && w.hot > 14 && d > 240) return "tight";
-  if (f.hp - o.hp > 300) return "lead"; if (d > 330) return "far"; if (d < 130) return "near"; return "mid";
+  if (f.hp - o.hp > 300) return "lead"; if (d > 400) return "far"; if (d < 130) return "near"; return "mid";
 };
 const expect = (o: Fighter, n: number): Fighter => {
   const f = { ...o, prev: 0, bA: 99, bB: 99, bC: 99, bE: 99 }, m = moveOf(f);
@@ -127,7 +128,7 @@ const expect = (o: Fighter, n: number): Fighter => {
 };
 const slack = (o: Fighter, n: number) => { const m = moveOf(o); return o.y > 0 ? 0 : o.st === S.FREE ? o.t + n : m && o.st === S.ATK ? o.t + n - totalOf(m) : o.st === S.HIT || o.st === S.BLOCK ? o.t + n - o.stun : 0; };
 const later = (r: Rand, plan: Beat[], n = [0, 0, 0, 5, 10, 16][r() % 6]): Beat[] => { return n ? [{ dir: [5, 6, 1, 6][r() % 4], btn: 0, n, link: false }, ...plan] : plan; };
-const LEAD: Record<string, string> = { jab: "5A", lowjab: "2A", poke: "5B", sweep: "2B", over: "6B", throw: "T", c5: "5C", c6: "6C", c4: "4C" };
+const LEAD: Record<string, string> = { jab: "5A", lowjab: "2A", poke: "5B", sweep: "2B", over: "6B", throw: "T", c5: "5C", c6: "6C", c4: "4C", lash: "6E", whirl: "4T" };
 const SNARE: Beat[] = [{ dir: 1, btn: 0, n: 90, link: false, snare: true }, { dir: 5, btn: IN.E, n: 4, link: false }, { dir: 1, btn: 0, n: 24, link: false }];
 export type Cpu = { next: (w: World) => number; last: () => string };
 export const createCpu = (me: number, seed: number, style: Style): Cpu => {
@@ -170,7 +171,7 @@ export const createCpu = (me: number, seed: number, style: Style): Cpu => {
       if (w.phase !== PHASE.FIGHT) { seen.length = 0; tried = ""; return 0; }
       if (w.stop === 0 && w.freeze === 0) { seen.push(cloneWorld(w)); if (seen.length > style.delay) seen.shift(); } else if (seen.length === 0) seen.push(cloneWorld(w));
       const f = w.p[me], om = moveOf(seen[0].p[1 - me]);
-      if (style.learn && om && lastFoe < 0) { const map: Record<string, string> = { "5A": "jab", "2A": "lowjab", "5B": "poke", "2B": "sweep", "6B": "over", T: "throw", jB: "jumpB", jA: "jumpA", "5C": "c5", "6C": "c6", "2C": "c2", "4C": "c4", SP: "sup", "5E": "tug", "6E": "wave", "4E": "reel" }; foeSeen.push({ plan: map[om.slot], wait: Math.min(18, idle) }); if (foeSeen.length > 24) foeSeen = foeSeen.slice(-24); }
+      if (style.learn && om && lastFoe < 0) { const map: Record<string, string> = { "5A": "jab", "2A": "lowjab", "5B": "poke", "2B": "sweep", "6B": "over", T: "throw", jB: "jumpB", jA: "jumpA", "5C": "c5", "6C": "c6", "2C": "c2", "4C": "c4", SP: "sup", "5E": "tug", "6E": "lash", "4E": "reel", "2E": "wave", jE: "airTug", "4T": "whirl" }; foeSeen.push({ plan: map[om.slot], wait: Math.min(18, idle) }); if (foeSeen.length > 24) foeSeen = foeSeen.slice(-24); }
       lastFoe = seen[0].p[1 - me].mv; if (seen[0].p[1 - me].st === S.FREE) idle = seen[0].p[1 - me].t;
       think--;
       const ready = f.st === S.FREE || f.st === S.BLOCK || f.st === S.RISE;

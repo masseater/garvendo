@@ -2,7 +2,7 @@ import { CAST, SLOTS } from "../src/sim/cast.ts";
 import { IN, PHASE, S, type Slot, type World } from "../src/sim/types.ts";
 import { cloneWorld, createWorld, moveOf, step } from "../src/sim/world.ts";
 import { ROPE, STAGE, U } from "../src/tuning.ts";
-export const KEYS: Record<Slot, [number, number]> = { "5A": [0, IN.A], "2A": [IN.D, IN.A], "5B": [0, IN.B], "2B": [IN.D, IN.B], "6B": [IN.R, IN.B], jA: [0, IN.A], jB: [0, IN.B], T: [0, IN.A | IN.B], "5C": [0, IN.C], "6C": [IN.R, IN.C], "2C": [IN.D, IN.C], "4C": [IN.L, IN.C], SP: [0, IN.C | IN.E], "5E": [0, IN.E], "6E": [IN.R, IN.E], "4E": [IN.L, IN.E] };
+export const KEYS: Record<Slot, [number, number]> = { "5A": [0, IN.A], "2A": [IN.D, IN.A], "5B": [0, IN.B], "2B": [IN.D, IN.B], "6B": [IN.R, IN.B], jA: [0, IN.A], jB: [0, IN.B], T: [0, IN.A | IN.B], "5C": [0, IN.C], "6C": [IN.R, IN.C], "2C": [IN.D, IN.C], "4C": [IN.L, IN.C], SP: [0, IN.C | IN.E], "5E": [0, IN.E], "6E": [IN.R, IN.E], "4E": [IN.L, IN.E], "2E": [IN.D, IN.E], jE: [0, IN.E], "4T": [IN.L, IN.A | IN.B] };
 export const arena = (a: number, b: number, gap: number, len = 400, rules = 0): World => { const w = createWorld(a, b, rules); w.phase = PHASE.FIGHT; w.p[0].x = STAGE.center - 100 * U; w.p[1].x = w.p[0].x + gap * U; w.rope = len * U; if (len !== 400) w.pin = 9999; for (const p of w.p) p.hp = 30000; return w; };
 export const mirror = (v: number) => (v & ~3) | (v & 1 ? 2 : 0) | (v & 2 ? 1 : 0);
 export const press = (w: World, slot: Slot, on: boolean) => { const [d, b] = KEYS[slot], v = d | (on ? b : 0); return w.p[0].face > 0 ? v : mirror(v); };

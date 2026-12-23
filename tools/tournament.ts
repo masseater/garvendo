@@ -22,9 +22,9 @@ const run = (j: Job): Out => {
         const mr = e.who ? qr : pr, or = e.who ? pr : qr, foeAtk = o.st === S.ATK && Math.abs(o.x - f.x) < 330 * U;
         const scene = or - mr > 30 ? "逆転" : o.st === S.HIT || o.st === S.AIRHIT || o.st === S.BLOCK || o.st === S.DOWN || o.st === S.RISE ? "攻め" : foeAtk || f.blockRun > 0 ? "守り" : "立ち回り";
         const m = CAST[f.ch].moves[mv]; let use = "";
-        if (e.k === "super") use = "張った縄の超必殺"; else if (e.note === "5E") use = planted(o) ? "踏ん張った相手へ飛び込む" : "浮いた相手を引き寄せる"; else if (e.note === "6E") use = "縄を波打たせる"; else if (e.note === "4E") use = "縄を縮める"; else if (m.line) use = "張った縄を払う"; else if (m.special === "peg" || m.special === "zip") use = "杭に縄を掛ける"; else if (m.special === "pin") use = "縄を踏む"; else if (m.special === "ride") use = "縄を渡る";
-        else if (f.t <= 2 && m.dmg > 0 && w.rope <= 380 * U && m.blow) use = "短い縄で跳ね返す";
-        inc(out.scene[scene], use || "縄を使わない技");
+        if (e.k === "super") use = "張った鎖の超必殺"; else if (e.note === "5E") use = planted(o) ? "踏ん張った相手へ飛び込む" : "浮いた相手を引き寄せる"; else if (e.note === "6E") use = "鎖を波打たせる"; else if (e.note === "4E") use = "鎖を縮める"; else if (m.line) use = "張った鎖を払う"; else if (m.special === "peg" || m.special === "zip") use = "杭に鎖を掛ける"; else if (m.special === "pin") use = "鎖を踏む"; else if (m.special === "ride") use = "鎖を渡る";
+        else if (f.t <= 2 && m.dmg > 0 && w.rope <= 380 * U && m.blow) use = "短い鎖で跳ね返す";
+        inc(out.scene[scene], use || "鎖を使わない技");
       }
       if (e.k === "tug" && (e.note === "guard" || e.note === "guardmiss")) { const mr = e.who ? qr : pr, or = e.who ? pr : qr; inc(out.scene[or - mr > 30 ? "逆転" : "守り"], "ガードした直後に引く"); }
       if (e.k === "hit") { inc(out.hits, e.via); inc(out.notes, e.note); }
@@ -36,7 +36,7 @@ const run = (j: Job): Out => {
 };
 if (!isMainThread) { parentPort!.postMessage((workerData as Job[]).map(run)); }
 else {
-  const N = Number(process.argv[2] ?? 24), top = STYLES[4], blind: Style = { ...top, name: "縄を使わない", blind: true };
+  const N = Number(process.argv[2] ?? 24), top = STYLES[4], blind: Style = { ...top, name: "鎖を使わない", blind: true };
   const jobs: Job[] = [];
   for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) for (let i = 0; i < N; i++) jobs.push({ kind: "pair", a, b, sa: top, sb: top, seed: a * 1009 + b * 9176 + i * 77 + 5 });
   for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) for (let i = 0; i < Math.max(2, N >> 1); i++) { const s = i * 91 + a * 7 + b * 13; jobs.push(i % 2 ? { kind: "blind", a, b, sa: blind, sb: top, seed: s } : { kind: "blind~", a, b, sa: top, sb: blind, seed: s }); }

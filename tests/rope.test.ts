@@ -10,7 +10,7 @@ const pull = (a: number, b: number, gap: number, y: number, dash = false) => {
   return { w, notes, far: far / U };
 };
 for (const [a, me] of CAST.entries()) for (const [b, foe] of CAST.entries()) {
-  it(`${me.name} が近くで跳んだ ${foe.name} を引くと、反対側の縄の端で跳ね返る`, () => { const r = pull(a, b, 150, 60); expect(r.notes[0]).toBe("tug:haul"); expect(r.notes.some((n) => n.startsWith("snap"))).toBe(true); expect(r.far).toBeGreaterThan(330); });
+  it(`${me.name} が近くで跳んだ ${foe.name} を引くと、反対側の鎖の端で跳ね返る`, () => { const r = pull(a, b, 150, 60); expect(r.notes[0]).toBe("tug:haul"); expect(r.notes.some((n) => n.startsWith("snap"))).toBe(true); expect(r.far).toBeGreaterThan(330); });
   it(`${me.name} が遠くで跳んだ ${foe.name} を引いても、頭の上を越えて反対側で跳ね返る`, () => { const r = pull(a, b, 340, 60); expect(r.notes[0]).toBe("tug:haul"); expect(r.notes.some((n) => n.startsWith("snap"))).toBe(true); expect(r.far).toBeGreaterThan(330); });
   it(`${me.name} が離れて踏み込んだ ${foe.name} を引くと、手元まで引きずる`, () => { const r = pull(a, b, 340, 0, true); expect(r.notes[0]).toBe("tug:haul"); expect(r.far).toBe(0); expect((r.w.p[1].x - r.w.p[0].x) / U).toBeLessThan(260); });
   it(`${me.name} が立っている ${foe.name} を引いても、${foe.name} は${me.heavy ? "引きずられるだけ" : "動かない"}`, () => { const r = pull(a, b, 340, 0); expect(r.notes[0]).toBe(me.heavy ? "tug:drag" : "tug:self"); });
