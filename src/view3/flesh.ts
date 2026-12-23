@@ -45,7 +45,7 @@ export class Flesh {
     }
     if (aim.key === "down") { const s = Math.sign(aim.pose[X.lean]); if (this.sway[X.lean] * s > 3) { this.sway[X.lean] = 3 * s; this.rate[X.lean] *= -0.25; } }
     for (const [c] of SPRINGS) p[c] += this.sway[c]; if (g.hurt && g.grounded && !aim.limp) { const q = p[X.lean] + p[X.bend] * 0.5; p[X.lean] += cap(q, q < 0 ? 24 : 46, q < 0 ? 36 : 64) - q; } p[X.hd] = neck(p[X.hd], p[X.lean] + p[X.bend] * 0.5, g.alert);
-    if (this.rise || this.hop) { if (!g.hold) { this.hop += this.rise; this.rise -= 0.95; if (this.hop <= 0) { this.hop = 0; this.rise = this.rise < -1.6 ? -this.rise * 0.34 : 0; } } p[X.py] += this.hop / k; }
+    if (this.rise || this.hop) { if (!g.hold) { this.hop += this.rise; this.rise -= 0.95; if (this.hop <= 0) { this.hop = 0; this.rise = this.rise < -2.6 ? -this.rise * 0.34 : 0; } } p[X.py] += this.hop / k; }
     const limpNow = aim.limp > 0; let ground: Ground | undefined, sway = 0, roll = 0; if (!limpNow) {
       if (!this.feet.on) this.feet.place(g.root[0], g.face, aim.n, aim.f); if (!g.hold) this.feet.step(g.root[0], g.face, aim.n, aim.f, { v: g.speed, walk: aim.walk, run: aim.run, skid: aim.skid, tol: L * (aim.lift ? 0.12 : 0.07), quick: aim.key === "idle" ? 1.15 : 0.9, lift: aim.lift });
       const N = this.feet.at(0), M = this.feet.at(1), T = TREADS[this.ch], [sn, sf] = this.feet.s, rest = (aim.n.x - aim.f.x) * k, spread = N[0] - M[0]; this.stride += (clamp(spread / (L * T.stride), -1.4, 1.4) - this.stride) * 0.5;
