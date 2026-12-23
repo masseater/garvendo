@@ -1,7 +1,7 @@
 import { IN } from "../sim/types.ts";
 export type Action = "U" | "D" | "L" | "R" | "A" | "B" | "C" | "E" | "T" | "S" | "P";
 export const ACTIONS: Action[] = ["U", "D", "L", "R", "A", "B", "C", "E", "T", "S", "P"];
-export const ACTION_NAME: Record<Action, string> = { U: "上", D: "下", L: "左", R: "右", A: "弱", B: "強", C: "必殺", E: "縄", T: "投げ（弱＋強）", S: "超必殺（必殺＋縄）", P: "一時停止" };
+export const ACTION_NAME: Record<Action, string> = { U: "上", D: "下", L: "左", R: "右", A: "弱", B: "強", C: "必殺", E: "鎖", T: "投げ（弱＋強）", S: "超必殺（必殺＋鎖）", P: "一時停止" };
 export type Binds = Record<Action, string[]>;
 const BIT: Partial<Record<Action, number>> = { U: IN.U, D: IN.D, L: IN.L, R: IN.R, A: IN.A, B: IN.B, C: IN.C, E: IN.E, T: IN.A | IN.B, S: IN.C | IN.E };
 export const DEFAULT_KEYS: [Binds, Binds] = [

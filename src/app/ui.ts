@@ -20,6 +20,6 @@ export class Menu {
 }
 export const setup = async () => {
   const f = new FontFace("Garvendo", buildFont()); await f.load(); document.fonts.add(f);
-  const c = document.createElement("canvas"); c.width = c.height = 256; const x = c.getContext("2d")!, d = x.createImageData(256, 256); for (let i = 0; i < 65536; i++) { const v = rnd(i * 0.37) * 0.6 + rnd(Math.floor(i / 256) * 3.1 + (i % 256 >> 4)) * 0.4; d.data[i * 4] = 90; d.data[i * 4 + 1] = 66; d.data[i * 4 + 2] = 40; d.data[i * 4 + 3] = v > 0.62 ? (v - 0.62) * 90 : 0; } x.putImageData(d, 0, 0); document.documentElement.style.setProperty("--grain", `url(${c.toDataURL()})`);
+  const c = document.createElement("canvas"); c.width = c.height = 256; const x = c.getContext("2d")!, d = x.createImageData(256, 256); for (let i = 0; i < 65536; i++) { const v = rnd(i * 0.37) * 0.6 + rnd(Math.floor(i / 256) * 3.1 + (i % 256 >> 4)) * 0.4; d.data[i * 4] = 120; d.data[i * 4 + 1] = 62; d.data[i * 4 + 2] = 44; d.data[i * 4 + 3] = v > 0.62 ? (v - 0.62) * 90 : 0; } x.putImageData(d, 0, 0); document.documentElement.style.setProperty("--grain", `url(${c.toDataURL()})`);
 };
 export const fit = (box: HTMLElement) => { const W = innerWidth, H = innerHeight, w = Math.min(W, (H * 16) / 9), hh = (w * 9) / 16; box.style.width = `${w}px`; box.style.height = `${hh}px`; box.style.left = `${(W - w) / 2}px`; box.style.top = `${(H - hh) / 2}px`; document.documentElement.style.fontSize = `${w / 100}px`; return [w, hh]; };

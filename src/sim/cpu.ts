@@ -80,11 +80,11 @@ export const play = (r: Runner, f: Fighter, held = false, o?: Fighter, ready = f
 export type Habit = { situation: "blocked" | "wake" | "far" | "near" | "air" | "lead" | "tight"; plan: string; rate: number };
 export type Style = { name: string; note: string; delay: number; noise: number; depth: number; samples: number; think: number; guardMiss: number; habits: Habit[]; blind?: boolean; only?: string[]; ban?: string[]; learn?: boolean; wide?: number; recheck?: number; links?: number };
 export const STYLES: Style[] = [
-  { name: "見習い", note: "跳びたがる。落とせば勝てる", delay: 26, noise: 120, depth: 24, samples: 1, think: 27, guardMiss: 62, habits: [{ situation: "far", plan: "jumpB", rate: 34 }, { situation: "near", plan: "jab", rate: 30 }], ban: ["sup", "c2"], links: 1 },
-  { name: "荷揚げ", note: "ガードの後に必ず手を出す。攻めを一拍止めると当たる", delay: 23, noise: 24, depth: 30, samples: 2, think: 14, guardMiss: 26, habits: [{ situation: "blocked", plan: "jab", rate: 70 }, { situation: "near", plan: "throw", rate: 18 }], links: 3 },
-  { name: "夜番", note: "縄が張ると、すぐに引く。足を止めて待てば自分から飛んでくる", delay: 20, noise: 20, depth: 34, samples: 2, think: 13, guardMiss: 14, habits: [{ situation: "tight", plan: "tug", rate: 60 }, { situation: "far", plan: "wave", rate: 16 }] },
-  { name: "船頭", note: "起き上がりに昇り技を出す。起き攻めで待てば隙だらけ", delay: 17, noise: 8, depth: 40, samples: 4, wide: 20, think: 11, guardMiss: 7, habits: [{ situation: "wake", plan: "c2", rate: 58 }, { situation: "air", plan: "c2", rate: 40 }] },
-  { name: "綱元", note: "よく出す手を覚えて返す。同じ手を続けない", delay: 15, noise: 3, depth: 60, samples: 5, wide: 99, recheck: 20, think: 7, guardMiss: 2, habits: [{ situation: "lead", plan: "backdash", rate: 14 }], learn: true },
+  { name: "新入り", note: "跳びたがる。落とせば勝てる", delay: 26, noise: 120, depth: 24, samples: 1, think: 27, guardMiss: 62, habits: [{ situation: "far", plan: "jumpB", rate: 34 }, { situation: "near", plan: "jab", rate: 30 }], ban: ["sup", "c2"], links: 1 },
+  { name: "ごろつき", note: "ガードの後に必ず手を出す。攻めを一拍止めると当たる", delay: 23, noise: 24, depth: 30, samples: 2, think: 14, guardMiss: 26, habits: [{ situation: "blocked", plan: "jab", rate: 70 }, { situation: "near", plan: "throw", rate: 18 }], links: 3 },
+  { name: "用心棒", note: "鎖が張ると、すぐに引く。足を止めて待てば自分から飛んでくる", delay: 20, noise: 20, depth: 34, samples: 2, think: 13, guardMiss: 14, habits: [{ situation: "tight", plan: "tug", rate: 60 }, { situation: "far", plan: "wave", rate: 16 }] },
+  { name: "死刑囚", note: "起き上がりに昇り技を出す。起き攻めで待てば隙だらけ", delay: 17, noise: 8, depth: 40, samples: 4, wide: 20, think: 11, guardMiss: 7, habits: [{ situation: "wake", plan: "c2", rate: 58 }, { situation: "air", plan: "c2", rate: 40 }] },
+  { name: "胴元", note: "よく出す手を覚えて返す。同じ手を続けない", delay: 15, noise: 3, depth: 60, samples: 5, wide: 99, recheck: 20, think: 7, guardMiss: 2, habits: [{ situation: "lead", plan: "backdash", rate: 14 }], learn: true },
 ];
 const value = (w: World, me: number, h0: number, g0: number, blind: boolean): number => {
   const f = w.p[me], o = w.p[1 - me], d = Math.abs(f.x - o.x) / U;
