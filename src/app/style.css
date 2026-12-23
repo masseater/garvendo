@@ -35,7 +35,7 @@ button:focus { outline: none; }
 #pick .strips, #pick .bio, #pick.people .choice { display: none; } #pick.people { background: var(--ink) var(--grain); background-size: 16rem; } #pick.people .strips { display: flex; } #pick.people .bio { display: block; }
 #pick .strips { left: 0; top: 0; bottom: 2.6rem; width: 66rem; gap: .35rem; }
 #pick .strip { position: relative; flex: 1 1 0; overflow: hidden; cursor: pointer; background: #3a0a08; transition: flex-grow .16s ease-out; }
-#pick .strip canvas { position: absolute; top: 0; left: 50%; height: 100%; transform: translateX(-50%); filter: grayscale(1) brightness(.42) contrast(1.2); }
+#pick .strip canvas { position: absolute; top: 0; left: 50%; height: 100%; transform: translateX(-50%); filter: grayscale(1) brightness(1.05) contrast(1.15); }
 #pick .strip.on { flex-grow: 2.35; } #pick .strip.on canvas { filter: none; } #pick .strip.held canvas { filter: grayscale(.35) brightness(.7); }
 #pick .strip .name { position: absolute; left: 0; bottom: 1.5rem; font-size: 3.1rem; line-height: 1; writing-mode: vertical-rl; letter-spacing: -.02em; padding: 1rem .55rem 1rem .8rem; background: var(--ink); color: var(--ash); } #pick .strip.on .name { color: var(--paper); background: var(--blood); font-size: 4rem; } #pick .strip.held .name { color: var(--paper); }
 #pick .strip .tags { position: absolute; right: .9rem; bottom: 1.6rem; display: flex; flex-direction: column; gap: .4rem; align-items: flex-end; } #pick .strip .tags span { background: var(--paper); color: var(--ink); padding: .05rem .8rem; font-size: 1.25rem; } #pick .strip .tags .foe { background: var(--ink); color: var(--paper); }

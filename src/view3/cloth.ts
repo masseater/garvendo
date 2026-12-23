@@ -1,4 +1,4 @@
-import { BUILD, RIG } from "../sculpt/rest.ts";
+import { RIG } from "../sculpt/rest.ts";
 import type { Node } from "../sculpt/drape.ts";
 import { REST, ROOM, type Skel } from "./skel.ts";
 import { v3, type V3 } from "./vec.ts";
@@ -11,7 +11,7 @@ class Sheet {
   n: number; D: Float32Array; R: Float32Array; p: Float32Array; q: Float32Array; F: Float32Array; lim: Float32Array; ready = false; q0: Node; at0: number; span: number[] = [];
   constructor(ch: number, q0: Node, at0: number) {
     this.q0 = q0; this.at0 = at0; const n = (this.n = q0.nu * q0.nv), base = still(ch), k = GIRTH[ch]; this.R = Float32Array.from(q0.rest); this.p = new Float32Array(n * 3); this.q = new Float32Array(n * 3); this.F = new Float32Array(n * 9); this.lim = new Float32Array(n * OWN.length); this.D = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const x = this.R[i * 3] - 1, z = this.R[i * 3 + 2], l = Math.hypot(x, z) || 1; this.D[i * 3] = x / l; this.D[i * 3 + 2] = z / l; }
-    for (let i = 0; i < n; i++) { this.basis(this.R, i, 1, this.F, i * 9); OWN.forEach(([a, b, r], c) => { this.lim[i * OWN.length + c] = Math.min(r * k * 1.2, gap(this.R, i * 3, base[a], base[b])[3] - 0.2); }); } void BUILD;
+    for (let i = 0; i < n; i++) { this.basis(this.R, i, 1, this.F, i * 9); OWN.forEach(([a, b, r], c) => { this.lim[i * OWN.length + c] = Math.min(r * k * 1.2, gap(this.R, i * 3, base[a], base[b])[3] - 0.2); }); }
   }
   private basis(p: Float32Array, i: number, hand: number, o: Float32Array, at: number) {
     const { nu, nv } = this.q0, u = i % nu, w = Math.floor(i / nu), l = u > 0 ? i - 1 : i, r = u < nu - 1 ? i + 1 : i, a = w > 0 ? i - nu : i, b = w < nv - 1 ? i + nu : i, d = (m: number, n: number): V3 => [p[n * 3] - p[m * 3], p[n * 3 + 1] - p[m * 3 + 1], p[n * 3 + 2] - p[m * 3 + 2]], y = v3.unit(d(a, b)), z = v3.unit(v3.cross(d(l, r), y)), x = v3.cross(y, z); for (let e = 0; e < 3; e++) { o[at + e] = x[e]; o[at + 3 + e] = y[e]; o[at + 6 + e] = z[e] * hand; }
