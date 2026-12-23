@@ -2,7 +2,7 @@ import { PHASE, S, type Fighter, type World } from "../sim/types.ts";
 import { castOf, flung, moveOf } from "../sim/world.ts";
 import { RULE, U } from "../tuning.ts";
 import { limbOf, type Limb } from "./limb.ts";
-import { AIRS, BOOKS, ENTER, GRAND, mix, recoil, RISES, SWAYS, THROWS, X, type Pose, type Zone } from "./pose.ts";
+import { AIRS, BOOKS, ENTER, GRAND, LEAPS, mix, recoil, RISES, SWAYS, THROWS, X, type Pose, type Zone } from "./pose.ts";
 import { FRAMES, solve } from "./rig.ts";
 import { clamp, flow, paceOf, soft, strike, type Step } from "./track.ts";
 export type Blow = { z: Zone; w: number; n: number; back: boolean };
@@ -12,8 +12,9 @@ const STYLE = [{ lead: 1.05, coil: 0.1 }, { lead: 1.35, coil: 0.16 }, { lead: 0.
 const limb = (ch: number, slot: string): Limb => { const k = ch + slot; let l = LIMBS.get(k); if (!l) LIMBS.set(k, (l = limbOf(ch, slot, solve(FRAMES[ch], BOOKS[ch].acts[slot].K)))); return l; };
 const tread = (p: Pose, ix: number, iy: number): Step => ({ x: p[ix], y: p[iy], free: p[iy] > 4, due: 0 });
 export const aim = (pose: Pose, key: string, half = 3, more: Partial<Aim> = {}): Aim => ({ pose, n: tread(pose, X.nfx, X.nfy), f: tread(pose, X.ffx, X.ffy), key, half, walk: false, run: false, skid: 0, limp: 0, loose: 1, hot: 0, bite: 0, limb: null, rem: 0, ...more });
-export const stand = (ch: number, clock: number, k = 1): Pose => { const p = BOOKS[ch].idle[0].slice(), { T, w, tic } = SWAYS[ch], a = (clock / T) * Math.PI * 2; for (const [c, amp, f, ph] of w) p[c] += amp * k * Math.sin(a * f - ph); if (tic) { const [every, len, cs] = tic, q = (clock % every) / len; if (q < 1) for (const [c, amp] of cs) p[c] += amp * k * Math.sin(Math.PI * q ** 0.5); } return p; };
-const lift = (ch: number, v: number): Pose => { const b = BOOKS[ch], go = b.up.slice(); go[X.py] += 5; go[X.nfx] = -30; go[X.nfy] = 2; go[X.ffx] = 4; go[X.ffy] = 16; go[X.nhy] += 12; go[X.fhy] += 16; return v > 0.55 ? mix(b.up, go, soft((v - 0.55) / 0.4)) : v > -0.1 ? mix(b.up, b.fall, soft((0.55 - v) / 0.65) * 0.55) : mix(b.up, b.fall, 0.55 + 0.45 * soft((-0.1 - v) / 0.5)); };
+export const stand = (ch: number, clock: number, k = 1): Pose => { const p = BOOKS[ch].idle[0].slice(), { T, gain, step, w, tic } = SWAYS[ch], a = (clock / T) * Math.PI * 2, foot = step[1][Math.floor(clock / step[0]) % step[1].length]; p[X.nfx] += foot[0]; p[X.ffx] += foot[1]; for (const [c, amp, f, ph] of w) { const x = a * f - ph; p[c] += amp * gain * k * (Math.sin(x) + 0.16 * Math.sin(2 * x)); } if (tic) { const [every, len, cs] = tic, q = (clock % every) / len; if (q < 1) for (const [c, amp] of cs) p[c] += amp * k * Math.sin(Math.PI * q ** 0.5); } return p; };
+const LEAN = [8, 12, 4, 6], lift = (f: Fighter): Pose => { const ch = f.ch, v = f.vy / castOf(f).jumpV, L = LEAPS[ch], p = flow([[0.5, L[0]], [4.5, L[1]], [10, L[2]], [15.5, L[3]], [19.5, L[4]]], (1 - v) * 10, 0.5), go = Math.abs(f.vx) > 60 ? Math.sign(f.vx * f.face) : 0, k = soft(1 - Math.abs(v) * 0.7); p[X.lean] += go * LEAN[ch] * k; p[X.hd] -= go * LEAN[ch] * 0.6 * k; p[X.nfx] -= go * 10 * k; p[X.ffx] += go * 8 * k; return p; };
+export const tumble = (f: Fighter): number => { const v = f.vy / castOf(f).jumpV; return Math.PI * 2 * soft((0.8 - v) / 1.45); };
 const fallTime = (f: Fighter) => { const g = RULE.gravity + f.launched * RULE.sink, v = f.vy, y = f.y; return Math.max(0, (v + Math.sqrt(Math.max(0, v * v + 2 * g * y))) / g); };
 export const draw = (w: World, i: number, me: Self): Aim => {
   const f = w.p[i], o = w.p[1 - i], ch = f.ch, b = BOOKS[ch], idle = stand(ch, me.clock, me.calm), blow = me.blow;
@@ -39,7 +40,7 @@ export const draw = (w: World, i: number, me: Self): Aim => {
   if (f.drag > 0 && (f.st === S.FREE || f.st === S.BLOCK)) { const p = mix(idle, recoil(ch, "yank", 1), 0.75); p[X.lean] = -16; p[X.py] -= 14; return aim(p, "drag", 1.8, { skid: 0.9 }); }
   const m = moveOf(f);
   if (m && (f.st === S.ATK || f.st === S.AIR)) {
-    const key = m.slot, a = b.acts[key], base = f.st === S.AIR ? lift(ch, f.vy / castOf(f).jumpV) : f.low ? b.crouch : idle, th = holding(w, i), l = limb(ch, key), end = m.s + m.a + 20;
+    const key = m.slot, a = b.acts[key], base = f.st === S.AIR ? lift(f) : f.low ? b.crouch : idle, th = holding(w, i), l = limb(ch, key), end = m.s + m.a + 20;
     if (th) return aim(flow([[0, a.K], ...th.me], f.t - throwAt(f), 0.6), "hold", 1.4);
     if (key === "T" && f.t >= end && f.contact) return aim(f.t < end + 2 ? THROWS[ch + "T"].me.at(-1)![1] : idle, f.t < end + 2 ? "hold" : "let", 3.6);
     if (ch === 1 && key === "6C" && f.t >= end && f.contact) return aim(f.t < end + 3 ? THROWS["16C"].me.at(-1)![1] : idle, f.t < end + 3 ? "hold" : "let", 4);
@@ -49,7 +50,7 @@ export const draw = (w: World, i: number, me: Self): Aim => {
     if (key === "SP" && w.freeze > 0 && f.t < m.s) return aim(flow([[0, base], ...GRAND[ch], [all - 3, q.pose]], all - w.freeze, 1.5), key, 2, { loose: 0.9 });
     return { pose: q.pose, n: q.n, f: q.f, key, half: clamp(m.s * 0.15, 0.8, 2.4), walk: false, run: false, skid: 0, limp: 0, loose: 0.55, hot: q.hot, bite: q.bite, limb: l, rem: 0 };
   }
-  if (f.st === S.AIR) return aim(lift(ch, f.vy / castOf(f).jumpV), "air", 2.4, { n: { ...tread(lift(ch, f.vy / castOf(f).jumpV), X.nfx, X.nfy), free: true }, f: { ...tread(lift(ch, f.vy / castOf(f).jumpV), X.ffx, X.ffy), free: true } });
+  if (f.st === S.AIR) { const p = lift(f); return aim(p, "air", 2, { n: { ...tread(p, X.nfx, X.nfy), free: true }, f: { ...tread(p, X.ffx, X.ffy), free: true } }); }
   if (f.guard && threat(w, i)) return aim(f.crouch ? b.guardLow : mix(idle, b.guard, 0.85), "ward" + f.crouch, 2);
   if (f.crouch) { const p = b.crouch.slice(); for (const c of [X.py, X.nhy, X.fhy, X.bend, X.hd]) p[c] += (idle[c] - b.idle[0][c]) * 0.7; p[X.nfx] = b.idle[0][X.nfx]; p[X.ffx] = b.idle[0][X.ffx]; return aim(p, "low", 2.6); }
   if (Math.abs(f.vx) > 20) { const go = f.vx * f.face > 0, k = clamp(0.5 + me.stride * 0.5), up = mix(b.walk[0], b.walk[2], k); up[X.py] = b.idle[0][X.py] + 3; for (const c of [X.nfx, X.nfy, X.ffx, X.ffy]) up[c] = b.idle[0][c]; up[X.lean] += go ? 5 : -9; if (!go) up[X.hd] -= 3; up[X.tw] += me.stride * [5, 4, 5, 3][ch]; up[X.w] -= me.stride * 5; up[X.side] += me.stride * [2, 5, 2, 4][ch]; up[X.hd] += Math.abs(me.stride) * [2, 5, 2, 6][ch]; return aim(up, go ? "walk" : "retreat", 3.4, { walk: true }); }
