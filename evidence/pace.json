@@ -1,0 +1,56 @@
+{
+ "matches": 72,
+ "matchSeconds": 100.8,
+ "roundSeconds": 35.8,
+ "comboShare": 0.429,
+ "combo3": {
+  "n": 1063,
+  "seconds": 2.5,
+  "hits": 5.4,
+  "dmg": 223.3
+ },
+ "combo7": {
+  "n": 277,
+  "seconds": 3.5,
+  "longest": 6.9,
+  "dmg": 241.5,
+  "reins": 1.5
+ },
+ "maxHits": 14,
+ "firstHitSeconds": 0.7,
+ "nearSeconds": 1.6,
+ "hitsByRange": [
+  0.691,
+  0.224,
+  0.085
+ ],
+ "timeByRange": [
+  0.467,
+  0.333,
+  0.2
+ ],
+ "blocksPerRound": 4.5,
+ "techsPerMatch": 0.1,
+ "supers": [
+  {
+   "name": "モズ",
+   "perMatch": 2.4,
+   "dmg": 247.6
+  },
+  {
+   "name": "ゴズ",
+   "perMatch": 2.9,
+   "dmg": 275
+  },
+  {
+   "name": "イタチ",
+   "perMatch": 2.6,
+   "dmg": 283.2
+  },
+  {
+   "name": "ヨミ",
+   "perMatch": 4.3,
+   "dmg": 272
+  }
+ ]
+}

@@ -1,0 +1,104 @@
+[
+ {
+  "name": "モズ",
+  "guardShare": 0.431,
+  "damageByRange": [
+   0.444,
+   0.421,
+   0.135
+  ],
+  "damageByOpeningRange": [
+   0.3,
+   0.507,
+   0.193
+  ],
+  "pulls": 555,
+  "pullShare": {
+   "haul": 0.573,
+   "self": 0.171,
+   "guard": 0.114,
+   "floor": 0.077,
+   "guardmiss": 0.034,
+   "miss": 0.025,
+   "clash": 0.005
+  },
+  "hitBackAfterCombo": 0.183
+ },
+ {
+  "name": "ゴズ",
+  "guardShare": 0.167,
+  "damageByRange": [
+   0.711,
+   0.238,
+   0.05
+  ],
+  "damageByOpeningRange": [
+   0.381,
+   0.446,
+   0.174
+  ],
+  "pulls": 730,
+  "pullShare": {
+   "haul": 0.419,
+   "guard": 0.221,
+   "guardmiss": 0.164,
+   "drag": 0.092,
+   "self": 0.074,
+   "floor": 0.025,
+   "clash": 0.004,
+   "miss": 0.001
+  },
+  "hitBackAfterCombo": 0.192
+ },
+ {
+  "name": "イタチ",
+  "guardShare": 0.328,
+  "damageByRange": [
+   0.789,
+   0.187,
+   0.024
+  ],
+  "damageByOpeningRange": [
+   0.373,
+   0.539,
+   0.088
+  ],
+  "pulls": 893,
+  "pullShare": {
+   "haul": 0.548,
+   "self": 0.161,
+   "guard": 0.092,
+   "floor": 0.078,
+   "guardmiss": 0.059,
+   "miss": 0.044,
+   "clash": 0.018
+  },
+  "hitBackAfterCombo": 0.184
+ },
+ {
+  "name": "ヨミ",
+  "guardShare": 0.273,
+  "damageByRange": [
+   0.534,
+   0.411,
+   0.055
+  ],
+  "damageByOpeningRange": [
+   0.352,
+   0.545,
+   0.103
+  ],
+  "pulls": 936,
+  "pullShare": {
+   "haul": 0.544,
+   "self": 0.118,
+   "guardmiss": 0.104,
+   "guard": 0.098,
+   "floor": 0.052,
+   "miss": 0.04,
+   "drag": 0.035,
+   "clash": 0.01
+  },
+  "hitBackAfterCombo": 0.195
+ }
+]
