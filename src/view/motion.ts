@@ -67,8 +67,8 @@ export const draw = (w: World, i: number, me: Self): Aim => {
   if (m && (f.st === S.ATK || f.st === S.AIR)) {
     const key = m.slot, a = b.acts[key], base = f.st === S.AIR ? lift(f) : f.low ? b.crouch : idle, th = holding(w, i), l = a.limbs?.[beatOf(m, f.t)] ?? limb(ch, key), end = m.s + m.a + 20;
     if (key === "4T" && f.contact && f.t >= throwAt(f)) { const t = f.t - throwAt(f) - RULE.techWindow, T = SPINS[ch].t; if (t < T) { const { pose, n, f: far, yaw } = whirling(ch, t); return aim(pose, "whirl", 1.2, { n, f: far, yaw, loose: 0.35 }); } const p = unwound(ch, idle, t - T); return aim(p, "whirl", 1.2, { loose: 0.6 }); }
-    if (th) { const t = f.t - throwAt(f); return aim(heaving(th, a.K, t, weight(ch, o.ch)), "hold", t >= PEAK ? 0.7 : 1.4, { loose: 0.7, ...footing(th, idle, t) }); }
-    if (THROWS[ch + key] && f.t >= end && f.contact) return aim(letGo(THROWS[ch + key].end, idle, f.t - end), "hold", 0.7, footing(THROWS[ch + key], idle, SLAM + f.t - end));
+    if (th) { const t = f.t - throwAt(f); return aim(heaving(th, a.K, t, weight(ch, o.ch)), "hold", t >= PEAK ? 0.7 : 1.4, { loose: 0.7, bite: soft((t - PEAK) / 3.5), ...footing(th, idle, t) }); }
+    if (THROWS[ch + key] && f.t >= end && f.contact) return aim(letGo(THROWS[ch + key].end, idle, f.t - end), "hold", 0.7, { ...footing(THROWS[ch + key], idle, SLAM + f.t - end), bite: 1 - soft((f.t - end - 1) / 6) });
     const { A, B } = paceOf(m, a.how), t0 = A + (B - A) * 0.7, all = m.freeze ?? 0, t = key === "SP" && f.t < m.s ? (w.freeze > 0 ? t0 : t0 + ((m.s - t0) * f.t) / m.s) : f.t, st = STYLE[ch];
     const q = strike(m, a, base, t, l, { ...st, hit: f.contact > 0, creep: me.creep, since: me.since }); if (f.st === S.AIR || f.y > 0) { q.n.free = q.f.free = true; }
     if (key === "SP" && w.freeze > 0 && f.t < m.s) return aim(flow([[0, base], ...GRAND[ch], [all - 3, q.pose]], all - w.freeze, 1.5), key, 2, { loose: 0.9 });
