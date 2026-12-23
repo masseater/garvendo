@@ -1,7 +1,7 @@
 import { PHASE, S, type World } from "../sim/types.ts";
 import { flung, moveOf } from "../sim/world.ts";
 import type { V } from "../view/geo.ts";
-import { limbOf } from "../view/limb.ts";
+import { limbOf, type Limb } from "../view/limb.ts";
 import type { Zone } from "../view/pose.ts";
 import type { Joints } from "../view/rig.ts";
 const KEY = ["pelvis", "mid", "chest", "neck", "head", "elN", "haN", "elF", "haF", "knN", "anN", "knF", "anF"] as const;
@@ -11,7 +11,7 @@ const LIGHT = [0.12, 0.2, 0.22, 0.4, 0.5, 0.8, 1, 0.8, 1, 0.6, 0.9, 0.6, 0.9], S
 export type Feel = { k: number[]; damp: number; fall: number; carry: number; rise: number; limp: boolean };
 const feel = (body: number, head: number, arm: number, leg: number, foot: number, damp: number, o: Partial<Feel> = {}): Feel => ({ k: [Math.min(1, body * 1.25), body, body * 0.9, body * 0.8, head, arm * 1.15, arm, arm * 1.15, arm, leg, foot, leg, foot], damp, fall: 0, carry: 0.55, rise: 0.14, limp: false, ...o });
 const STAND = feel(0.6, 0.34, 0.36, 1, 1, 0.62), STEP = feel(0.62, 0.36, 0.32, 0.9, 1, 0.62, { carry: 0.75 }), LEAP = feel(0.6, 0.36, 0.3, 0.42, 0.4, 0.66, { carry: 0.5 }), WIND = feel(0.78, 0.5, 0.62, 0.9, 1, 0.5, { rise: 0.4 }), REST = feel(0.42, 0.26, 0.34, 0.9, 1, 0.68), REEL = feel(0.34, 0.16, 0.11, 0.8, 1, 0.86, { fall: 0.45, carry: 0.8 }), BLOWN = feel(0.17, 0.07, 0.03, 0.05, 0.035, 0.955, { fall: 0.78, carry: 1, limp: true }), LYING = feel(0.12, 0.04, 0.012, 0.03, 0.02, 0.86, { fall: 0.7, carry: 0.8, limp: true }), WAKE = feel(0.5, 0.3, 0.3, 0.5, 0.6, 0.6, { rise: 0.09 }), HELD = feel(1, 0.3, 0.2, 0.3, 0.26, 0.86, { fall: 0.3, carry: 0 }), BRACE = feel(0.62, 0.42, 0.55, 1, 1, 0.6);
-const ARMS: Record<string, number[]> = { haN: [HAN, ELN, CHE, MID, PEL], haF: [HAF, ELF, CHE, MID, PEL], both: [HAN, ELN, HAF, ELF, CHE, MID, PEL], tip: [HAN, ELN, HAF, ELF, CHE, MID, PEL], butt: [HAN, ELN, HAF, ELF, CHE, MID, PEL], anN: [ANN, KNN, PEL], anF: [ANF, KNF, PEL] };
+const ARMS: Record<Limb, number[]> = { haN: [HAN, ELN, CHE, MID, PEL], haF: [HAF, ELF, CHE, MID, PEL], both: [HAN, ELN, HAF, ELF, CHE, MID, PEL], tip: [HAN, ELN, HAF, ELF, CHE, MID, PEL], butt: [HAN, ELN, HAF, ELF, CHE, MID, PEL], anN: [ANN, KNN, PEL], anF: [ANF, KNF, PEL], knN: [KNN, ANN, PEL] };
 export const feelOf = (w: World, i: number, j: Joints): Feel => {
   const f = w.p[i], m = moveOf(f), up = f.y > 0;
   if (f.st === S.AIRHIT) return BLOWN; if (f.st === S.DOWN || f.st === S.KO || (w.phase >= PHASE.KO && f.hp <= 0)) return f.st === S.HIT ? REEL : LYING;

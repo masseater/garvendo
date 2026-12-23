@@ -7,7 +7,7 @@ type At = Skel["at"];
 const BULK = [1, 1.35, 0.9, 0.95], BODY: [keyof At, keyof At, number][] = [["head", "head", 15], ["neck", "chest", 16], ["chest", "mid", 18], ["mid", "pelvis", 17], ["hipN", "knN", 10], ["hipF", "knF", 10], ["knN", "anN", 7], ["knF", "anF", 7], ["shN", "elN", 7], ["shF", "elF", 7], ["elN", "haN", 6], ["elF", "haF", 6]];
 const striking = (A: At, l: Limb): V3[] => {
   const run = (a: V3, b: V3, n: number) => Array.from({ length: n }, (_, i) => v3.mix(a, b, i / n));
-  if (l === "tip") return run(A.tip, A.haN, 10); if (l === "butt") return run(A.butt, A.haN, 8); if (l === "both") return [A.haN, A.haF, v3.mix(A.haN, A.haF, 0.5)]; if (l === "anN") return [A.toeN, ...run(A.anN, A.knN, 4)]; if (l === "anF") return [A.toeF, ...run(A.anF, A.knF, 4)]; return l === "haF" ? run(A.haF, A.elF, 3) : run(A.haN, A.elN, 3);
+  if (l === "tip") return run(A.tip, A.haN, 10); if (l === "butt") return run(A.butt, A.haN, 8); if (l === "both") return [A.haN, A.haF, v3.mix(A.haN, A.haF, 0.5)]; if (l === "knN") return [A.knN, v3.mix(A.knN, A.anN, 0.25), v3.mix(A.knN, A.hipN, 0.25)]; if (l === "anN") return [A.toeN, ...run(A.anN, A.knN, 4)]; if (l === "anF") return [A.toeF, ...run(A.anF, A.knF, 4)]; return l === "haF" ? run(A.haF, A.elF, 3) : run(A.haN, A.elN, 3);
 };
 export const touch = (A: At, l: Limb, B: At, ch: number): { from: V3; to: V3 } => {
   let best = Infinity, from: V3 = A.haN, to: V3 = B.chest;
@@ -19,6 +19,6 @@ export const touch = (A: At, l: Limb, B: At, ch: number): { from: V3; to: V3 } =
 };
 export const strain = (j: Joints, l: Limb, v: V, k: number): Joints => {
   const r: Joints = { ...j }, push = (n: "haN" | "haF" | "elN" | "elF" | "anN" | "anF" | "knN" | "knF" | "tip" | "butt" | "chest" | "neck" | "head", q: number) => { r[n] = [r[n][0] + v[0] * k * q, r[n][1] + v[1] * k * q]; };
-  if (l === "anN" || l === "anF") { push(l, 1); push(l === "anN" ? "knN" : "knF", 0.55); return r; }
+  if (l === "knN") { push("knN", 1); push("anN", 0.85); return r; } if (l === "anN" || l === "anF") { push(l, 1); push(l === "anN" ? "knN" : "knF", 0.55); return r; }
   if (l !== "haF") { push("haN", 1); push("elN", 0.55); push("tip", 1); push("butt", 1); } if (l !== "haN") { push("haF", 1); push("elF", 0.55); } push("chest", 0.12); push("neck", 0.16); push("head", 0.18); return r;
 };

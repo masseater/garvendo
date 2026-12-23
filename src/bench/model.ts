@@ -1,5 +1,5 @@
 import { FRAMES, solve } from "../view/rig.ts";
-import { BOOKS, recoil, X, type Pose, type Zone } from "../view/pose.ts";
+import { BOOKS, ENTER, recoil, X, type Pose, type Zone } from "../view/pose.ts";
 import { Geo, Gpu, Spray, type Look } from "../view3/gpu.ts";
 import { stock } from "../view3/herd.ts";
 import { body, dress, type Cast3 } from "../view3/load.ts";
@@ -15,7 +15,7 @@ const cast: Record<string, Cast3> = {}, sets: Record<number, Set3> = {}, floor =
 const unit = new Float32Array(256 * 12); for (let i = 0; i < 256; i++) unit[i * 12] = unit[i * 12 + 5] = unit[i * 12 + 10] = 1;
 g.load = async (name: string) => { cast[name] = dress(gpu, await body(`/body/${name}.bin?${Date.now()}`)); };
 g.stage = async (i: number) => { sets[i] = makeSet(i, await stock("/body/")); };
-const poseOf = (ch: number, s: string): Pose => { const b = BOOKS[ch] as unknown as Record<string, unknown>, [a, k] = s.split(":"); if (a === "hurt") return recoil(ch, k as Zone, 2); if (b[a]) { const v = b[a] as Pose | Pose[]; return Array.isArray(v[0]) ? (v as Pose[])[Number(k ?? 0)] : (v as Pose); } return (BOOKS[ch].acts[a] as unknown as Record<string, Pose>)[k ?? "K"]; };
+const poseOf = (ch: number, s: string): Pose => { const b = BOOKS[ch] as unknown as Record<string, unknown>, [a, k] = s.split(":"); if (a === "hurt") return recoil(ch, k as Zone, 2); if (a === "enter") return ENTER[ch][Number(k ?? 1)]; if (b[a]) { const v = b[a] as Pose | Pose[]; return Array.isArray(v[0]) ? (v as Pose[])[Number(k ?? 0)] : (v as Pose); } return (BOOKS[ch].acts[a] as unknown as Record<string, Pose>)[k ?? "K"]; };
 g.view = (name: string, q: { az: number; el?: number; at: V3; w: number; W: number; H: number; soft?: boolean; pose?: string; mood?: number; stage?: number; yaw?: number; dye?: number; aim?: [number, number] }) => {
   const X0 = q.stage === undefined ? 0 : 1300, ch = Number(name) || 0; q.at = [q.at[0] + X0, q.at[1], q.at[2]]; const az = (q.az * Math.PI) / 180, el = ((q.el ?? 4) * Math.PI) / 180, dist = Math.max(110, q.w * 1.9), eye = v3.add(q.at, [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)], dist), side: V3 = [Math.cos(az), 0, -Math.sin(az)], deep: V3 = [-Math.sin(az), 0, -Math.cos(az)], P = (r: number, b: number, y: number): V3 => v3.add(v3.add([q.at[0], y, q.at[2]], side, r), deep, b), key = v3.unit(v3.add(v3.add([0, 0.95, 0], side, -0.5), deep, -0.85));
   const face = new Visage(ch), e = EYES[ch], c = cast[name]; let palette: Float32Array = unit; for (let i = 0; i < 60; i++) face.step(q.mood ?? 0, q.mood === 9, q.aim ?? [0, 0]);

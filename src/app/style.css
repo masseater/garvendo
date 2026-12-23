@@ -30,11 +30,16 @@ button:focus { outline: none; }
 .head { left: 0; top: 2.4rem; padding: .4rem 3rem .3rem 3.6rem; font-size: 3rem; }
 .foot { left: 0; right: 0; bottom: 0; padding: .55rem 3rem; font-size: 1.05rem; display: flex; gap: 2.2rem; }
 .foot b { color: var(--lamp); font-weight: 700; margin-right: .5rem; }
-#pick .card { top: 8.6rem; width: 24.5rem; padding: 1.4rem 1.8rem 1.6rem; }
-#pick .card.l { left: 2.2rem; } #pick .card.r { right: 2.2rem; }
 #pick, #res, #list { inset: 0; }
 #pick > *, #res > *, #list > * { position: absolute; }
-#pick .card .big { font-size: 4.4rem; } #pick .card h3 { font-size: 1.15rem; } #pick .card p { font-size: 1.1rem; line-height: 1.62; margin-top: .55rem; } #pick .card p b { display: block; font-size: .95rem; color: var(--rust); }
+#pick .strips, #pick .bio, #pick.people .choice { display: none; } #pick.people { background: var(--ink) var(--grain); background-size: 16rem; } #pick.people .strips { display: flex; } #pick.people .bio { display: block; }
+#pick .strips { left: 0; top: 0; bottom: 2.6rem; width: 66rem; gap: .35rem; }
+#pick .strip { position: relative; flex: 1 1 0; overflow: hidden; cursor: pointer; background: #3a0a08; transition: flex-grow .16s ease-out; }
+#pick .strip canvas { position: absolute; top: 0; left: 50%; height: 100%; transform: translateX(-50%); filter: grayscale(1) brightness(.42) contrast(1.2); }
+#pick .strip.on { flex-grow: 2.35; } #pick .strip.on canvas { filter: none; } #pick .strip.held canvas { filter: grayscale(.35) brightness(.7); }
+#pick .strip .name { position: absolute; left: 0; bottom: 1.5rem; font-size: 3.1rem; line-height: 1; writing-mode: vertical-rl; letter-spacing: -.02em; padding: 1rem .55rem 1rem .8rem; background: var(--ink); color: var(--ash); } #pick .strip.on .name { color: var(--paper); background: var(--blood); font-size: 4rem; } #pick .strip.held .name { color: var(--paper); }
+#pick .strip .tags { position: absolute; right: .9rem; bottom: 1.6rem; display: flex; flex-direction: column; gap: .4rem; align-items: flex-end; } #pick .strip .tags span { background: var(--paper); color: var(--ink); padding: .05rem .8rem; font-size: 1.25rem; } #pick .strip .tags .foe { background: var(--ink); color: var(--paper); }
+#pick .bio { left: 69rem; right: 3rem; top: 5.6rem; } #pick .bio h3 { font-size: 1.4rem; color: var(--ash); } #pick .bio .big { font-size: 7.4rem; margin: .1rem 0 .5rem; } #pick .bio p { font-size: 1.28rem; line-height: 1.68; } #pick .bio h4 { font-size: 1.1rem; margin-top: 1.05rem; color: var(--rust); }
 #pick .choice { left: 50%; bottom: 3.4rem; transform: translateX(-50%); padding: .9rem 1.8rem 1rem; text-align: center; }
 #pick .choice h2 { font-size: 1.2rem; margin-bottom: .4rem; }
 #pick .opts { display: flex; gap: .5rem; justify-content: center; }
@@ -45,7 +50,7 @@ button:focus { outline: none; }
 #stop { left: 0; top: 0; bottom: 0; width: 34rem; padding: 4rem 2.5rem 2rem 3.6rem; overflow: hidden; }
 #stop h1 { font-size: 3.4rem; margin-bottom: 1.4rem; }
 #side { right: 0; top: 0; bottom: 0; left: 34rem; padding: 3.2rem 3rem 2rem 2.6rem; background: rgb(10 8 8 / .95); color: var(--paper); overflow: hidden; }
-#side h2 { font-size: 2.6rem; margin-bottom: .5rem; } #side table { border-collapse: collapse; width: 100%; font-size: 1rem; line-height: 1.3; } #side td, #side th { padding: .24rem .7rem .24rem 0; border-bottom: 1px solid rgb(220 211 194 / .16); text-align: left; vertical-align: top; } #side td.n, #side th.n { text-align: right; } #side th { color: var(--lamp); font-size: .95rem; }
+#side h2 { font-size: 2.6rem; margin-bottom: .5rem; } #side table { border-collapse: collapse; width: 100%; font-size: 1rem; line-height: 1.3; } #side td, #side th { padding: .24rem .7rem .24rem 0; border-bottom: 1px solid rgb(220 211 194 / .16); text-align: left; vertical-align: top; } #side td:not(:last-child), #side th { white-space: nowrap; } #side td:not(:last-child), #side th:not(:last-child) { padding-right: 1.1rem; } #side td.n, #side th.n { text-align: right; } #side th { color: var(--lamp); font-size: .95rem; }
 #res .panel { left: 0; top: 0; bottom: 0; width: 45rem; padding: 3.4rem 3rem 2rem 3.6rem; }
 #res h1 { font-size: 5rem; } #res h2 { font-size: 1.3rem; margin-top: 1.1rem; color: var(--rust); } #res p { font-size: 1.22rem; line-height: 1.6; } #res .bars { margin: .5rem 0 .4rem; } #res .bars div { display: grid; grid-template-columns: 15.5rem 1fr 9rem; white-space: nowrap; align-items: center; font-size: 1.1rem; line-height: 1.75; } #res .bars i { display: block; height: 1rem; background: var(--blood); } #res .bars span:last-child { text-align: right; } #res .menu { margin-top: 1.1rem; width: 25rem; }
 #task { left: 50%; transform: translateX(-50%); top: 6.4rem; width: 62rem; padding: 1rem 1.8rem 1.1rem; } #task h2 { font-size: 2.2rem; } #task p { font-size: 1.32rem; line-height: 1.55; } #task .do { margin-top: .35rem; display: flex; align-items: center; gap: 1.4rem; } #task .do b { background: var(--blood); color: var(--paper); padding: .1rem 1rem; font-size: 1.32rem; } #task .pips { display: flex; gap: .5rem; } #task .pips i { width: 1.5rem; height: 1.5rem; border: .2rem solid var(--ash); } #task .pips i.on { background: var(--lamp); border-color: var(--lamp); }

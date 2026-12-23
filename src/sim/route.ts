@@ -1,7 +1,7 @@
 import { CAST, SLOTS } from "./cast.ts";
 import { IN, S, type Fighter, type Slot, type World } from "./types.ts";
 import { cloneWorld, moveOf, step } from "./world.ts";
-import { U } from "../tuning.ts";
+import { RULE, U } from "../tuning.ts";
 export const KEYS: Record<Slot, [number, number]> = { "5A": [0, IN.A], "2A": [IN.D, IN.A], "5B": [0, IN.B], "2B": [IN.D, IN.B], "6B": [IN.R, IN.B], jA: [0, IN.A], jB: [0, IN.B], T: [0, IN.A | IN.B], "5C": [0, IN.C], "6C": [IN.R, IN.C], "2C": [IN.D, IN.C], "4C": [IN.L, IN.C], SP: [0, IN.C | IN.E], "5E": [0, IN.E], "6E": [IN.R, IN.E], "4E": [IN.L, IN.E], "2E": [IN.D, IN.E], jE: [0, IN.E], "4T": [IN.L, IN.A | IN.B] };
 export const mirror = (v: number) => (v & ~3) | (v & 1 ? 2 : 0) | (v & 2 ? 1 : 0);
 export const press = (w: World, slot: Slot, on: boolean, me = 0) => { const [d, b] = KEYS[slot], v = d | (on ? b : 0); return w.p[me].face > 0 ? v : mirror(v); };
@@ -35,7 +35,7 @@ export function* compose(w: World, me: number, roll: () => number, cap: number, 
   while (beam.length) {
     const next = new Map<string, Route>();
     for (const r of beam) for (const [lead, slot] of deck) {
-      if (lead.endsWith("+") && slot !== "2C" && r.w.p[me].tugs >= 3) continue;
+      if (lead.endsWith("+") && slot !== "2C" && r.w.p[me].tugs + r.w.p[me].snaps > RULE.reins) continue;
       const e = attempt(r, slot, lead, foe, alive, me); yield undefined; if (!e || e.hits <= r.hits || e.hits > cap) continue;
       if (e.w.p[1 - me].hp === 0) return e;
       const p = e.w.p[me], q = e.w.p[1 - me], k = [e.hits, p.mv, q.st, Math.round((q.x - p.x) / 3000), Math.round(q.y / 4000), q.launched].join(), o = next.get(k); if (!o || worth(o) < worth(e)) next.set(k, e);

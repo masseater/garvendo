@@ -42,13 +42,13 @@ export const draw = (w: World, i: number, clock: number, blow: { z: Zone; w: num
     if (m.slot === "SP" && t <= reach) return D(w.freeze > 0 ? mix(base, a.W, out(((m.freeze ?? 1) - w.freeze) / 16)) : a.W);
     if (t < m.s - brk) return D(t <= reach ? mix(base, a.W, out(t / reach)) : swing(a.W, a.K, -0.05 * ease((t - reach) / 4), -0.08 * ease((t - reach) / 4)));
     if (t < m.s) return D(t < m.s - 1 ? swing(a.W, a.K, 0.42, 0.02) : swing(a.W, a.K, 0.76, 0.2), 1);
-    const last = m.s + m.a;
+    const last = m.s + m.a; if (a.C && f.contact && t < last + 5) return D(a.C);
     if (t < last) {
       if ((m.hits ?? 1) > 1 && a.K2) { const g = m.gap ?? 4, q = Math.floor((t - m.s) / g), s = ((t - m.s) % g) / g; const A = q % 2 ? a.K2 : a.K, B = q % 2 ? a.K : a.K2; return D(q === 0 ? a.K : mix(B, A, out(0.35 + s * 2.6)), s < 0.35 ? 1 : 0); }
       const s = (t - m.s) / Math.max(1, m.a); return D(mix(a.K, a.K2 ?? mix(a.W, a.K, 1.07), out(s * 1.4)), t - m.s < 2 ? 0.7 : 0);
     }
     const fo = a.F ?? mix(a.K, base, 0.4), q = (t - last) / Math.max(1, total - last);
-    return D(q < 0.42 ? mix(a.K2 ?? a.K, fo, out(q / 0.42)) : mix(fo, f.y > 0 ? b.fall : idle, ease((q - 0.42) / 0.58)));
+    return D(q < 0.42 ? mix((f.contact ? a.C : undefined) ?? a.K2 ?? a.K, fo, out(q / 0.42)) : mix(fo, f.y > 0 ? b.fall : idle, ease((q - 0.42) / 0.58)));
   }
   if (f.st === S.AIR) { const v = f.vy / castOf(f).jumpV; return D(v > 0.2 ? mix(b.up, b.pre, Math.max(0, v - 0.85) * 3) : mix(b.up, b.fall, ease((0.2 - v) / 0.7))); }
   if (f.guard && threat(w, i)) return D(f.crouch ? b.guardLow : mix(idle, b.guard, 0.85));

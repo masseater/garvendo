@@ -2,7 +2,7 @@ import { CAST } from "./cast.ts";
 import { RULE, STAGE, U } from "../tuning.ts";
 import { IN, PHASE, S, type Fighter, type Slot, type World } from "./types.ts";
 import { compose, isHeld, type Route } from "./route.ts";
-import { castOf, cloneWorld, moveOf, planted, step, superReady, tied, totalOf } from "./world.ts";
+import { castOf, cloneWorld, fallOf, moveOf, planted, step, superReady, tied, totalOf } from "./world.ts";
 
 export type Rand = () => number;
 export const random = (seed: number): Rand => {
@@ -121,7 +121,7 @@ export const situationOf = (w: World, me: number): Habit["situation"] | "mid" =>
 };
 const expect = (o: Fighter, n: number): Fighter => {
   const f = { ...o, prev: 0, bA: 99, bB: 99, bC: 99, bE: 99 }, m = moveOf(f);
-  if (f.y > 0) { const fall = f.y + f.vy * n - (RULE.gravity * n * (n + 1)) / 2; f.x += f.vx * n; if (fall <= 0) { f.y = 0; f.vy = 0; f.vx = 0; f.mv = -1; f.st = f.st === S.AIRHIT ? S.DOWN : S.FREE; f.t = 0; } else { f.y = Math.round(fall); f.vy -= RULE.gravity * n; f.t += n; } }
+  if (f.y > 0) { const g = fallOf(f), fall = f.y + f.vy * n - (g * n * (n + 1)) / 2; f.x += f.vx * n; if (fall <= 0) { f.y = 0; f.vy = 0; f.vx = 0; f.mv = -1; f.st = f.st === S.AIRHIT ? S.DOWN : S.FREE; f.t = 0; } else { f.y = Math.round(fall); f.vy -= g * n; f.t += n; } }
   else if (m && f.st === S.ATK) { f.t += n; f.vx = 0; if (f.t > totalOf(m)) { f.st = S.FREE; f.mv = -1; f.t = 0; f.low = 0; f.contact = 0; } }
   else if (f.st === S.HIT || f.st === S.BLOCK) { f.t += n; f.vx = 0; if (f.t >= f.stun) { f.st = S.FREE; f.t = 0; } }
   else if (f.st === S.DOWN || f.st === S.RISE) { f.t += n; const end = f.st === S.DOWN ? RULE.down : RULE.rise; if (f.t >= end) { f.t -= end; f.st = f.st === S.DOWN ? S.RISE : S.FREE; f.inv = 0; } }
