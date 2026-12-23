@@ -16,7 +16,7 @@ export const SHADOW_FS = `${HEAD}void main(){}`;
 export const SOLID_FS = `${HEAD}${FRAME}
 in vec3 vP; in vec3 vN; in vec3 vR; in vec4 vC; flat in int vM; in vec3 vS; in float vH; layout(location=0) out vec4 o;
 uniform sampler3D uNoise; uniform sampler2DShadow uShadow; uniform sampler2D uMirror; uniform vec2 uRes; uniform vec3 uKeyD,uKeyC,uTop,uSide,uGround,uFog; uniform vec4 uLP[6]; uniform vec3 uLC[6]; uniform float uFogD,uDark,uFlash,uMir,uWet,uFocus,uCheer; uniform vec4 uTint,uRim,uEyeAt,uLook; uniform vec3 uDye;
-float n3(vec3 p){ vec3 i=floor(p-.5)+.5,f=p-i; return texture(uNoise,(i+f*f*(3.-2.*f))/32.).r*2.-1.; }
+float n3(vec3 p){ return texture(uNoise,p/32.+.0117).r*2.-1.; }
 float fb(vec3 p){ return n3(p)*.55+n3(p*2.3+5.)*.28+n3(p*5.1+9.)*.17; }
 vec3 grad(vec3 p,float e){ float c=n3(p); return vec3(n3(p+vec3(e,0,0))-c,n3(p+vec3(0,e,0))-c,n3(p+vec3(0,0,e))-c)/e; }
 float shadow(){ if(any(lessThan(vS,vec3(.002)))||any(greaterThan(vS,vec3(.998)))) return 1.; float s=0.; vec2 t=vec2(1./2048.); for(int i=0;i<4;i++) for(int j=0;j<4;j++) s+=texture(uShadow,vec3(vS.xy+(vec2(i,j)-1.5)*t*1.4,vS.z-.0012)); return s/16.; }
