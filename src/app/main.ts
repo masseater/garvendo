@@ -69,9 +69,9 @@ class App {
   }
   private falling = false; private drift = 1; private fallen = 0;
   private fall(w: World): number | null {
-    const ko = w.phase === PHASE.KO && this.speed === 1 && this.kind !== "train" && this.kind !== "measure"; if (!ko) this.fallen = 0; this.falling = ko && w.stop === 0; if (!this.falling) { this.drift = 1; this.scene.blend = 1; return null; }
-    const rate = w.p.some((f) => f.hp <= 0) ? 0.22 + 0.78 * soft((this.fallen - 8) / 16) : 1; this.drift += rate; if (this.drift < 1) { this.scene.blend = this.drift; return 0; }
-    this.drift = Math.min(1, this.drift - 1 + (rate === 1 ? 0.08 : 0)); this.fallen++; this.scene.snap(); this.scene.blend = this.drift; return w.phaseT < 60 ? 3 - (w.phaseT % 3) : 1;
+    const ko = w.phase === PHASE.KO && this.speed === 1 && this.kind !== "train" && this.kind !== "measure"; this.falling = ko; if (!ko) { this.fallen = 0; this.drift = 1; this.scene.blend = 1; return null; }
+    const held = w.stop > 0, rate = w.p.every((f) => f.hp > 0) ? 1 : held ? 0.55 : 0.22 + 0.78 * soft((this.fallen - 8) / 16); this.drift += rate; if (this.drift < 1) { this.scene.blend = this.drift; return 0; }
+    this.drift = Math.min(1, this.drift - 1 + (rate === 1 ? 0.08 : 0)); if (!held) this.fallen++; this.scene.snap(); this.scene.blend = this.drift; return w.phaseT < 60 ? 3 - (w.phaseT % 3) : 1;
   }
   draw() { if (this.veiled) return; const [W, H] = this.target(); this.scene.render(this.world, W, H); }
   mount(el: HTMLElement, press: Screen["press"], tick?: Screen["tick"]) { this.unmount(); this.ui.append(el); this.screen = { el, press, tick }; this.input.settle(); }

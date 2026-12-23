@@ -440,6 +440,7 @@ const combat = (w: World, i0: number, i1: number) => {
   waves(w);
 };
 export const normalize = (n: number) => { let v = n & 255; if ((v & 3) === 3) v &= ~3; if ((v & 12) === 12) v &= ~IN.D; return v; };
+const beating = (w: World) => w.p.some((f, i) => { const m = moveOf(f); return w.p[1 - i].hp <= 0 && f.hp > 0 && f.st === S.ATK && m?.slot === "SP" && f.contact === 2 && f.struck < (m.hits ?? 1); });
 export const step = (w: World, in0: number, in1: number): void => {
   w.ev.length = 0;
   if (w.phase === PHASE.END) return;
@@ -459,12 +460,14 @@ export const step = (w: World, in0: number, in1: number): void => {
     }
     return;
   }
-  combat(w, a, b);
-  if (w.freeze === 0 && w.stop === 0) w.timer--;
+  const done = w.p.some((f) => f.hp <= 0); combat(w, done ? 0 : a, done ? 0 : b);
+  if (w.freeze === 0 && w.stop === 0 && !done) w.timer--;
+  if (beating(w)) return;
   const [p, q] = w.p, pr = idiv(p.hp * 10000, castOf(p).hp), qr = idiv(q.hp * 10000, castOf(q).hp);
   if (p.hp <= 0 || q.hp <= 0 || w.timer <= 0) {
     if (pr >= qr) w.wins[0]++; if (qr >= pr) w.wins[1]++;
     w.phase = PHASE.KO; w.phaseT = 0;
+    for (const f of w.p) if (f.hp <= 0 && f.st !== S.AIRHIT && f.st !== S.THROWN && f.st !== S.DOWN) { free(f); f.st = S.AIRHIT; f.t = 0; f.launched++; f.y = Math.max(1, f.y); f.vx = -f.face * 700; f.vy = 520; f.stun = 99; f.drag = 0; }
     emit(w, "ko", pr === qr ? 2 : pr > qr ? 0 : 1, 0, 0, 0, w.timer <= 0 && p.hp > 0 && q.hp > 0 ? 1 : 3);
   }
 };

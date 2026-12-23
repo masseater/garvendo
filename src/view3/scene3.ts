@@ -30,10 +30,10 @@ export const BASE = 800;
 export const DYES: C3[][] = [[[1, 1, 1], [1.9, 1.35, 0.72]], [[1, 1, 1], [0.8, 0.95, 1.5]], [[1, 1, 1], [0.55, 1.15, 1.75]], [[1, 1, 1], [2.6, 0.75, 0.7]]];
 const reeling = (f: Fighter) => f.st === S.HIT || f.st === S.AIRHIT, OUT: number[] = [S.DOWN, S.RISE, S.THROWN, S.KO];
 const FINALE = [
-  { cut: 13, end: 38, lean: 0.42, wide: 330, room: 1.5, orbit: 0.95, up: -6, roll: 0.05, face: [146, 0.85, 26, -3, -14] },
-  { cut: 23, end: 46, lean: 0.5, wide: 380, room: 1.5, orbit: -0.42, up: -70, roll: -0.06, face: [186, 0.7, 16, -10, -34] },
-  { cut: 25, end: 46, lean: 0.72, wide: 280, room: 1.25, orbit: -0.62, up: 10, roll: 0.09, face: [134, 0.9, 20, -6, 0] },
-  { cut: 15, end: 40, lean: 0.44, wide: 430, room: 1.58, orbit: 0.4, up: -30, roll: -0.05, face: [142, 0.8, 22, -10, -20] },
+  { cut: 13, end: 23, lean: 0.42, wide: 330, room: 1.5, orbit: 0.95, up: -6, roll: 0.05, face: [146, 0.85, 26, -3, -14] },
+  { cut: 12, end: 25, lean: 0.5, wide: 380, room: 1.5, orbit: -0.42, up: -70, roll: -0.06, face: [186, 0.7, 16, -10, -34] },
+  { cut: 11, end: 21, lean: 0.72, wide: 280, room: 1.25, orbit: -0.62, up: 10, roll: 0.09, face: [134, 0.9, 20, -6, 0] },
+  { cut: 13, end: 24, lean: 0.44, wide: 430, room: 1.58, orbit: 0.4, up: -30, roll: -0.05, face: [142, 0.8, 22, -10, -20] },
 ];
 export const haulable = (w: World, i: number) => { const f = w.p[i], o = w.p[1 - i]; if (!tied(w) || w.phase !== PHASE.FIGHT || planted(f) || f.inv > 0 || OUT.includes(f.st) || f.launched >= RULE.juggleMax) return false; if (reeling(f)) return !reeling(o) && o.tugs + o.snaps <= RULE.reins; return !reeling(o) && !OUT.includes(o.st); };
 const flight = (f: Fighter): Zone | null => (f.st !== S.AIRHIT || f.y > 3 * U ? null : f.vy >= 1100 ? "head" : f.vy <= 560 ? "leg" : Math.abs(f.vx) >= 1300 ? "gut" : null);
@@ -171,17 +171,18 @@ export class Scene {
     if (sup) { const t = 1 - w.freeze / this.freezeMax, h = ax.s!.at.head, wide = 300 + 40 * t, back = t > 0.82 ? ease((t - 0.82) / 0.18) : 0; c.w += (wide + (this.base - wide) * back - c.w) * 0.34; c.x += (h[0] + foc.face * (44 - 26 * t) - c.x) * 0.34; c.y += (h[1] - 26 - c.y) * 0.34; c.orbit += (foc.face * (0.5 - 0.24 * t) - c.orbit) * 0.3; c.up += (-34 + 18 * t - c.up) * 0.3; c.roll += (foc.face * -0.05 - c.roll) * 0.3; return; }
     const need = Math.max(this.base * 0.76, span + 320, this.sky ? (peak + 60) / 0.37 : (peak + 44) / 0.5625), tw = ko ? 440 : thrown && !spin ? 520 : spin ? 840 : need, half = c.w / 2; c.w += (tw - c.w) * (ko ? 0.2 : tw > c.w ? 0.16 : 0.06);
     const tx = ko ? w.p.find((f) => f.hp <= 0)?.x ?? foc.x : 0, x = ko ? tx / U : Math.max(b + 130 - half, Math.min(a - 130 + half, mid)); c.x += (Math.max(half + 20, Math.min(2580 - half, x)) - c.x) * (ko ? 0.2 : 0.14); const y = Math.max(c.w * 0.28125 * 0.72 - 8, this.sky ? c.w * 0.28125 - 34 : peak + 34 - c.w * 0.28125); c.y += ((ko ? 76 : y) - c.y) * 0.14;
-    const orb = ko ? foc.face * 0.42 : spin ? Math.sin(this.clock * 0.05) * 0.22 : thrown ? foc.face * 0.3 : Math.max(-0.1, Math.min(0.1, (mid - 1300) / 9000)); c.orbit += (orb - c.orbit) * (ko || thrown ? 0.12 : 0.06); c.up += ((ko ? -8 : 30 + Math.max(0, span - 400) * 0.06) - c.up) * 0.1; c.roll += (0 - c.roll) * 0.2; this.keep(ko ? [w.p.findIndex((f) => f.hp <= 0)] : [0, 1]);
+    const orb = ko ? this.veer(tx / U, foc.face * 0.42) : spin ? Math.sin(this.clock * 0.05) * 0.22 : thrown ? this.veer(mid, foc.face * 0.3) : Math.max(-0.1, Math.min(0.1, (mid - 1300) / 9000)); c.orbit += (orb - c.orbit) * (ko || thrown ? 0.12 : 0.06); c.up += ((ko ? -8 : 30 + Math.max(0, span - 400) * 0.06) - c.up) * 0.1; c.roll += (0 - c.roll) * 0.2; this.keep(ko ? [w.p.findIndex((f) => f.hp <= 0)] : [0, 1]);
   }
+  private veer(x: number, orbit: number) { const o = Math.min(0.34, Math.abs(orbit)); return x > 1950 ? -o : x < 650 ? o : orbit; }
   private hail(w: World, i: number) {
-    const f = w.p[i], s = this.actors[i].s!.at, W = (bodyHeight(f) / U + 92) / 0.5625, t = this.bow++; Object.assign(this.cam, { x: s.pelvis[0] + f.face * W * 0.12, y: W * 0.28125 - 50, w: W - Math.min(60, t * 0.4), orbit: f.face * (0.36 - t * 0.0016), up: -22, roll: 0 });
+    const f = w.p[i], s = this.actors[i].s!.at, W = (bodyHeight(f) / U + 92) / 0.5625, t = this.bow++; Object.assign(this.cam, { x: s.pelvis[0] + f.face * W * 0.12, y: W * 0.28125 - 50, w: W - Math.min(60, t * 0.4), orbit: this.veer(s.pelvis[0], f.face * (0.36 - t * 0.0016)), up: -22, roll: 0 });
   }
   private grandstand(w: World) {
     const { who, t } = this.finale!, c = this.cam, f = w.p[who], a = this.actors[who].s!.at, v = this.actors[1 - who].s!.at, d = f.face, F = FINALE[f.ch];
-    if (t >= F.end) { Object.assign(c, { x: (w.p[0].x + w.p[1].x) / 2 / U, y: this.base * 0.2, w: this.base, orbit: 0, up: 26, roll: 0 }); this.keep([0, 1]); return; }
-    if (t > F.cut) { const u = (t - F.cut) / (F.end - F.cut); Object.assign(c, { x: a.head[0] + d * F.face[2], y: a.head[1] + F.face[3], w: F.face[0] * (1 - 0.06 * u), orbit: d * (F.face[1] - 0.08 * u), up: F.face[4], roll: d * F.roll }); return; }
+    if (t >= F.end) { Object.assign(c, { x: (w.p[0].x + w.p[1].x) / 2 / U, y: this.base * 0.19, w: this.base * 0.7, orbit: d * 0.1, up: 14, roll: 0 }); this.keep([0, 1]); return; }
+    if (t > F.cut) { const u = (t - F.cut) / (F.end - F.cut); Object.assign(c, { x: a.head[0] + d * F.face[2], y: a.head[1] + F.face[3], w: F.face[0] * (1 - 0.06 * u), orbit: (a.head[0] - 1300) * d * F.face[1] > 650 * Math.abs(F.face[1]) ? d * Math.sign(F.face[1]) * 0.42 : d * (F.face[1] - 0.08 * u), up: F.face[4], roll: d * F.roll }); return; }
     const m = v3.mix(a.head, v.chest, F.lean), wide = Math.max(F.wide, Math.hypot(a.head[0] - v.chest[0], a.head[1] - v.chest[1]) * F.room);
-    Object.assign(c, { x: m[0], y: Math.max(wide * 0.25, m[1]), w: wide, orbit: d * F.orbit, up: F.up, roll: d * F.roll });
+    Object.assign(c, { x: m[0], y: Math.max(wide * 0.25, m[1]), w: wide, orbit: this.veer(m[0], d * F.orbit), up: F.up, roll: d * F.roll });
   }
   private keep(who: number[]) {
     const c = this.cam, box = [1e9, -1e9, 1e9, -1e9]; for (const i of who) { const s = this.actors[i]?.s?.at; if (!s) continue; for (const [p, r] of [[s.head, 24], [s.pelvis, 20], [s.anN, 12], [s.anF, 12]] as const) { box[0] = Math.min(box[0], p[0] - r); box[1] = Math.max(box[1], p[0] + r); box[2] = Math.min(box[2], p[1] - r); box[3] = Math.max(box[3], p[1] + r); } }
