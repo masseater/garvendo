@@ -1,62 +1,59 @@
-import { castOf, flung, moveOf, totalOf } from "../sim/world.ts";
 import { PHASE, S, type Fighter, type World } from "../sim/types.ts";
-import { BOOKS, ENTER, keyed, mix, ON, recoil, swing, THROWS, X, type Pose, type Zone } from "./pose.ts";
+import { castOf, flung, moveOf } from "../sim/world.ts";
 import { RULE, U } from "../tuning.ts";
-const ease = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t)), out = (t: number) => (t >= 1 ? 1 : 1 - (1 - t) ** 3);
-export type Drawn = { pose: Pose; smear: number; spin: number };
-const cycle = (ps: Pose[], t: number) => { const n = ps.length, i = Math.floor(t) % n; return mix(ps[i], ps[(i + 1) % n], ease(t - Math.floor(t))); };
-export const draw = (w: World, i: number, clock: number, blow: { z: Zone; w: number } = { z: "head", w: 1 }): Drawn => {
-  const f: Fighter = w.p[i], b = BOOKS[f.ch], idle = mix(b.idle[0], b.idle[1], 0.5 - 0.5 * Math.cos(clock * 0.075)), o = w.p[1 - i];
-  const D = (pose: Pose, smear = 0, spin = 0): Drawn => ({ pose, smear, spin });
-  if (w.phase === PHASE.KO && w.phaseT > 75 || w.phase === PHASE.END) { const won = w.p[i].hp > 0 && (w.p[1 - i].hp <= 0 || w.p[i].hp / castOf(f).hp >= o.hp / castOf(o).hp); if (won && f.st === S.FREE) { const t = (w.phaseT - 75) / 26; return D(t < 1 ? mix(idle, b.win[0], ease(t)) : mix(b.win[0], b.win[1], out((t - 1.3) * 1.4))); } if (!won && f.hp > 0 && f.st === S.FREE) return D(mix(idle, b.lose, ease((w.phaseT - 75) / 20))); }
-  if (w.phase === PHASE.INTRO && w.round === 1 && w.phaseT < RULE.entrance + 24) { const half = RULE.entrance / 2, t = w.phaseT - i * half, [p, q, r] = ENTER[f.ch]; return D(t < 20 ? p : t < 44 ? mix(p, q, out((t - 20) / 11)) : t < half ? mix(q, r, out((t - 43) / 5)) : mix(r, idle, ease((t - half) / 22))); }
+import { limbOf, type Limb } from "./limb.ts";
+import { AIRS, BOOKS, ENTER, mix, recoil, RISES, SWAYS, THROWS, X, type Pose, type Zone } from "./pose.ts";
+import { FRAMES, solve } from "./rig.ts";
+import { clamp, flow, paceOf, quick, soft, strike, type Step } from "./track.ts";
+export type Blow = { z: Zone; w: number; n: number; back: boolean };
+export type Aim = { pose: Pose; n: Step; f: Step; key: string; half: number; walk: boolean; run: boolean; skid: number; limp: number; loose: number; hot: number; bite: number; limb: Limb | null; rem: number };
+export type Self = { clock: number; blow: Blow; stride: number; creep: number; calm: number };
+const STYLE = [{ lead: 1.05, coil: 0.1 }, { lead: 1.35, coil: 0.16 }, { lead: 0.75, coil: 0.08 }, { lead: 1.1, coil: 0.12 }], LIMBS = new Map<string, Limb>(), PUMP = [0, 40, 10, 0], GLIDES = [false, false, false, true];
+const limb = (ch: number, slot: string): Limb => { const k = ch + slot; let l = LIMBS.get(k); if (!l) LIMBS.set(k, (l = limbOf(ch, slot, solve(FRAMES[ch], BOOKS[ch].acts[slot].K)))); return l; };
+const tread = (p: Pose, ix: number, iy: number): Step => ({ x: p[ix], y: p[iy], free: p[iy] > 4, due: 0 });
+export const aim = (pose: Pose, key: string, half = 3, more: Partial<Aim> = {}): Aim => ({ pose, n: tread(pose, X.nfx, X.nfy), f: tread(pose, X.ffx, X.ffy), key, half, walk: false, run: false, skid: 0, limp: 0, loose: 1, hot: 0, bite: 0, limb: null, rem: 0, ...more });
+export const stand = (ch: number, clock: number, k = 1): Pose => { const p = BOOKS[ch].idle[0].slice(), { T, w, tic } = SWAYS[ch], a = (clock / T) * Math.PI * 2; for (const [c, amp, f, ph] of w) p[c] += amp * k * Math.sin(a * f - ph); if (tic) { const [every, len, cs] = tic, q = (clock % every) / len; if (q < 1) for (const [c, amp] of cs) p[c] += amp * k * Math.sin(Math.PI * q ** 0.5); } return p; };
+const lift = (ch: number, v: number): Pose => { const b = BOOKS[ch], go = b.up.slice(); go[X.py] += 5; go[X.nfx] = -30; go[X.nfy] = 2; go[X.ffx] = 4; go[X.ffy] = 16; go[X.nhy] += 12; go[X.fhy] += 16; return v > 0.55 ? mix(b.up, go, soft((v - 0.55) / 0.4)) : v > -0.1 ? mix(b.up, b.fall, soft((0.55 - v) / 0.65) * 0.55) : mix(b.up, b.fall, 0.55 + 0.45 * soft((-0.1 - v) / 0.5)); };
+const fallTime = (f: Fighter) => { const g = RULE.gravity + f.launched * RULE.sink, v = f.vy, y = f.y; return Math.max(0, (v + Math.sqrt(Math.max(0, v * v + 2 * g * y))) / g); };
+export const draw = (w: World, i: number, me: Self): Aim => {
+  const f = w.p[i], o = w.p[1 - i], ch = f.ch, b = BOOKS[ch], idle = stand(ch, me.clock, me.calm), blow = me.blow;
+  if ((w.phase === PHASE.KO && w.phaseT > 75) || w.phase === PHASE.END) { const won = f.hp > 0 && (o.hp <= 0 || f.hp / castOf(f).hp >= o.hp / castOf(o).hp); if (won && f.st === S.FREE) return aim(flow([[0, idle], [26, b.win[0]], [44, b.win[0]], [58, b.win[1]]], w.phaseT - 75, 2), "win", 4); if (!won && f.hp > 0 && f.st === S.FREE) return aim(flow([[0, idle], [26, b.lose]], w.phaseT - 75, 2), "lose", 4); }
+  if (w.phase === PHASE.INTRO && w.round === 1 && w.phaseT < RULE.entrance + 24) { const half = RULE.entrance / 2, t = w.phaseT - i * half, [p, q, r] = ENTER[ch]; return aim(flow([[20, p], [34, q], [44, q], [49, r], [half, r], [half + 24, idle]], t, 1.5), "enter", 3); }
   switch (f.st) {
-    case S.DASH: return D(mix(idle, b.dash, out(f.t / 5)));
-    case S.REEL: { const p = b.dash.slice(), h = b.acts["5E"].W; p[X.nhx] = h[X.nhx] + 14; p[X.nhy] = h[X.nhy] - 14; if (p[X.fhx] !== ON) { p[X.fhx] = h[X.fhx]; p[X.fhy] = h[X.fhy] - 20; } if (f.y > 0) { p[X.nfx] -= 16; p[X.nfy] += 30; p[X.ffx] = -30; p[X.ffy] = 40; } return D(mix(b.acts["5E"].K, p, out(f.t / 4)), f.t < 4 ? 0.5 : 0); }
-    case S.BACKDASH: { const n = castOf(f).backT; return D(f.t < n - 7 ? mix(idle, b.back, out(f.t / 4)) : mix(b.back, b.pre, ease((f.t - n + 7) / 7) * 0.7)); }
-    case S.PREJUMP: return D(mix(idle, b.pre, out(f.t / 3)));
-    case S.LAND: return D(b.pre);
-    case S.BLOCK: { const g = f.crouch ? b.guardLow : b.guard, k = Math.max(0, 1 - f.t / 7), p = g.slice(); p[X.px] -= k * 9; p[X.lean] -= k * 9; p[X.py] -= k * 5; return D(p); }
-    case S.HIT: { const low = f.crouch && blow.z !== "yank" && blow.z !== "leg", t = f.t / Math.max(1, f.stun), p = low ? b.hitLo.slice() : recoil(f.ch, blow.z, blow.w), j = Math.max(0, 1 - f.t / 8) * (0.5 + blow.w * 0.3), s = blow.z === "head" && !low ? -1 : 1; p[X.lean] += s * j * 14; p[X.hd] += s * j * -12; p[X.px] -= j * 10; return D(t < 0.55 ? p : mix(p, idle, ease((t - 0.55) / 0.5))); }
-    case S.AIRHIT: {
-      const flail = (p: Pose, k: number) => { const v = Math.sin(f.t * 0.5), u = Math.cos(f.t * 0.43); p[X.nhx] += u * 14 * k; p[X.nhy] += v * 26 * k; if (p[X.fhx] !== ON) { p[X.fhx] -= v * 16 * k; p[X.fhy] -= u * 26 * k; } p[X.nfx] += v * 12 * k; p[X.nfy] -= u * 18 * k; p[X.ffx] -= u * 14 * k; p[X.ffy] += v * 20 * k; p[X.hd] += v * 9 * k; return D(p); };
-      if (flung(f)) return flail(mix(recoil(f.ch, "yank", 2), b.down, 0.25 + 0.4 * ease(f.t / 14)), 1);
-      if (f.drag > 0) return D(mix(recoil(f.ch, "yank", 2), b.air, 0.25)); if (blow.z === "slam") return D(mix(recoil(f.ch, "slam", 2), b.down, ease(f.t / 9)));
-      const p = mix(recoil(f.ch, blow.z, blow.w), b.air, out(f.t / 7)); p[X.lean] -= Math.min(18, f.t * 1.6); return flail(f.vy < 0 ? mix(p, b.down, ease(-f.vy / 1600)) : p, f.y > 40 * U ? 0.9 : 0.4);
+    case S.DASH: { const n = castOf(f).dashT, p = (f.t < n - 4 ? b.dash : mix(b.dash, b.pre, 0.5)).slice(), A = PUMP[ch] * me.stride, sole = (x: number): Step => ({ x: x * 0.5, y: 0, free: false, due: 0 }); p[X.nhx] -= A; p[X.fhx] += A; p[X.nhy] += Math.abs(A) * 0.3; p[X.tw] -= A * 0.35; return aim(p, "dash", 2.2, { run: true, loose: 0.6, ...(GLIDES[ch] ? {} : { n: sole(p[X.nfx]), f: sole(p[X.ffx]) }) }); }
+    case S.REEL: { const p = b.dash.slice(), h = b.acts["5E"].W; p[X.nhx] = h[X.nhx] + 14; p[X.nhy] = h[X.nhy] - 14; p[X.fhx] = h[X.fhx]; p[X.fhy] = h[X.fhy] - 20; p[X.on] = 0; if (f.y > 0) { p[X.nfx] -= 16; p[X.nfy] += 30; p[X.ffx] = -30; p[X.ffy] = 40; } return aim(p, "reel", 2.2, { run: f.y === 0 }); }
+    case S.BACKDASH: { const n = castOf(f).backT, go = b.back.slice(), end = b.pre.slice(); go[X.py] += 6; go[X.nfy] = 14; go[X.ffy] = 24; end[X.lean] -= 6; return aim(flow([[0, idle], [3, mix(idle, b.pre, 0.6)], [7, go], [n - 11, b.back], [n - 7, end], [n + 4, idle]], f.t, 0.6), "back", 1.6); }
+    case S.PREJUMP: return aim(b.pre, "pre", 1.3);
+    case S.LAND: return aim(b.pre, "land", 1.4, { loose: 1.4 });
+    case S.BLOCK: { const g = f.crouch ? b.guardLow : b.guard, k = 1 - soft(f.t / 9), p = g.slice(); p[X.px] -= k * 10; p[X.lean] -= k * 11; p[X.py] -= k * 6; p[X.bend] += k * 9; p[X.nhx] -= k * 9; p[X.fhx] -= k * 9; return aim(p, "block" + blow.n, 1.3, { skid: 1 }); }
+    case S.HIT: {
+      const low = f.crouch === 1 && blow.z !== "yank" && blow.z !== "leg", peak = low ? b.hitLo.slice() : recoil(ch, blow.z, blow.w), s = blow.n % 2 ? 1 : -1, heavy = blow.w > 1, top = heavy ? 5 : 3, k = [0.6, 0.85, 1.1, 1.25][blow.w]; peak[X.tw] += s * 12 * k; peak[X.hip] += s * 5 * k; peak[X.side] += s * (blow.z === "head" ? -9 : 5) * k; peak[X.hy] += s * (blow.z === "head" ? 34 : 10) * k;
+      const first = mix(idle, peak, heavy ? 0.86 : 0.74), wide = mix(idle, peak, 1.14), n = Math.max(8, f.stun), half = mix(wide, idle, 0.62); half[X.py] -= 5; half[X.hd] = idle[X.hd] - 8; return aim(flow([[0, first], [top, wide], [top + n * (heavy ? 0.24 : 0.14), mix(wide, peak, 0.6)], [n * 0.68, half], [n + 5, idle]], f.t, 1.1), "hit" + blow.n, 1.1, { skid: blow.z === "yank" ? 0.85 : heavy ? 0.45 : 0.2, loose: 1.2 });
     }
-    case S.THROWN: { const th = holding(w, 1 - i); return D(th ? keyed(th.foe, idle, w.p[1 - i].t - throwAt(w.p[1 - i])) : mix(recoil(f.ch, "gut", 1), b.air, 0.35 + 0.1 * Math.sin(f.t * 0.9))); }
-    case S.DOWN: { const p = b.down.slice(); if (f.t < 6) p[X.py] += (6 - f.t) * 1.4; return D(p); }
-    case S.RISE: return D(f.t < 9 ? mix(b.down, b.rise, out(f.t / 9)) : mix(b.rise, idle, ease((f.t - 9) / 9)));
+    case S.AIRHIT: { const rem = fallTime(f), u = clamp(f.t / Math.max(1, f.t + rem)), a = AIRS[ch], tow = flung(f) || f.drag > 0, z: Zone = tow ? "yank" : blow.z, air = a[z], land = blow.back ? a.land : a.face, p = mix(air, land, soft((u - 0.4) / 0.6)); p[X.py] = air[X.py] + (land[X.py] - air[X.py]) * u; if (tow) return aim(air, "tow" + blow.n, 2.6, { limp: 0.06, rem }); return aim(p, "air" + blow.n, 3.2, { limp: 0.035, rem }); }
+    case S.THROWN: { const th = holding(w, 1 - i); return th ? aim(flow([[0, idle], ...th.foe], o.t - throwAt(o), 0), "held", 1.6, { limp: 0.2 }) : aim(mix(recoil(ch, "gut", 1), b.air, 0.4), "caught", 1.6, { limp: 0.25 }); }
+    case S.DOWN: return aim(blow.back ? AIRS[ch].land : AIRS[ch].face, "down", 2.4, { limp: f.t < 12 ? 0.02 : 0.07, rem: 0 });
+    case S.RISE: return aim(flow([...RISES[ch][blow.back ? 0 : 1], [RULE.rise + 6, idle]], f.t, 0.8), "rise", 2.6, { loose: 0.5 });
     default: break;
   }
-  if (f.drag > 0 && (f.st === S.FREE || f.st === S.BLOCK)) { const p = mix(idle, recoil(f.ch, "yank", 1), 0.75); p[X.lean] = -16; p[X.py] -= 14; return D(p); }
+  if (f.drag > 0 && (f.st === S.FREE || f.st === S.BLOCK)) { const p = mix(idle, recoil(ch, "yank", 1), 0.75); p[X.lean] = -16; p[X.py] -= 14; return aim(p, "drag", 1.8, { skid: 0.9 }); }
   const m = moveOf(f);
   if (m && (f.st === S.ATK || f.st === S.AIR)) {
-    const t = f.t, key = m.slot, a = b.acts[key], total = totalOf(m), base = f.st === S.AIR ? (f.vy > 0 ? b.up : b.fall) : f.low ? b.crouch : idle;
-    const th = holding(w, i); if (th) return D(keyed(th.me, a.K, t - throwAt(f)));
-    if (m.slot === "T" && t >= m.s + m.a + 20 && f.contact) { const q = t - m.s - m.a - 20, k = THROWS[f.ch + "T"].me.at(-1)![1]; return D(mix(k, idle, ease(Math.max(0, q - 2) / 8))); }
-    if (f.ch === 1 && m.slot === "6C" && t >= m.s + m.a + 20 && f.contact) { const q = t - m.s - m.a - 20; return D(mix(THROWS["16C"].me.at(-1)![1], idle, ease(Math.max(0, q - 3) / 12))); }
-    if (f.grab) { const q = t - (m.s + m.a); return D(q < 14 ? mix(a.K, b.hold, out(q / 11)) : q < 22 ? mix(b.hold, m.slot === "SP" ? b.acts["2B"].K : b.acts["6B"].K, out((q - 13) / 5)) : mix(b.acts["6B"].F ?? b.acts["6B"].K, idle, ease((q - 24) / 12))); }
-    const reach = Math.max(2, Math.floor(m.s * 0.5));
-    const brk = m.s >= 10 ? 2 : 1;
-    if (m.slot === "SP" && t <= reach) return D(w.freeze > 0 ? mix(base, a.W, out(((m.freeze ?? 1) - w.freeze) / 16)) : a.W);
-    if (t < m.s - brk) return D(t <= reach ? mix(base, a.W, out(t / reach)) : swing(a.W, a.K, -0.05 * ease((t - reach) / 4), -0.08 * ease((t - reach) / 4)));
-    if (t < m.s) return D(t < m.s - 1 ? swing(a.W, a.K, 0.42, 0.02) : swing(a.W, a.K, 0.76, 0.2), 1);
-    const last = m.s + m.a; if (a.C && f.contact && t < last + 5) return D(a.C);
-    if (t < last) {
-      if ((m.hits ?? 1) > 1 && a.K2) { const g = m.gap ?? 4, q = Math.floor((t - m.s) / g), s = ((t - m.s) % g) / g; const A = q % 2 ? a.K2 : a.K, B = q % 2 ? a.K : a.K2; return D(q === 0 ? a.K : mix(B, A, out(0.35 + s * 2.6)), s < 0.35 ? 1 : 0); }
-      const s = (t - m.s) / Math.max(1, m.a); return D(mix(a.K, a.K2 ?? mix(a.W, a.K, 1.07), out(s * 1.4)), t - m.s < 2 ? 0.7 : 0);
-    }
-    const fo = a.F ?? mix(a.K, base, 0.4), q = (t - last) / Math.max(1, total - last);
-    return D(q < 0.42 ? mix((f.contact ? a.C : undefined) ?? a.K2 ?? a.K, fo, out(q / 0.42)) : mix(fo, f.y > 0 ? b.fall : idle, ease((q - 0.42) / 0.58)));
+    const key = m.slot, a = b.acts[key], base = f.st === S.AIR ? lift(ch, f.vy / castOf(f).jumpV) : f.low ? b.crouch : idle, th = holding(w, i), l = limb(ch, key), end = m.s + m.a + 20;
+    if (th) return aim(flow([[0, a.K], ...th.me], f.t - throwAt(f), 0.6), "hold", 1.4);
+    if (key === "T" && f.t >= end && f.contact) return aim(f.t < end + 2 ? THROWS[ch + "T"].me.at(-1)![1] : idle, f.t < end + 2 ? "hold" : "let", 3.6);
+    if (ch === 1 && key === "6C" && f.t >= end && f.contact) return aim(f.t < end + 3 ? THROWS["16C"].me.at(-1)![1] : idle, f.t < end + 3 ? "hold" : "let", 4);
+    if (f.grab) { const q = f.t - (m.s + m.a); return aim(q < 14 ? b.hold : q < 24 ? (key === "SP" ? b.acts["2B"].K : b.acts["6B"].K) : idle, q < 14 ? "lift" : q < 24 ? "slam" : "let", q < 14 ? 3 : q < 24 ? 1.6 : 4); }
+    const { A, B } = paceOf(m, a.how), t0 = A + (B - A) * 0.7, all = m.freeze ?? 0, t = key === "SP" && f.t < m.s ? (w.freeze > 0 ? t0 * quick((all - w.freeze) / 22) : t0 + ((m.s - t0) * f.t) / m.s) : f.t, st = STYLE[ch];
+    const q = strike(m, a, base, t, l, { ...st, hit: f.contact > 0, creep: me.creep }); if (f.st === S.AIR || f.y > 0) { q.n.free = q.f.free = true; }
+    return { pose: q.pose, n: q.n, f: q.f, key: key + f.struck * 0, half: clamp(m.s * 0.15, 0.8, 2.4), walk: false, run: false, skid: 0, limp: 0, loose: 0.55, hot: q.hot, bite: q.bite, limb: l, rem: 0 };
   }
-  if (f.st === S.AIR) { const v = f.vy / castOf(f).jumpV; return D(v > 0.2 ? mix(b.up, b.pre, Math.max(0, v - 0.85) * 3) : mix(b.up, b.fall, ease((0.2 - v) / 0.7))); }
-  if (f.guard && threat(w, i)) return D(f.crouch ? b.guardLow : mix(idle, b.guard, 0.85));
-  if (f.crouch) return D(mix(idle, b.crouch, out(Math.min(6, f.t) / 4)));
-  if (Math.abs(f.vx) > 20) { const c = castOf(f), dir = Math.sign(f.vx) * f.face, stride = c.height * 0.52; const t = (f.x / U / stride) * 4 * f.face; return D(mix(idle, cycle(b.walk, ((t % 4) + 4) % 4), dir > 0 ? 0.95 : 0.85)); }
-  return D(idle);
+  if (f.st === S.AIR) return aim(lift(ch, f.vy / castOf(f).jumpV), "air", 2.4, { n: { ...tread(lift(ch, f.vy / castOf(f).jumpV), X.nfx, X.nfy), free: true }, f: { ...tread(lift(ch, f.vy / castOf(f).jumpV), X.ffx, X.ffy), free: true } });
+  if (f.guard && threat(w, i)) return aim(f.crouch ? b.guardLow : mix(idle, b.guard, 0.85), "ward" + f.crouch, 2);
+  if (f.crouch) { const p = b.crouch.slice(); for (const c of [X.py, X.nhy, X.fhy, X.bend, X.hd]) p[c] += (idle[c] - b.idle[0][c]) * 0.7; p[X.nfx] = b.idle[0][X.nfx]; p[X.ffx] = b.idle[0][X.ffx]; return aim(p, "low", 2.6); }
+  if (Math.abs(f.vx) > 20) { const go = f.vx * f.face > 0, k = clamp(0.5 + me.stride * 0.5), up = mix(b.walk[0], b.walk[2], k); up[X.py] = b.idle[0][X.py] + 3; for (const c of [X.nfx, X.nfy, X.ffx, X.ffy]) up[c] = b.idle[0][c]; up[X.lean] += go ? 5 : -9; if (!go) up[X.hd] -= 3; return aim(up, go ? "walk" : "retreat", 3.4, { walk: true }); }
+  return aim(idle, "idle", 4.2);
 };
-const throwAt = (f: Fighter) => { const m = moveOf(f)!; return m.s + m.a; };
+export const throwAt = (f: Fighter) => { const m = moveOf(f)!; return m.s + m.a; };
 export const holding = (w: World, i: number) => { const f = w.p[i], m = moveOf(f); return m && f.grab && w.p[1 - i].st === S.THROWN ? THROWS[f.ch + m.slot] ?? null : null; };
-export const sweep = (w: World, i: number): Pose[] => { const f = w.p[i], m = moveOf(f)!, a = BOOKS[f.ch].acts[m.slot]; return Array.from({ length: 9 }, (_, n) => swing(a.W, a.K, 0.6 + n * 0.05, 0.12 + n * 0.11)); };
 const threat = (w: World, i: number) => { const o = w.p[1 - i], m = moveOf(o); return !!m && o.t < m.s + m.a + 4 && Math.abs(o.x - w.p[i].x) < 420 * U; };

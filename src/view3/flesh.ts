@@ -1,54 +1,66 @@
-import { PHASE, S, type World } from "../sim/types.ts";
-import { flung, moveOf } from "../sim/world.ts";
+import { S, type World } from "../sim/types.ts";
+import { flung } from "../sim/world.ts";
+import { Feet, TREADS } from "../view/gait.ts";
 import type { V } from "../view/geo.ts";
-import { limbOf, type Limb } from "../view/limb.ts";
-import type { Zone } from "../view/pose.ts";
-import type { Joints } from "../view/rig.ts";
-const KEY = ["pelvis", "mid", "chest", "neck", "head", "elN", "haN", "elF", "haF", "knN", "anN", "knF", "anF"] as const;
-const [PEL, MID, CHE, NEC, HEA, ELN, HAN, ELF, HAF, KNN, ANN, KNF, ANF] = KEY.map((_, i) => i);
-const LINK = [[PEL, MID], [MID, CHE], [CHE, NEC], [NEC, HEA], [CHE, ELN], [ELN, HAN], [CHE, ELF], [ELF, HAF], [PEL, KNN], [KNN, ANN], [PEL, KNF], [KNF, ANF]] as const;
-const LIGHT = [0.12, 0.2, 0.22, 0.4, 0.5, 0.8, 1, 0.8, 1, 0.6, 0.9, 0.6, 0.9], SIZE = [15, 14, 14, 11, 13, 6, 6, 6, 6, 8, 8, 8, 8], GIRTH = [1, 1.42, 0.86, 0.94];
-export type Feel = { k: number[]; damp: number; fall: number; carry: number; rise: number; limp: boolean };
-const feel = (body: number, head: number, arm: number, leg: number, foot: number, damp: number, o: Partial<Feel> = {}): Feel => ({ k: [Math.min(1, body * 1.25), body, body * 0.9, body * 0.8, head, arm * 1.15, arm, arm * 1.15, arm, leg, foot, leg, foot], damp, fall: 0, carry: 0.55, rise: 0.14, limp: false, ...o });
-const STAND = feel(0.6, 0.34, 0.36, 1, 1, 0.62), STEP = feel(0.62, 0.36, 0.32, 0.9, 1, 0.62, { carry: 0.75 }), LEAP = feel(0.6, 0.36, 0.3, 0.42, 0.4, 0.66, { carry: 0.5 }), WIND = feel(0.78, 0.5, 0.62, 0.9, 1, 0.5, { rise: 0.4 }), REST = feel(0.42, 0.26, 0.34, 0.9, 1, 0.68), REEL = feel(0.34, 0.16, 0.11, 0.8, 1, 0.86, { fall: 0.45, carry: 0.8 }), BLOWN = feel(0.17, 0.07, 0.03, 0.05, 0.035, 0.955, { fall: 0.78, carry: 1, limp: true }), LYING = feel(0.12, 0.04, 0.012, 0.03, 0.02, 0.86, { fall: 0.7, carry: 0.8, limp: true }), WAKE = feel(0.5, 0.3, 0.3, 0.5, 0.6, 0.6, { rise: 0.09 }), HELD = feel(1, 0.3, 0.2, 0.3, 0.26, 0.86, { fall: 0.3, carry: 0 }), BRACE = feel(0.62, 0.42, 0.55, 1, 1, 0.6);
-const ARMS: Record<Limb, number[]> = { haN: [HAN, ELN, CHE, MID, PEL], haF: [HAF, ELF, CHE, MID, PEL], both: [HAN, ELN, HAF, ELF, CHE, MID, PEL], tip: [HAN, ELN, HAF, ELF, CHE, MID, PEL], butt: [HAN, ELN, HAF, ELF, CHE, MID, PEL], anN: [ANN, KNN, PEL], anF: [ANF, KNF, PEL], knN: [KNN, ANN, PEL] };
-export const feelOf = (w: World, i: number, j: Joints): Feel => {
-  const f = w.p[i], m = moveOf(f), up = f.y > 0;
-  if (f.st === S.AIRHIT) return BLOWN; if (f.st === S.DOWN || f.st === S.KO || (w.phase >= PHASE.KO && f.hp <= 0)) return f.st === S.HIT ? REEL : LYING;
-  if (f.st === S.THROWN) return HELD; if (f.st === S.HIT) return REEL; if (f.st === S.RISE) return WAKE; if (f.st === S.BLOCK) return BRACE;
-  if (m && (f.st === S.ATK || f.st === S.AIR)) {
-    if (f.grab) return { ...WIND, rise: 1 }; const lead = ARMS[limbOf(f.ch, m.slot, j)], hot = f.t >= m.s - 1 && f.t < m.s + m.a, base = f.t < m.s + m.a ? WIND : up ? LEAP : REST, k = base.k.slice(); if (up) for (const n of [KNN, ANN, KNF, ANF]) k[n] = Math.min(k[n], 0.5);
-    if (hot) { for (const n of lead) k[n] = 1; return { ...base, k, rise: 1 }; } if (f.t < m.s) for (const n of lead) k[n] = Math.max(k[n], 0.82); else if (!up) for (const n of [KNN, ANN, KNF, ANF]) k[n] = lead.includes(n) ? 0.42 : 1; return { ...base, k, rise: f.t < m.s ? 0.5 : 0.2 };
-  }
-  if (f.st === S.DASH || f.st === S.BACKDASH || f.st === S.REEL || f.st === S.PREJUMP || f.st === S.LAND) return STEP; if (up) return LEAP; return STAND;
+import type { Aim } from "../view/motion.ts";
+import { SIZE, X, type Pose, type Zone } from "../view/pose.ts";
+import { FRAMES, solve, unsolve, type Frame, type Ground, type Joints } from "../view/rig.ts";
+import { clamp } from "../view/track.ts";
+const GIRTH = [1, 1.35, 0.86, 0.92], TEMPO = [1, 0.82, 1.28, 0.78], HEFT = [1, 0.8, 1.25, 1.05];
+type Spring = readonly [number, number, number, number];
+const SPRINGS: Spring[] = [[X.px, 2.3, 0.62, 0.3], [X.py, 2.9, 0.5, 0.34], [X.lean, 2.3, 0.4, 0.3], [X.bend, 2.7, 0.42, 0.34], [X.side, 2.1, 0.42, 0.3], [X.tw, 2.5, 0.44, 0.3], [X.hip, 2.5, 0.5, 0.2], [X.hd, 3, 0.36, 0.4], [X.hy, 2.8, 0.42, 0.3], [X.nhx, 3.1, 0.4, 0.22], [X.nhy, 3.1, 0.38, 0.22], [X.fhx, 2.8, 0.4, 0.3], [X.fhy, 2.8, 0.38, 0.3], [X.w, 3.4, 0.24, 0.24]];
+const KICK: Record<Zone, readonly (readonly [number, number])[]> = {
+  head: [[X.hd, 9], [X.lean, -4], [X.bend, -4.5], [X.px, -1.6], [X.nhy, 6], [X.fhy, 8], [X.nhx, 4], [X.fhx, 5]], gut: [[X.bend, 7], [X.px, -3.2], [X.lean, 2], [X.hd, -7], [X.nhx, 8], [X.fhx, 9], [X.py, 0.8]],
+  leg: [[X.py, -2.6], [X.lean, 4], [X.hd, 4], [X.nhy, 7], [X.fhy, 9], [X.px, -1]], yank: [[X.px, 3], [X.lean, 5], [X.hd, 8], [X.nhx, 9], [X.fhx, -8]], slam: [[X.py, -3], [X.bend, 5], [X.hd, -8], [X.nhy, 8], [X.fhy, 9]],
 };
-const KICK: Record<Zone, [number, number, number][]> = {
-  head: [[HEA, -17, 6], [NEC, -11, 3], [CHE, -6, 1], [HAN, 7, 5], [HAF, 9, 6], [PEL, 2, 0]], gut: [[MID, -13, 2], [PEL, -9, 1], [CHE, -5, 0], [HEA, 9, -5], [HAN, 13, -3], [HAF, 14, 2]],
-  leg: [[KNN, -12, 4], [ANN, -14, 3], [KNF, -10, 5], [ANF, -12, 5], [HEA, 6, -2], [HAF, 5, 9]], yank: [[HAN, 20, 6], [ELN, 13, 4], [CHE, 8, 1], [HEA, -9, 5], [ANN, -10, 4], [ANF, -12, 3]], slam: [[HEA, -4, -12], [CHE, 0, -13], [PEL, 0, -13], [HAN, 3, 9], [HAF, 4, 11], [ANN, 5, 10], [ANF, 6, 12]],
-};
-const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v)), wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const JOINTS = ["elN", "haN", "elF", "haF", "knN", "anN", "knF", "anF"] as const, BULK = [6, 6, 6, 6, 9, 9, 9, 9];
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), decay = (x: number, v: number, h: number): [number, number] => { const y = 1.678 / Math.max(0.35, h), j = v + x * y, e = Math.exp(-y); return [e * (x + j), e * (v - j * y)]; };
+export type Pull = { root: V; face: number; hold: boolean; hurt: boolean; shake: number; tow: V | null; grounded: boolean; speed: number };
 export class Flesh {
-  x = new Float64Array(26); o = new Float64Array(26); k = new Float64Array(13).fill(1); at: V = [0, 0]; go: V = [0, 0]; face = 1; on = false; w = 0; wo = 0; size: number; pole: boolean;
-  constructor(ch: number) { this.size = GIRTH[ch]; this.pole = ch === 0; }
-  kick(z: Zone, wt: number, spin: number) { for (const [n, a, b] of KICK[z]) { const s = [0.45, 0.75, 1.1, 1.5][wt] * (0.8 + 0.4 * Math.abs(Math.sin(spin * 3.1 + n))); this.o[n * 2] = this.x[n * 2] - a * s; this.o[n * 2 + 1] = this.x[n * 2 + 1] - b * s; } }
-  jump(j: Joints) { KEY.forEach((n, i) => { this.x[i * 2] = this.o[i * 2] = j[n][0]; this.x[i * 2 + 1] = this.o[i * 2 + 1] = j[n][1]; }); this.w = this.wo = j.w; this.go = [0, 0]; this.k.fill(1); this.on = true; }
-  still(j: Joints, hurt: boolean, q: number): Joints { if (!this.on) this.jump(j); if (hurt) KEY.forEach((n, i) => { for (const c of [0, 1]) { const d = (j[n][c] - this.x[i * 2 + c]) * 0.42; this.x[i * 2 + c] += d; this.o[i * 2 + c] += d; } }); return this.out(j, q); }
-  step(j: Joints, root: V, face: number, F: Feel, pull: V | null): Joints {
-    const { x, o, k } = this; if (face !== this.face) { for (let i = 0; i < 26; i += 2) { x[i] = -x[i]; o[i] = -o[i]; } this.go = [-this.go[0], this.go[1]]; this.w = Math.PI - this.w; this.wo = Math.PI - this.wo; this.face = face; }
-    const dx = (root[0] - this.at[0]) * face, dy = root[1] - this.at[1]; this.at = [root[0], root[1]]; if (!this.on) { this.jump(j); return this.out(j, 0); }
-    const far = Math.hypot(dx, dy) > 60, ax = far ? 0 : clamp(dx - this.go[0], -12, 12), ay = far ? 0 : clamp(dy - this.go[1], -12, 12), top = F.limp ? 21 : 13; this.go = far ? [0, 0] : [dx, dy];
-    KEY.forEach((n, i) => {
-      const a = i * 2, t = j[n], s = (k[i] = F.k[i] < k[i] ? F.k[i] : Math.min(F.k[i], k[i] + F.rise)), px = x[a], py = x[a + 1]; let vx = (px - o[a]) * F.damp, vy = (py - o[a + 1]) * F.damp; const v = Math.hypot(vx, vy); if (v > top) { vx *= top / v; vy *= top / v; }
-      if (pull && (i === HAN || i === ELN)) { const g = i === HAN ? 1 : 0.55; vx += pull[0] * g; vy += pull[1] * g; } const free = 1 - s; vx -= ax * F.carry * free; vy -= (ay * F.carry + F.fall) * free; o[a] = px; o[a + 1] = py; x[a] = px + vx + (t[0] - px - vx) * s; x[a + 1] = py + vy + (t[1] - py - vy) * s;
-    });
-    const rest = LINK.map(([a, b]) => Math.hypot(j[KEY[a]][0] - j[KEY[b]][0], j[KEY[a]][1] - j[KEY[b]][1])), wt = LIGHT.map((m, i) => m * (1 - k[i])), low = -root[1];
-    for (let n = 0; n < 8; n++) { LINK.forEach(([a, b], q) => this.tie(a, b, rest[q], wt)); if (!F.limp) continue; this.apart(PEL, CHE, (rest[0] + rest[1]) * 0.86, wt); this.apart(CHE, HEA, (rest[2] + rest[3]) * 0.86, wt); this.hinge(PEL, KNN, ANN, 1); this.hinge(PEL, KNF, ANF, 1); this.hinge(CHE, ELN, HAN, -1); this.hinge(CHE, ELF, HAF, -1); this.hip(KNN); this.hip(KNF); for (let i = 0; i < 13; i++) { const h = low + SIZE[i] * this.size; if (x[i * 2 + 1] < h) { x[i * 2 + 1] = h; o[i * 2] += (x[i * 2] - o[i * 2]) * 0.35; } } }
-    const hw = k[HAN], nw = this.w + wrap(this.w - this.wo) * F.damp; this.wo = this.w; this.w = hw >= 0.999 ? j.w : nw + wrap(j.w - nw) * (F.limp ? 0.08 : 0.4); return this.out(j, 0);
+  ch: number; f: Frame; L: number; feet: Feet; last: Pose | null = null; past: Pose | null = null; off: Pose = []; flow: Pose = []; key = ""; sway = new Float64Array(SIZE); rate = new Float64Array(SIZE); pace = new Float64Array(SIZE); bolt: [number, number][] = []; pts = new Float64Array(16); was = new Float64Array(16); limp = false; at: V = [0, 0]; go: V = [0, 0]; face = 1; turn = 0; hop = 0; rise = 0; out: Joints | null = null; stride = 0; shift = 0; grab = 0; drop = 0;
+  constructor(ch: number) { this.ch = ch; this.f = FRAMES[ch]; this.L = this.f.thigh + this.f.shin; this.feet = new Feet(ch, this.L); this.off = new Array(SIZE).fill(0); this.flow = new Array(SIZE).fill(0); }
+  reset() { this.last = null; this.feet.on = false; this.limp = false; this.sway.fill(0); this.rate.fill(0); this.pace.fill(0); this.bolt = []; this.turn = 0; this.hop = this.rise = 0; }
+  kick(z: Zone, wt: number, spin: number) { const k = [0.55, 0.9, 1.35, 1.8][wt] * HEFT[this.ch], s = spin % 2 ? 1 : -1; for (const [c, v] of KICK[z]) this.bolt.push([c, v * k * (0.85 + 0.3 * Math.abs(Math.sin(spin * 2.3 + c)))]); this.bolt.push([X.hy, s * (z === "head" ? 9 : 3) * k], [X.tw, s * 3.4 * k], [X.side, -s * (z === "head" ? 3.2 : 1.6) * k]); }
+  shove(x: number) { this.at = [this.at[0] + x, this.at[1]]; this.feet.root += x; for (const q of this.feet.s) { q.x += x; q.from += x; q.to += x; } }
+  mirror(turn = 112) {
+    const flip = (p: Pose | null) => { if (!p) return; for (const c of [X.px, X.lean, X.bend, X.hd, X.nhx, X.fhx, X.nfx, X.ffx]) p[c] = -p[c]; p[X.w] = 180 - p[X.w]; }; flip(this.last); flip(this.past); for (const c of [X.px, X.lean, X.bend, X.hd, X.nhx, X.fhx, X.w]) { this.sway[c] *= -1; this.rate[c] *= -1; this.pace[c] *= -1; } for (let i = 0; i < 16; i += 2) { this.pts[i] *= -1; this.was[i] *= -1; } this.go = [-this.go[0], this.go[1]]; this.turn = turn; this.key = "";
   }
-  private tie(a: number, b: number, l: number, wt: number[]) { const { x } = this, w = wt[a] + wt[b]; if (w < 1e-5) return; const dx = x[b * 2] - x[a * 2], dy = x[b * 2 + 1] - x[a * 2 + 1], d = Math.hypot(dx, dy) || 1, m = (d - l) / d / w; x[a * 2] += dx * m * wt[a]; x[a * 2 + 1] += dy * m * wt[a]; x[b * 2] -= dx * m * wt[b]; x[b * 2 + 1] -= dy * m * wt[b]; }
-  private apart(a: number, b: number, l: number, wt: number[]) { const { x } = this; if (Math.hypot(x[b * 2] - x[a * 2], x[b * 2 + 1] - x[a * 2 + 1]) < l) this.tie(a, b, l, wt); }
-  private hinge(a: number, m: number, b: number, side: number) { const { x } = this, dx = x[b * 2] - x[a * 2], dy = x[b * 2 + 1] - x[a * 2 + 1], d = Math.hypot(dx, dy) || 1, nx = (-dy / d) * side, ny = (dx / d) * side, h = (x[m * 2] - x[a * 2]) * nx + (x[m * 2 + 1] - x[a * 2 + 1]) * ny; if (h < 1.5) { x[m * 2] += nx * (1.5 - h); x[m * 2 + 1] += ny * (1.5 - h); } }
-  private hip(n: number) { const { x } = this, ux = x[0] - x[2], uy = x[1] - x[3], tx = x[n * 2] - x[0], ty = x[n * 2 + 1] - x[1], l = Math.hypot(tx, ty), q = Math.atan2(ux * ty - uy * tx, ux * tx + uy * ty), c = clamp(q, -0.45, 2.15); if (c === q) return; const b = Math.atan2(uy, ux) + q + (c - q) * 0.6; x[n * 2] = x[0] + Math.cos(b) * l; x[n * 2 + 1] = x[1] + Math.sin(b) * l; }
-  private out(j: Joints, q: number): Joints { const x = this.x, r: Joints = { ...j }; KEY.forEach((n, i) => { r[n] = [x[i * 2] + q * (i === HEA ? 2 : 1), x[i * 2 + 1]]; }); const [hx, hy] = r.haN, l = Math.hypot(j.tip[0] - j.haN[0], j.tip[1] - j.haN[1]), b = Math.hypot(j.butt[0] - j.haN[0], j.butt[1] - j.haN[1]), c = Math.cos(this.w), s = Math.sin(this.w), g = Math.hypot(j.haF[0] - j.haN[0], j.haF[1] - j.haN[1]); r.w = this.w; r.tip = [hx + c * l, hy + s * l]; r.butt = [hx - c * b, hy - s * b]; if (this.pole && g < 46) r.haF = [hx + c * g, hy + s * g]; return r; }
+  step(aim: Aim, g: Pull): Joints {
+    const { L, f } = this, k = L / 100; if (g.face !== this.face) { if (this.last) this.mirror(); this.face = g.face; }
+    const fresh = !this.last, dx = (g.root[0] - this.at[0]) * g.face, dy = g.root[1] - this.at[1], far = fresh || Math.hypot(dx, dy) > 60, ax = far || g.hold ? 0 : clamp(dx - this.go[0], -14, 14), ay = far || g.hold ? 0 : clamp(dy - this.go[1], -16, 16); if (!g.hold || far) { this.go = far ? [0, 0] : [dx, dy]; this.at = [g.root[0], g.root[1]]; }
+    const p = aim.pose.slice(); if (this.last && this.limp && !aim.limp) { const was = unsolve(f, this.out!, this.last); this.last = was; this.past = null; this.feet.s.forEach((q, i) => { const j = i ? this.out!.anF : this.out!.anN; q.x = g.root[0] + j[0] * g.face; q.y = Math.max(0, j[1] - 9); q.mode = 0; q.pitch = 0; const plan = i ? aim.f : aim.n; if (!plan.free && q.y > 3) q.mode = 2; }); this.feet.root = g.root[0]; this.feet.face = g.face; this.feet.on = true; }
+    if (this.last && aim.key !== this.key) { const v = this.past ? this.last.map((q, c) => q - this.past![c]) : this.last.map(() => 0); for (let c = 0; c < SIZE; c++) { if (c === X.e || c === X.on) continue; let d = this.last[c] - p[c]; if (c === X.w) d = (wrap((d * Math.PI) / 180) * 180) / Math.PI; this.off[c] = d; const sp = clamp(v[c], -18, 18) * 0.7; this.flow[c] = sp * d < 0 || aim.limp ? sp : 0; } if (g.hurt) for (let c = 0; c < SIZE; c++) { const cap = c === X.py || c === X.px ? 14 : 26; this.off[c] -= clamp(this.off[c] * 0.5, -cap, cap); this.flow[c] = 0; } if (aim.key === "down") { this.rise = clamp(this.drop * 0.42, 1.2, 6.5); this.hop = 0; } }
+    this.key = aim.key; if (dy < 0) this.drop = -dy; if (!g.hold || g.hurt) for (let c = 0; c < SIZE; c++) [this.off[c], this.flow[c]] = decay(this.off[c], this.flow[c], g.hold ? clamp(Math.abs(this.off[c]) / 22, 1.1, 3.2) : aim.half);
+    for (let c = 0; c < SIZE; c++) if (c !== X.e && c !== X.on) p[c] += this.off[c]; if (fresh) this.grab = aim.pose[X.on]; if (!g.hold) this.grab += (aim.pose[X.on] - this.grab) * 0.42; if (Math.abs(aim.pose[X.on] - this.grab) < 0.04) this.grab = aim.pose[X.on]; p[X.on] = this.grab;
+    const vl = this.last ? p[X.lean] - this.last[X.lean] - (this.past ? this.last[X.lean] - this.past[X.lean] : 0) : 0; if (!g.hold) { this.past = this.last; this.last = p.slice(); } else if (g.hurt) this.last = p.slice(); else this.last ??= p.slice();
+    if (!g.hold) {
+      const a = aim.loose, F = this.rate; for (const [c, v] of this.bolt) F[c] += v; this.bolt = []; F[X.lean] -= ax * 0.5 * a; F[X.bend] += ay * 0.3 * a; F[X.py] -= Math.max(0, ay) * 0.34 * a; F[X.hd] -= (ax * 0.5 + ay * 0.5) * a - clamp(vl, -8, 8) * 0.32 * a; F[X.nhx] -= ax * 0.8 * a; F[X.fhx] -= ax * 0.8 * a; F[X.nhy] -= ay * 0.7 * a; F[X.fhy] -= ay * 0.8 * a; F[X.w] -= (ax * 0.5 + ay * 0.5) * a;
+      const n = this.feet.landed; if (n) { F[X.py] -= n * TREADS[this.ch].bob; F[X.bend] += n * TREADS[this.ch].bob * 0.8; F[X.hd] -= n * TREADS[this.ch].bob * 0.7; }
+      for (const [c, hz, z, g] of SPRINGS) { const w = (Math.PI * 2 * hz * TEMPO[this.ch]) / 60, v = this.last![c] - (this.past ?? this.last!)[c]; F[c] -= w * w * this.sway[c] + 2 * z * w * F[c] + clamp(v - this.pace[c], -30, 30) * g; this.pace[c] = v; this.sway[c] += F[c]; }
+    }
+    const still = 1 - aim.bite; for (const [c] of SPRINGS) p[c] += this.sway[c] * (c === X.nhx || c === X.nhy || c === X.fhx || c === X.fhy || c === X.w ? still : 0.35 + 0.65 * still);
+    if (this.rise || this.hop) { if (!g.hold) { this.hop += this.rise; this.rise -= 0.95; if (this.hop <= 0) { this.hop = 0; this.rise = this.rise < -1.6 ? -this.rise * 0.34 : 0; } } p[X.py] += this.hop / k; }
+    const limpNow = aim.limp > 0; let ground: Ground | undefined, sway = 0, roll = 0; if (!limpNow) {
+      if (!this.feet.on) this.feet.place(g.root[0], g.face, aim.n, aim.f); if (!g.hold) this.feet.step(g.root[0], g.face, aim.n, aim.f, { v: g.speed, walk: aim.walk, run: aim.run, skid: aim.skid, tol: L * 0.07, quick: aim.key === "idle" ? 1.15 : 0.9 });
+      const N = this.feet.at(0), M = this.feet.at(1), T = TREADS[this.ch], [sn, sf] = this.feet.s, rest = (aim.n.x - aim.f.x) * k, spread = N[0] - M[0]; this.stride += (clamp(spread / (L * T.stride), -1.4, 1.4) - this.stride) * 0.5;
+      const loose = aim.limb ? 0.3 : 1, gap = ((N[0] + M[0]) / 2 - ((aim.n.x + aim.f.x) / 2) * k) * 0.3 * loose; this.shift += (clamp(gap, -L * 0.13, L * 0.13) - this.shift) * 0.35; if (!aim.n.free && !aim.f.free) p[X.px] += this.shift / k;
+      const swing = (sn.mode === 1 ? Math.sin(Math.PI * clamp(sn.t / sn.T)) : 0) - (sf.mode === 1 ? Math.sin(Math.PI * clamp(sf.t / sf.T)) : 0), turn = clamp((spread - rest) / (L * 0.6), -1.4, 1.4) * loose; sway = -swing * T.sway * loose; roll = -swing * T.sway * 0.9 * loose; p[X.hip] += (turn * T.hips) / 3.1 / 0.6; p[X.tw] -= (turn * T.hips * 0.5) / 3.1;
+      const reach = (f.thigh + f.shin) * 0.985, top = ([[N, sn, -f.hip * 0.6], [M, sf, f.hip * 0.7]] as const).reduce((m, [q, s, h]) => { if (s.mode === 2) return m; const d = Math.abs(p[X.px] * k + h - q[0]); return Math.min(m, q[1] + 9 + (s.mode === 1 ? 14 : 9) + Math.sqrt(Math.max((reach * 0.3) ** 2, reach * reach - d * d))); }, 1e9), high = (L * 0.96 + 7 + p[X.py] * k); if (high > top) p[X.py] -= (high - top) / k;
+      ground = { n: N, f: M, pitch: [sn.pitch, sf.pitch], free: [sn.mode === 2, sf.mode === 2] };
+    }
+    let j = solve(f, p, g.grounded, ground); j.sway = sway; j.roll = roll; if (limpNow) j = this.hang(j, aim, g, ax, ay); this.limp = limpNow; if (g.hold && g.shake) j = shaken(j, g.shake); if (!g.hold) this.turn *= 0.74; this.out = j; return j;
+  }
+  private hang(j: Joints, aim: Aim, g: Pull, ax: number, ay: number): Joints {
+    const { pts, was, f } = this, down = aim.key === "down", low = -g.root[1], size = GIRTH[this.ch]; if (!this.limp) JOINTS.forEach((n, i) => { const q = (this.out ?? j)[n]; pts[i * 2] = was[i * 2] = q[0]; pts[i * 2 + 1] = was[i * 2 + 1] = q[1]; });
+    if (!g.hold || g.hurt) {
+      const slow = g.hold ? 0 : 1, free = g.grounded ? ay : ay + 0.78, arm = [f.upper * 0.96, f.fore * 0.96], leg = [f.thigh * 0.985, f.shin * 0.985], K = g.hold ? 0.3 : aim.limp;
+      for (let i = 0; i < 8; i++) { const a = i * 2, t = j[JOINTS[i]], x = pts[a], y = pts[a + 1]; let vx = (x - was[a]) * 0.93 * slow, vy = (y - was[a + 1]) * 0.93 * slow; vx -= (ax * 0.8 + (this.go[0] + vx) * 0.035) * slow; vy -= (free * 0.8 + (g.grounded ? 0.8 : (this.go[1] + vy) * 0.045)) * slow; const v = Math.hypot(vx, vy); if (v > 20) { vx *= 20 / v; vy *= 20 / v; } if (g.tow && i === 1) { vx += g.tow[0]; vy += g.tow[1]; } was[a] = x; was[a + 1] = y; pts[a] = x + vx + (t[0] - x - vx) * K; pts[a + 1] = y + vy + (t[1] - y - vy) * K; }
+      const link = (o: V, i: number, l: number) => { const a = i * 2, dx = pts[a] - o[0], dy = pts[a + 1] - o[1], d = Math.hypot(dx, dy) || 1; pts[a] = o[0] + (dx * l) / d; pts[a + 1] = o[1] + (dy * l) / d; }, pair = (i: number, m: number, l: number) => { const a = i * 2, b = m * 2, dx = pts[b] - pts[a], dy = pts[b + 1] - pts[a + 1], d = Math.hypot(dx, dy) || 1, q = ((d - l) / d) * 0.5; pts[a] += dx * q; pts[a + 1] += dy * q; pts[b] -= dx * q; pts[b + 1] -= dy * q; };
+      const hinge = (o: V, i: number, side: number) => { const a = i * 2, dx = pts[a + 2] - o[0], dy = pts[a + 3] - o[1], d = Math.hypot(dx, dy) || 1, nx = (-dy / d) * side, ny = (dx / d) * side, h = (pts[a] - o[0]) * nx + (pts[a + 1] - o[1]) * ny; if (h < 2) { pts[a] += nx * (2 - h); pts[a + 1] += ny * (2 - h); } }, spine = Math.atan2(j.pelvis[1] - j.mid[1], j.pelvis[0] - j.mid[0]), hip = (o: V, i: number) => { const a = i * 2, tx = pts[a] - o[0], ty = pts[a + 1] - o[1], q = wrap(Math.atan2(ty, tx) - spine), c = clamp(q, -0.5, 2.2); if (c === q) return; const l = Math.hypot(tx, ty), b = spine + c; pts[a] += (o[0] + Math.cos(b) * l - pts[a]) * 0.6; pts[a + 1] += (o[1] + Math.sin(b) * l - pts[a + 1]) * 0.6; };
+      for (let n = 0; n < 7; n++) { for (const [o, i, [a, b], s] of [[j.shN, 0, arm, -1], [j.shF, 2, arm, -1], [j.hipN, 4, leg, 1], [j.hipF, 6, leg, 1]] as const) { link(o, i, a); pair(i, i + 1, b); hinge(o, i, s); if (s > 0) hip(o, i); link(o, i, a); } for (let i = 0; i < 8; i++) { const h = low + BULK[i] * size; if (pts[i * 2 + 1] < h) { pts[i * 2 + 1] = h; if (down || g.grounded) was[i * 2] += (pts[i * 2] - was[i * 2]) * 0.3; } } }
+    }
+    const r: Joints = { ...j, free: [true, true], pitch: [0, 0] }; JOINTS.forEach((n, i) => { r[n] = [pts[i * 2], pts[i * 2 + 1]]; }); const [hx, hy] = r.haN, l = Math.hypot(j.tip[0] - j.haN[0], j.tip[1] - j.haN[1]), b = Math.hypot(j.butt[0] - j.haN[0], j.butt[1] - j.haN[1]), c = Math.cos(j.w), s = Math.sin(j.w); r.tip = [hx + c * l, hy + s * l]; r.butt = [hx - c * b, hy - s * b]; r.on = 0; return r;
+  }
 }
+const shaken = (j: Joints, q: number): Joints => { const r = { ...j }; for (const n of ["pelvis", "mid", "chest", "neck", "elN", "elF", "haN", "haF"] as const) r[n] = [j[n][0] + q, j[n][1]]; r.head = [j.head[0] + q * 1.6, j.head[1]]; return r; };
 export const dragged = (w: World, i: number) => { const f = w.p[i]; return (f.st === S.AIRHIT || f.st === S.HIT) && (f.drag > 0 || flung(f)); };
