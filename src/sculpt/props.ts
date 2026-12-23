@@ -3,7 +3,7 @@ import { above, any, ball, below, both, bump, cone, cut, drum, egg, fbm, noise, 
 type C3 = readonly [number, number, number];
 const form = (...parts: Omit<Part, "weigh">[]): Soup => { const s = soup(); for (const p of parts) carve(s, { ...p, res: p.res * 1.4, weigh: () => [[0, 1]], rub: 0.2, soot: 0.3 }); finish(s); return s; };
 const blend = (a: C3, b: C3, t: number): C3 => { const u = Math.max(0, Math.min(1, t)); return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u]; };
-const RED: C3 = [0.5, 0.1, 0.085], DEEP: C3 = [0.27, 0.035, 0.035], FAT: C3 = [0.86, 0.74, 0.6], BONE: C3 = [0.85, 0.78, 0.64];
+const RED: C3 = [0.34, 0.1, 0.085], DEEP: C3 = [0.19, 0.045, 0.042], FAT: C3 = [0.52, 0.45, 0.36], BONE: C3 = [0.5, 0.46, 0.38];
 const beef = (): Soup => {
   const hide = any(10, cone([0, -12, 0], [3, -52, 0], 5, 9), egg([7, -92, 0], [25, 42, 18], [0, 0, 5]), egg([0, -150, 0], [16, 44, 13]), egg([2, -208, 0], [31, 52, 20]), egg([-8, -252, -1], [24, 25, 17]), cone([8, -254, 2], [22, -296, 5], 11, 5), cone([-15, -258, 0], [-26, -290, 0], 12, 8)), hollow = egg([9, -204, 17], [21, 47, 17]), belly = egg([13, -150, 13], [12, 34, 9]);
   const flesh: Sdf = bump(cut(3, hide, hollow, belly), (x, y, z) => { const h = Math.abs(hollow(x, y, z)); return -1.7 * Math.max(0, Math.sin(y * 0.62 + x * 0.1)) ** 2 * Math.max(0, 1 - h / 4) - 1.1 * Math.max(0, ridge(x * 0.05, y * 0.018, z * 0.05)) ** 3 + 0.8 * noise(x * 0.12, y * 0.05, z * 0.12); });

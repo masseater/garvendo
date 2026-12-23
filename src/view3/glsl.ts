@@ -62,8 +62,9 @@ float hgt(int L,vec2 u){
  if(L==8){ return .8*weave(u*42.,.98)+.35*fv(u*18.,vec2(18.)); }
  if(L==9){ vec2 p=u*vec2(26.,34.); float f=fract(p.x)-.5,y=p.y-abs(f)*.9; float a=abs(sin(y*3.1416)),b=sqrt(max(0.,1.-pow(abs(abs(f)-.25)*4.,2.))); return .85*a*b+.35*fv(u*20.,vec2(20.)); }
  if(L==10){ float a=vn(vec2(u.x*90.,u.y*11.),vec2(90.,11.)),b=vn(vec2((u.x+u.y)*60.,(u.x-u.y)*9.)+7.,vec2(60.,9.)),c=vn(vec2(u.x*10.,u.y*84.)+3.,vec2(10.,84.)); return .4*(a+b+c)*.8+.5*fv(u*22.,vec2(22.)); }
+ if(L==12){ vec2 q=u+.022*(vec2(fv(u*8.,vec2(8.)),fv(u*8.+4.,vec2(8.)))-.5); float a=abs(vn(q*vec2(26.,11.),vec2(26.,11.))-.5)*2.,b=abs(vn(q*vec2(12.,27.)+3.,vec2(12.,27.))-.5)*2.,c=wo(u*24.,vec2(24.)).x; return .3*smoothstep(0.,.5,a)+.3*smoothstep(0.,.5,b)+.22*smoothstep(.04,.34,c)+.55*fv(u*11.,vec2(11.)); }
  return .8*wo(u*20.,vec2(20.)).x+.4*fv(u*20.,vec2(20.)); }`;
-export const DETAILS = 12, GRAIN = 512;
+export const DETAILS = 13, GRAIN = 512;
 export const DETAIL_FS = `${HEAD}in vec2 vU; out vec4 o; uniform int uL; ${DETAIL}
 void main(){ vec2 e=vec2(1./${GRAIN}.,0.); float a=hgt(uL,vU),b=hgt(uL,vU+e),c=hgt(uL,vU+e.yx); vec2 g=vec2(a-b,a-c)*9.; g/=sqrt(1.+dot(g,g)); o=vec4(g*.5+.5,clamp(a*.7,0.,1.),fv(vU*6.+11.,vec2(6.))); }`;
 export const SKIN_VS = (deep: boolean) => `${HEAD}${FRAME}precision highp sampler2D;
@@ -79,10 +80,10 @@ vec3 dg; vec4 dt;
 void detail(float L,float s){ vec3 n=pow(abs(normalize(vNR)),vec3(5.)); n/=n.x+n.y+n.z; vec3 q=vR*s; vec4 a=texture(uDet,vec3(q.zy,L)),b=texture(uDet,vec3(q.xz,L)),c=texture(uDet,vec3(q.xy,L)); vec2 A=a.xy*2.-1.,B=b.xy*2.-1.,C=c.xy*2.-1.; dg=vec3(0.,A.y,A.x)*n.x+vec3(B.x,0.,B.y)*n.y+vec3(C,0.)*n.z; dt=a*n.x+b*n.y+c*n.z; }
 vec3 turn(vec3 g){ return vAx*g.x+vAy*g.y+cross(vAx,vAy)*g.z*uHand; }
 vec3 bend(vec3 N,float k){ return normalize(N+turn(dg)*k); }
-vec3 strand(vec3 T,vec3 V,vec3 L,vec3 C,vec3 alb,vec3 N){ float tl=dot(T,L),d=sqrt(max(0.,1.-tl*tl)); vec3 H=normalize(L+V); float th=dot(T,H),s=sqrt(max(0.,1.-th*th)),front=smoothstep(-.35,.55,dot(N,L)); return C*(alb*d*.55+(vec3(.05)*pow(s,70.)+alb*.75*pow(s,16.))*smoothstep(-1.,0.,tl+.7))*front; }
+vec3 strand(vec3 T,vec3 V,vec3 L,vec3 C,vec3 alb,vec3 N){ float tl=dot(T,L),d=sqrt(max(0.,1.-tl*tl)); vec3 H=normalize(L+V); float th=dot(T,H),s=sqrt(max(0.,1.-th*th)),front=smoothstep(-.35,.55,dot(N,L)); return C*(alb*d*.55+(vec3(.022)*pow(s,90.)+alb*.55*pow(s,18.))*smoothstep(-1.,0.,tl+.7))*front; }
 void main(){
  vec3 N=normalize(vN),V=normalize(uEye-vP),p=vR,sss=vec3(0.),em=vec3(0.),fuzz=vec3(0.); vec3 alb=pow(max(vC.rgb,0.),vec3(2.2)); float ao=clamp(vC.a,0.,1.),rough=.8,metal=0.,spec=.04,wrap=0.,seam=clamp(vX.x,0.,1.),gl=clamp(vX.y,0.,1.)-.5; int m=vM&63; if((vM&64)!=0) alb*=uDye; if(m!=12&&dot(N,V)<0.) N=-N; bool hair=m==12;
- if(m==0){ detail(0.,.21); alb=mix(vec3(dot(alb,vec3(.3,.59,.11))),alb,.86); float b=n3(p*.31),e=n3(p*.9+4.); alb*=mix(.86,1.1,dt.z)*(1.+.12*b+.07*e); alb=mix(alb,alb*vec3(1.06,.82,.76),smoothstep(.05,.6,n3(p*.23+9.))*.4); N=bend(N,.16); sss=vec3(.3,.075,.035); wrap=.17; spec=.034; rough=.5-gl*.5+.14*(dt.w-.5)-.12*uSweat*smoothstep(.2,.6,n3(p*.2+7.)+.3*dt.z); }
+ if(m==0){ alb=mix(vec3(dot(alb,vec3(.3,.59,.11))),alb,.84); float b=n3(p*.31),e=n3(p*.9+4.); detail(12.,.062); vec4 k2=dt; N=bend(N,.24); detail(0.,.21); vec4 k0=dt; N=bend(N,.26); detail(0.,.62); N=bend(N,.16); float pit=k2.z*.5+k0.z*.5; alb*=mix(.62,1.06,pit)*mix(.9,1.06,dt.z)*(1.+.14*b+.09*e)*.8; alb=mix(alb,alb*vec3(1.08,.76,.68),smoothstep(.0,.55,n3(p*.23+9.)+.25*k2.w-.1)*.45); alb=mix(alb,alb*vec3(.62,.5,.44),smoothstep(.5,.72,n3(p*1.7+21.)+.2*b)*.55); sss=vec3(.2,.045,.02); wrap=.09; spec=.036*mix(.35,1.5,pit*pit*1.4); rough=.5-gl*.5+.2*(k0.w-.5)+.1*(1.-pit)-.18*uSweat*smoothstep(.25,.6,n3(p*.2+7.)+.3*k0.z); }
  else if(m==1||m==11||m==13||m==19){ float L=m==1?1.:m==11?8.:m==13?9.:10.,k=m==1?.13:m==11?.12:m==13?.1:.09; detail(L,k); alb*=mix(.7,1.2,dt.z)*(.9+.24*(dt.w-.5)); N=bend(N,m==13?.42:.3); rough=.88-gl*.35; fuzz=alb*(m==19?.5:.9)+.012; wrap=.12; }
  else if(m==2){ detail(2.,.1); float r=smoothstep(.45,.8,dt.w); alb*=mix(.72,1.16,dt.z); N=bend(N,.36); rough=.5-gl*.5+.2*r; spec=.045; }
  else if(m==3){ detail(3.,.055); float r=clamp(smoothstep(.02,.16,vC.r-vC.b)+.35*smoothstep(.55,.75,dt.w),0.,1.); vec4 k=dt; vec3 g=dg; detail(11.,.16); dg=mix(g,dg*1.7,r); N=bend(N,.22+.3*r); metal=1.-r*.9; alb=mix(alb*mix(.8,1.25,k.z),alb*mix(.55,1.3,dt.z),r); rough=mix(.34+.22*(1.-k.z)-gl*.2,.92,r); }
