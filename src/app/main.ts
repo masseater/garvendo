@@ -17,7 +17,7 @@ import { Hud, type View } from "./hud.ts";
 import { ACTION_NAME, ACTIONS, DEFAULT_KEYS, DEFAULT_PAD, Input, keyName, padName, type Action } from "./input.ts";
 import { Match, nameOf, type Setup } from "./match.ts";
 import { dataVersion, load, store, type Replay } from "./store.ts";
-import { LESSONS } from "./teach.ts";
+import { Drill, LESSONS } from "./teach.ts";
 import { DUMMY, exportMoves, KNOBS, GAPS, pose, restoreCast, Training } from "./train.ts";
 import { carve, fit, h, Menu, setup, type Item, type Press } from "./ui.ts";
 import { ADVICE, BIO, COMMAND, LADDER_WORD, MOVE_NOTE, SPECIAL_NOTE } from "./words.ts";
@@ -28,7 +28,7 @@ const FRAMING = [[10, 150, 262, 0.62, -10], [14, 138, 270, 0.6, -34], [6, 110, 2
 const wrap = (v: number, n: number) => ((v % n) + n) % n;
 class App {
   box = document.querySelector<HTMLElement>("#box")!; ui = document.querySelector<HTMLElement>("#ui")!;  scene: Scene; level = 0; slow = { n: 0, sum: 0 }; input = new Input(window); audio = new Audio(); save = load(); hud = new Hud(); size = [1600, 900];
-  kind: Kind = "none"; match: Match | null = null; still: World = createWorld(0, 3); skins: [number, number] = [0, 0]; screen: Screen | null = null; paused = false; extra: HTMLElement[] = []; train: Training | null = null; speed = 1; lesson = 0; pips = 0; lessonT = 0; doneT = 0; ladder = { who: 0, skin: 0, rung: 0, foes: [] as number[], tries: 0 }; pick: Setup & { level: number } = { chars: [0, 3], skins: [0, 0], stage: 0, level: 1 }; banner = ""; ticks = 0; after: (() => void) | null = null; edit: { slot: number; knob: number } | null = null; calls = [carve(h("div", "call slab l"), 5), carve(h("div", "call slab r"), 9)]; probe: { t: number[]; cpu: number[]; end: number; size: [number, number]; lat: number[] } | null = null; veiled = false; lost = false; hold = location.hash === "#hold";
+  kind: Kind = "none"; match: Match | null = null; still: World = createWorld(0, 3); skins: [number, number] = [0, 0]; screen: Screen | null = null; paused = false; extra: HTMLElement[] = []; train: Training | null = null; speed = 1; lesson = 0; drill: Drill | null = null; ladder = { who: 0, skin: 0, rung: 0, foes: [] as number[], tries: 0 }; pick: Setup & { level: number } = { chars: [0, 3], skins: [0, 0], stage: 0, level: 1 }; banner = ""; ticks = 0; after: (() => void) | null = null; edit: { slot: number; knob: number } | null = null; calls = [carve(h("div", "call slab l"), 5), carve(h("div", "call slab r"), 9)]; probe: { t: number[]; cpu: number[]; end: number; size: [number, number]; lat: number[] } | null = null; veiled = false; lost = false; hold = location.hash === "#hold";
   constructor(public gpu: Gpu, bodies: Cast3[], shelf: Shelf) { this.scene = new Scene(gpu, bodies, shelf, 0); }
   start() {
     this.input.keys = this.save.keys; this.input.pads = this.save.pads; this.input.choice = this.save.choice; this.applySettings();
@@ -59,7 +59,7 @@ class App {
   play() {
     const m = this.match!; if (this.kind !== "train" && this.kind !== "measure" && this.speed === 1 && m.w.phase === PHASE.KO && m.w.phaseT < 34 && m.w.stop === 0 && this.ticks % 3) return; let [a, b] = this.screen ? [0, 0] : this.input.read(); const n = this.kind === "replay" ? this.speed : 1;
     for (let i = 0; i < n; i++) {
-      if (this.kind === "train") { const t = this.train!; if (t.frozen && !t.once) return; t.once = false; [a, b] = t.inputs(a); } else if (this.kind === "teach") { b = LESSONS[this.lesson].foe(m.w, this.lessonT); if (this.doneT) a = b = 0; }
+      if (this.kind === "train") { const t = this.train!; if (t.frozen && !t.once) return; t.once = false; [a, b] = t.inputs(a); } else if (this.kind === "teach") { b = this.drill!.foe(m.w); if (this.drill!.done) a = 0; }
       m.tick(a, b); this.scene.events(m.w, m.w.ev); if (n < 4 || i === 0) for (const e of m.w.ev) this.audio.event(e); this.scene.advance(m.w); this.hud.advance(m.w); this.audio.mood(m.w.freeze > 0);
       if (this.kind === "train") { this.train!.after(); this.readout(); } if (this.kind === "teach") this.teachTick();
       if (this.kind !== "teach" && this.kind !== "train" && !this.screen && this.kind !== "measure") { if (m.over || (this.kind === "replay" && m.finished)) { this.finish(); return; } }
@@ -168,14 +168,12 @@ class App {
     this.mount(el, (p) => { if (document.activeElement === area) { if (p.back) area.blur(); return; } if (p.back) { this.scene.shot = null; tr.reset(); this.resume(); return; } menu.press(p); this.scene.shot = this.screen?.el === el ? this.scene.shot : null; });
   }
   teach(i: number) {
-    this.leave(); this.kind = "teach"; this.lesson = i; this.pips = 0; this.lessonT = 0; this.doneT = 0; if (i >= LESSONS.length) { this.save.taught = true; store(this.save); this.kind = "cpu"; this.pick = { chars: [0, 1], skins: [0, 0], stage: 0, level: 0 }; this.fight("cpu", { chars: [0, 1], skins: [0, 0], stage: 0 }, 0); return; }
-    const m = new Match({ chars: [0, 3], skins: [0, 0], stage: 0 }); this.enter(m); m.w.phase = PHASE.FIGHT; m.w.phaseT = 60; this.hud.single = true; LESSONS[i].set(m.w); this.scene.reset(m.w, m.setup.skins); this.taskPanel(); this.after = () => this.teach(i);
+    this.leave(); this.kind = "teach"; this.lesson = i; if (i >= LESSONS.length) { this.save.taught = true; store(this.save); this.kind = "cpu"; this.pick = { chars: [0, 1], skins: [0, 0], stage: 0, level: 0 }; this.fight("cpu", { chars: [0, 1], skins: [0, 0], stage: 0 }, 0); return; }
+    const m = new Match({ chars: [LESSONS[i].who ?? 0, 3], skins: [0, 0], stage: 0 }); this.enter(m); m.w.phase = PHASE.FIGHT; m.w.phaseT = 60; this.hud.single = true; this.drill = new Drill(LESSONS[i], m.w); this.scene.reset(m.w, m.setup.skins); this.taskPanel(); this.after = () => this.teach(i);
   }
-  taskPanel() { document.querySelector("#task")?.remove(); const l = LESSONS[this.lesson], b = this.save.keys[0], key = (a: Action) => keyName(b[a][0]); const pips = h("div", "pips", ...Array.from({ length: l.need }, (_, i) => h("i", i < this.pips ? "on" : ""))); this.add(carve(h("div", "#task.sheet", h("h2", "big", `${this.lesson + 1}/${LESSONS.length} ${l.title}`), h("p", "", l.text), h("div", "do", h("b", "", l.order), pips, h("span", "", `強 ${key("B")}　鎖 ${key("E")}　必殺 ${key("C")}　移動 ${key("L")}${key("D")}${key("R")}`))), 61)); }
+  taskPanel() { document.querySelector("#task")?.remove(); const l = LESSONS[this.lesson], b = this.save.keys[0], key = (a: Action) => keyName(b[a][0]); const pips = h("div", "pips", ...Array.from({ length: l.need }, (_, i) => h("i", i < this.drill!.pips ? "on" : ""))); this.add(carve(h("div", "#task.sheet", h("h2", "big", `${this.lesson + 1}/${LESSONS.length} ${l.title}`), h("p", "", l.text), h("div", "do", h("b", "", l.order), pips, h("span", "", `強 ${key("B")}　鎖 ${key("E")}　必殺 ${key("C")}　移動 ${key("L")}${key("D")}${key("R")}`))), 61)); }
   teachTick() {
-    const m = this.match!, w = m.w, l = LESSONS[this.lesson]; w.timer = 4500; this.lessonT++; for (const p of w.p) if (p.hp < 150) p.hp = 150; if (this.doneT) { if (++this.doneT > 90) this.teach(this.lesson + 1); return; }
-    if (l.hit(w)) { this.pips++; this.lessonT = 90; this.audio.ui("good"); this.taskPanel(); if (this.pips >= l.need) { this.doneT = 1; const t = document.querySelector("#task .do b"); if (t) t.textContent = "できた"; return; } }
-    if (this.lessonT % 240 === 0 && w.p.every((p) => p.st === 0)) l.set(w);
+    const d = this.drill!; if (d.tick(this.match!.w)) { this.audio.ui("good"); this.taskPanel(); const t = document.querySelector("#task .do b"); if (d.done && t) t.textContent = "できた"; } else if (d.done > 90) this.teach(this.lesson + 1);
   }
   watch(r: Replay | undefined) { if (!r) return; this.leave(); this.kind = "replay"; this.enter(Match.from(r)); this.add(carve(h("div", "call sheet", `再生　${r.label}`), 71)).style.cssText += "left:50%;transform:translateX(-50%);top:8.6rem"; this.after = () => this.watch(r); }
   list(title: string, menu: Menu, doc: HTMLElement | null, back: () => void, foot: HTMLElement) { this.mount(h("div", "#list", h("div", "panel sheet", h("div", "body", menu.el, doc)), carve(h("div", "head slab big", title), 4, "r"), foot), (p) => { if (p.back) { this.audio.ui("back"); back(); } else menu.press(p); }); }

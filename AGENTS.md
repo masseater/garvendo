@@ -7,7 +7,7 @@
 - 曲と効果音は `tools/sound` で `public/audio` に書き出す。素材の音源はリポジトリに入れず、出所を `docs/sound-sources.md` に書く。
 - 技の数値は `src/sim/cast.ts` にだけ書く。変えたら `tests` と `tools/combos.ts`、`tools/tournament.ts` を通す。1つの乱数列だけで釣り合いを判断すると、別の乱数列で崩れる。
 - 当たり判定を変えたら `tools/sheets.cjs` で連続画像を作り、絵と判定が合っているかを見る。
-- 人物の姿勢は `src/view/pose.ts`、つなぎ方は `src/view/track.ts`、足の運びは `src/view/gait.ts`、手の形は `src/view/grasp.ts`、勢いと倒れ方は `src/view3/flesh.ts`、布は `src/view3/cloth.ts`、投げで組み合う2人と体を避ける鎖は `src/view3/clinch.ts` が受け持つ。変えたら `tests/motion.test.ts` を通し、`tools/film.cjs` で1フレームずつ並べて見る。
+- 人物の姿勢は `src/view/pose.ts`、つなぎ方は `src/view/track.ts`、足の運びは `src/view/gait.ts`、手の形は `src/view/grasp.ts`、宙と床と起き上がりは `src/view/fall.ts`、投げの運びは `src/view/toss.ts`、鎖での振り回しは `src/view/whirl.ts`、勢いとやられの足運びは `src/view3/flesh.ts`、布は `src/view3/cloth.ts`、投げで組み合う2人と体を避ける鎖は `src/view3/clinch.ts` が受け持つ。変えたら `tests/motion.test.ts` を通し、`tools/film.cjs` で1フレームずつ並べて見る。
 
 ## 確かめる
 

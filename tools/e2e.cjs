@@ -18,7 +18,7 @@ const section = async (name, taught, body) => {
 const confirm = async (t, id, n) => { await t.go(id); await t.see("人を選ぶ", "#pick"); for (let i = 0; i < n; i++) await t.press("Enter"); };
 const all = [
   ["手ほどき", false, async (t) => {
-    await t.see("題字", "#title", "手ほどき"); await t.press("Enter"); const plan = [`n%40<3?"J":""`, `f.st===15||(f.st===5&&f.mv===13&&f.t>12)?(n%4<2?"G":""):n%80<3?"J":""`, `f.st===6?"AJ":"A"`, `f.st===0&&o.st===8?(n%4<2?"J":""):f.st===0?(n%120<3?"G":""):f.st===5&&f.mv===2&&f.contact===2?(n%4<2?"H":""):""`, `g.superReady(a.world,f)?(n%30<3?"T":""):f.st===0&&n%60<3?"AJ":"A"`];
+    await t.see("題字", "#title", "手ほどき"); await t.press("Enter"); const plan = [`n%40<3?"J":""`, `f.st===15||(f.st===5&&f.mv===13&&f.t>12)?(n%4<2?"G":""):n%80<3?"J":""`, `(f.face>0?"A":"D")+(f.st===6?"J":"")`, `f.st===0&&o.st===8?(n%4<2?"J":""):f.st===0&&o.st===0?(n%120<3?"G":""):f.st===5&&f.mv===2&&f.contact===2?(n%4<2?"H":""):""`, `g.superReady(a.world,f)?(n%30<3?"T":""):f.st===0&&n%60<3?"AJ":"A"`];
     for (let i = 0; i < 5; i++) { await t.see(`手ほどき ${i + 1}`, "#task", `${i + 1}/5`); const n = await t.ev(`(a,i,src)=>{const g=window.garvendo,act=new Function("a","g","n","f","o","return "+src);let n=0;while(a.kind==="teach"&&a.lesson===i&&n++<9000){a.input.down.clear();const f=a.world.p[0],o=a.world.p[1];for(const k of act(a,g,n,f,o))a.input.down.add("Key"+k);a.tick();}a.input.down.clear();return n}`, i, plan[i]); if (n >= 9000) throw new Error(`手ほどき ${i + 1} が終わらない`); }
     await t.over([4, null]); await t.go("again"); await t.over([4, null]); await t.go("title"); await t.see("題字へ戻る", "#title");
   }],
