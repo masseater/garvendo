@@ -1,14 +1,14 @@
 import { INK, LAMP_C, PAPER, RUST, type Rgb } from "./palette.ts";
 import { MAT, stroke, type Mesh, type V } from "./geo.ts";
 const N = 34, FLOOR = 5, HEMP: Rgb = [0.86, 0.68, 0.38], DARK: Rgb = [0.6, 0.42, 0.2];
-export type Pin = { at: number; p: V; side?: -1 | 1 };
+export type Pin = { at: number; p: V; z: number; side?: -1 | 1 };
 export class Rope {
-  p: [number, number][] = []; q: [number, number][] = []; ends: [V[], V[]] = [[], []];
+  p: [number, number][] = []; q: [number, number][] = []; held: [number, number][] = []; ends: [V[], V[]] = [[], []];
   reset(a: V, b: V) { this.p = Array.from({ length: N }, (_, i) => { const t = i / (N - 1); return [a[0] + (b[0] - a[0]) * t, Math.max(FLOOR, a[1] + (b[1] - a[1]) * t - Math.sin(t * Math.PI) * 60)]; }); this.q = this.p.map((v) => [v[0], v[1]]); }
   step(a: V, b: V, len: number, pins: Pin[], jolt: number, tight = 0) {
     if (this.p.length !== N || Math.hypot(this.p[0][0] - a[0], this.p[0][1] - a[1]) > 420) { this.reset(a, b); for (let i = 0; i < 60; i++) this.step(a, b, len, pins, 0, tight); }
     const pts: V[] = [a, ...pins.map((x) => x.p), b]; let need = 0; for (let i = 1; i < pts.length; i++) need += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-    const whole = Math.max(len, need * 1.004), seg = whole / (N - 1), fix = new Map<number, V>([[0, a], [N - 1, b]]), hard = new Map<number, -1 | 1>(); let run = 0; pins.forEach((x, k) => { run += Math.hypot(pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1]); const spare = whole - need, i = Math.max(1, Math.min(N - 2, Math.round((run + spare * x.at) / seg))); if (!fix.has(i)) fix.set(i, x.p); if (x.side) hard.set(i, x.side); });
+    const whole = Math.max(len, need * 1.004), seg = whole / (N - 1), fix = new Map<number, V>([[0, a], [N - 1, b]]), hard = new Map<number, -1 | 1>(); let run = 0; this.held = []; pins.forEach((x, k) => { run += Math.hypot(pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1]); const spare = whole - need, i = Math.max(1, Math.min(N - 2, Math.round((run + spare * x.at) / seg))); if (!fix.has(i)) { fix.set(i, x.p); this.held.push([i, x.z]); } if (x.side) hard.set(i, x.side); });
     for (let i = 0; i < N; i++) { const p = this.p[i], q = this.q[i], vx = (p[0] - q[0]) * 0.93, vy = (p[1] - q[1]) * 0.93; q[0] = p[0]; q[1] = p[1]; p[0] += vx; p[1] += vy - 1.5; }
     if (jolt && tight < 0.5) for (let i = 1; i < N - 1; i++) this.p[i][1] += Math.sin(i * 1.9) * jolt;
     for (let n = 0; n < 44; n++) {

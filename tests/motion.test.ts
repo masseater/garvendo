@@ -1,10 +1,12 @@
 import { describe, expect, test } from "vitest";
 import { CAST } from "../src/sim/cast.ts";
+import { createCpu, STYLES } from "../src/sim/cpu.ts";
 import { press } from "../src/sim/route.ts";
 import { IN, PHASE, S, type Slot, type World } from "../src/sim/types.ts";
 import { createWorld, moveOf, step } from "../src/sim/world.ts";
 import { STAGE, U } from "../src/tuning.ts";
 import { limbOf, pointOf } from "../src/view/limb.ts";
+import type { Links } from "../src/view3/chain.ts";
 import type { Cast3 } from "../src/view3/load.ts";
 import type { Gpu } from "../src/view3/gpu.ts";
 import type { Shelf } from "../src/view3/herd.ts";
@@ -33,4 +35,23 @@ describe.each(NAMES)("%s の動き", (_, ch) => {
     const at = pts.findIndex((p) => p[0] === m!.s), run = pts.slice(0, at + 1).map((p, i, q) => (i ? Math.hypot(p[1] - q[i - 1][1], p[2] - q[i - 1][2]) : 0)), whole = run.slice(-6).reduce((x, y) => x + y, 0), [x0, x1, y0, y1] = m!.box, hit = pts[at];
     if (m!.s >= 9) expect(run.at(-1)! / whole).toBeLessThan(0.62); expect(hit[1]).toBeGreaterThan(x0 - 6); expect(hit[1]).toBeLessThan(x1 + 16); expect(hit[2]).toBeGreaterThan(y0 - 14); expect(hit[2]).toBeLessThan(y1 + 14);
   });
+});
+type P3 = [number, number, number];
+const between = (a: P3, b: P3, c: P3, d: P3): number => { let best = Infinity; for (let i = 0; i <= 12; i++) { const p = a.map((v, k) => v + ((b[k] - v) * i) / 12), e = d.map((v, k) => v - c[k]), l = e.reduce((q, v) => q + v * v, 1e-9), t = Math.max(0, Math.min(1, p.reduce((q, v, k) => q + (v - c[k]) * e[k], 0) / l)); best = Math.min(best, Math.hypot(...p.map((v, k) => v - c[k] - e[k] * t))); } return best; };
+const BULK = [1, 1.42, 0.86, 0.86], TRUNK = [["pelvis", "mid", 13], ["mid", "chest", 14], ["chest", "neck", 10.4], ["neck", "head", 9.7]] as const, ARMS = [["shN", "elN"], ["elN", "haN"], ["shF", "elF"], ["elF", "haF"]] as const;
+const THROWS: [string, number, Slot][] = [...NAMES.map(([n, i]): [string, number, Slot] => [`${n}の投げ`, i, "T"]), ["ゴズの解体", 1, "6C"]];
+describe.each(THROWS)("%s", (_, ch, slot) => {
+  test.each(NAMES)("%s を持ち上げて叩きつけるまで、胴と腕が相手の胴に入らず、当たる瞬間に落ちている", (_n, foe) => {
+    const { w, s, go } = open(ch, foe, 84), trunk: number[] = [], arm: number[] = [], low: number[] = [], high: number[] = [];
+    for (let t = 0; t < 70; t++) { go(t < 2 ? press(w, slot, true) : 0); if (w.p[1].st !== S.THROWN) continue; const A = s.actors[0].s!.at, B = s.actors[1].s!.at; let tt = 0, at = 0; for (const [x, y, r] of TRUNK) { for (const [p, q, o] of TRUNK) tt = Math.max(tt, r * BULK[foe] + o * BULK[ch] - between(A[p], A[q], B[x], B[y])); for (const [p, q] of ARMS) at = Math.max(at, r * BULK[foe] - between(A[p], A[q], B[x], B[y])); } trunk.push(tt); arm.push(at); const ys = [B.pelvis[1], B.mid[1], B.chest[1], B.neck[1]]; low.push(Math.min(...ys)); high.push(Math.max(...ys)); }
+    const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length; expect(trunk.length).toBeGreaterThan(20); expect(mean(trunk)).toBeLessThan(3); expect(Math.max(...trunk)).toBeLessThan(17); expect(mean(arm)).toBeLessThan(4); expect(Math.max(...arm)).toBeLessThan(13);
+    expect(Math.max(...high)).toBeGreaterThan(150); expect(low.at(-1)).toBeLessThan(slot === "T" ? 24 : 72);
+  });
+});
+test("鎖が体の中を通らない", () => {
+  let inside = 0, all = 0; for (const [a, b, seed] of [[0, 1, 3], [2, 3, 5]]) {
+    const w = createWorld(a, b), s = new Dry(gpu, bodies, {} as Shelf), cpu = [createCpu(0, seed, STYLES[4]), createCpu(1, seed + 100, STYLES[4])]; let line: P3[] = []; s.links = { reset() {}, coil() {}, run(p: P3[]) { if (p.length > 30) line = p; return 0; } } as unknown as Links; s.reset(w, [0, 0]);
+    for (let t = 0; t < 900; t++) { step(w, cpu[0].next(w), cpu[1].next(w)); s.events(w, w.ev); s.advance(w); if (w.phase !== PHASE.FIGHT) continue; line = []; (s as unknown as { cable(w: World): void }).cable(w); line.slice(4, -4).forEach((p) => { all++; if (s.actors.some((k) => TRUNK.some(([x, y, r]) => r * BULK[k.ch] - between(k.s!.at[x], k.s!.at[y], p, p) > 3))) inside++; }); }
+  }
+  expect(all).toBeGreaterThan(20000); expect(inside / all).toBeLessThan(0.002);
 });
