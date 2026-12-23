@@ -6,6 +6,7 @@ export const TREADS: Tread[] = [
   { stride: 0.44, cross: false, swing: 0.8, lift: 11, bob: 0.8, hips: 9, sway: 3, run: [1, true, 26] },
   { stride: 0.62, cross: true, swing: 0.66, lift: 5, bob: 0.22, hips: 7, sway: 2, run: [0.9, true, 8] },
 ];
+const STRETCH = 0.5;
 export type Sole = { x: number; y: number; pitch: number; mode: 0 | 1 | 2; from: number; to: number; high: number; t: number; T: number; ox: number; oy: number; h: number; down: number };
 const sole = (): Sole => ({ x: 0, y: 0, pitch: 0, mode: 0, from: 0, to: 0, high: 0, t: 0, T: 1, ox: 0, oy: 0, h: 0, down: 9 });
 export type Pace = { v: number; walk: boolean; run: boolean; skid: number; tol: number; quick: number; lift: number };
@@ -26,7 +27,7 @@ export class Feet {
         q.t++; const u = clamp(q.t / q.T), e = soft(u ** 0.9); q.to = want[i] + (p.fix ? 0 : g.v * (q.T - q.t)); q.x = q.from + (q.to - q.from) * e; q.y = q.high * (1 - soft(u)) + q.h * Math.sin(Math.PI * u ** 0.8); q.pitch = u < 0.35 ? q.pitch + (42 - q.pitch) * 0.4 : q.pitch + ((g.walk || g.run ? -16 : 4) - q.pitch) * 0.34; if (u >= 1) { q.mode = 0; q.y = 0; q.down = 0; this.landed = Math.max(this.landed, 1 + Math.min(1, Math.abs(q.to - q.from) / (L * 0.8))); }
       }
     });
-    const busy = s.filter((q) => q.mode === 1), late = (i: number) => { const q = s[i], e = (want[i] - q.x) * (g.walk || g.run ? dir : 1); return g.walk || g.run ? e - reach : Math.abs(e) - g.tol; }, order = [0, 1].filter((i) => s[i].mode === 0 && !plan[i].free && !plan[i].stay && late(i) > 0).sort((a, b) => late(b) - late(a));
+    const busy = s.filter((q) => q.mode === 1), late = (i: number) => { const q = s[i], e = (want[i] - q.x) * (g.walk || g.run ? dir : 1); return g.walk || g.run ? e - reach : Math.abs(e) - g.tol; }, order = [0, 1].filter((i) => s[i].mode === 0 && !plan[i].free && (!plan[i].stay || Math.abs(want[i] - s[i].x) > L * STRETCH) && late(i) > 0).sort((a, b) => late(b) - late(a));
     const go = order[0]; if (go !== undefined && (busy.length === 0 || (busy[0].t / busy[0].T > (g.run ? 0.55 : plan[go].due ? 0.3 : 0.8)))) { const q = s[go], d = Math.abs(want[go] - q.x), natural = g.walk || g.run ? clamp((reach / pace) * T.swing * (g.run ? 1.25 : 1), 5, 15) : clamp(4 + d / (L * 0.09), 5, 9) * g.quick; q.mode = 1; q.from = q.x; q.high = 0; q.t = 0; q.T = Math.max(3, Math.round(plan[go].due > 0 ? plan[go].due : natural)); q.h = Math.max(g.lift, (g.run ? T.run[2] : T.lift) * clamp(d / (L * 0.35), 0.45, 1.25)); }
     for (const q of s) if (q.mode === 0) q.pitch += ((q.down < 2 ? q.pitch * 0.4 : 0) - q.pitch) * 0.5;
   }

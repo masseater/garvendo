@@ -1,10 +1,10 @@
 import { add, lerp, Mesh, mixV, stroke, type V } from "./geo.ts";
 import type { Rgb } from "./palette.ts";
 import type { Joints } from "./rig.ts";
-export type Limb = "haN" | "haF" | "anN" | "anF" | "knN" | "tip" | "butt" | "both";
+export type Limb = "haN" | "haF" | "elF" | "anN" | "anF" | "knN" | "tip" | "butt" | "both";
 export const limbOf = (ch: number, slot: string, j: Joints): Limb => {
   if (ch === 0) return slot === "5A" ? "butt" : "tip"; const foot: Limb = j.anF[0] > j.anN[0] ? "anF" : "anN";
-  if (ch === 2) return slot === "jA" ? "knN" : ["5A", "T"].includes(slot) || (slot === "SP" && Math.max(j.haN[0], j.haF[0]) > j[foot][0]) ? "haN" : foot;
+  if (ch === 2) return slot === "jA" ? "knN" : ["5A", "T", "jB"].includes(slot) ? "haN" : foot;
   if (ch === 1) return slot === "2C" ? foot : slot === "5A" ? "haF" : ["5C", "6B", "6C", "T", "SP", "jB"].includes(slot) ? "both" : "haN";
   return ["6B", "T", "2C"].includes(slot) ? "both" : "haN";
 };
