@@ -348,7 +348,7 @@ const apply = (w: World, c: Contact) => {
   if (last && (m.launch || m.down || m.blow || air || cap || o.hp === 0)) {
     o.st = S.AIRHIT; o.t = 0; o.launched++; o.y = Math.max(o.y, 1);
     const [lx, ly] = m.launch ?? m.blow ?? [m.down ? 1350 : 700, air ? 760 : m.level === "low" ? 520 : 700];
-    o.vx = dir * lx; o.vy = Math.max(260, ly - (o.launched - 1) * 110); o.stun = 99;
+    o.vx = dir * lx; o.vy = Math.max(260, ly - (o.launched - 1) * 70); o.stun = 99;
     if (f.y > 0 && c.via === "body" && m.slot === "jA") { o.vx = idiv(f.vx * 9, 10); o.vy = 640; f.vy = Math.max(f.vy, 480); }
     if (cap) o.launched = RULE.juggleMax;
   } else if (air) { o.st = S.AIRHIT; o.t = 0; o.y = Math.max(o.y, 1); o.vx = dir * 120; o.vy = 420; o.stun = 99; }

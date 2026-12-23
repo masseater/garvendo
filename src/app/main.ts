@@ -50,7 +50,7 @@ class App {
     this.ticks++; this.input.poll(); const p = this.input.menu();
     if (this.screen) { if (this.input.capture === null) this.screen.press(p); this.screen?.tick?.(); this.input.read(); }
     else if (this.match && p.pause && this.kind !== "measure") { this.pause(); this.input.read(); }
-    if (this.match && !this.paused) this.play(); else if (!this.match) {  this.scene.advance(this.still); }
+    if (this.match && !this.paused) this.play(); else if (!this.match) this.scene.advance(this.still); this.audio.follow(this.match && !this.paused && !this.screen ? this.match.w : null);
     if (this.edit && this.train) this.scene.advance(this.match!.w);
   }
   play() {

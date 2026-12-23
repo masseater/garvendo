@@ -1,0 +1,52 @@
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+export const SR = 48000;
+export type Mono = Float32Array;
+export type Stereo = [Mono, Mono];
+const raw = (f: string, ch: number): Mono => { const b = execFileSync("ffmpeg", ["-v", "error", "-i", f, "-ac", String(ch), "-ar", String(SR), "-f", "f32le", "-"], { maxBuffer: 1 << 30, stdio: ["ignore", "pipe", "ignore"] }); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
+const cache = new Map<string, Stereo | null>();
+export const load = (f: string): Stereo | null => { let v = cache.get(f); if (v === undefined) { try { const x = raw(f, 2), n = x.length >> 1, a = new Float32Array(n), b = new Float32Array(n); for (let i = 0; i < n; i++) { a[i] = x[i * 2]; b[i] = x[i * 2 + 1]; } v = [a, b]; } catch { v = null; } cache.set(f, v); } return v; };
+export const mono = (s: Stereo): Mono => s[0].map((v, i) => (v + s[1][i]) * 0.5);
+export const rand = (seed: number) => { let s = seed | 0; return () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+export const db = (d: number) => 10 ** (d / 20);
+export const peak = (x: Mono) => { let m = 0; for (const v of x) m = Math.max(m, Math.abs(v)); return m; };
+type Coef = [number, number, number, number, number];
+const norm = (b0: number, b1: number, b2: number, a0: number, a1: number, a2: number): Coef => [b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0];
+export const hp = (f: number, q = 0.707): Coef => { const w = (2 * Math.PI * f) / SR, c = Math.cos(w), a = Math.sin(w) / (2 * q); return norm((1 + c) / 2, -(1 + c), (1 + c) / 2, 1 + a, -2 * c, 1 - a); };
+export const lp = (f: number, q = 0.707): Coef => { const w = (2 * Math.PI * f) / SR, c = Math.cos(w), a = Math.sin(w) / (2 * q); return norm((1 - c) / 2, 1 - c, (1 - c) / 2, 1 + a, -2 * c, 1 - a); };
+export const bell = (f: number, g: number, q = 1): Coef => { const w = (2 * Math.PI * f) / SR, c = Math.cos(w), a = Math.sin(w) / (2 * q), A = 10 ** (g / 40); return norm(1 + a * A, -2 * c, 1 - a * A, 1 + a / A, -2 * c, 1 - a / A); };
+export const shelf = (f: number, g: number, high: boolean): Coef => { const w = (2 * Math.PI * f) / SR, c = Math.cos(w) * (high ? -1 : 1), A = 10 ** (g / 40), a = (Math.sin(w) / 2) * Math.SQRT2, r = 2 * Math.sqrt(A) * a, s = high ? -1 : 1; return norm(A * (A + 1 - (A - 1) * c + r), 2 * A * (A - 1 - (A + 1) * c) * s, A * (A + 1 - (A - 1) * c - r), A + 1 + (A - 1) * c + r, -2 * (A - 1 + (A + 1) * c) * s, A + 1 + (A - 1) * c - r); };
+export const eq = (x: Mono, ...cs: Coef[]): Mono => { const y = new Float32Array(x); for (const [b0, b1, b2, a1, a2] of cs) { let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let i = 0; i < y.length; i++) { const v = y[i], o = b0 * v + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = v; y2 = y1; y1 = o; y[i] = o; } } return y; };
+export const eq2 = (s: Stereo, ...cs: Coef[]): Stereo => [eq(s[0], ...cs), eq(s[1], ...cs)];
+const TAPS = 63, OS = 4, FIR = Array.from({ length: TAPS }, (_, i) => { const n = i - (TAPS - 1) / 2, fc = 0.45 / OS, s = n === 0 ? 2 * fc : Math.sin(2 * Math.PI * fc * n) / (Math.PI * n); return s * (0.42 - 0.5 * Math.cos((2 * Math.PI * i) / (TAPS - 1)) + 0.08 * Math.cos((4 * Math.PI * i) / (TAPS - 1))); });
+export const shape = (x: Mono, f: (v: number) => number): Mono => {
+  const n = x.length, y = new Float32Array(n), up = new Float32Array(n * OS + TAPS), h = (TAPS - 1) / 2;
+  for (let i = 0; i < n * OS; i++) { const base = i - h; let s = 0; for (let k = Math.max(0, Math.ceil(base / OS)); k * OS <= base + TAPS - 1 && k < n; k++) s += x[k] * FIR[k * OS - base]; up[i] = f(s * OS); }
+  for (let i = 0; i < n; i++) { let s = 0; for (let t = 0; t < TAPS; t++) { const k = i * OS + t - h; if (k >= 0 && k < n * OS) s += up[k] * FIR[t]; } y[i] = s; }
+  return y;
+};
+const fft = (re: Float64Array, im: Float64Array, inv = false) => {
+  const n = re.length; for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
+  for (let len = 2; len <= n; len <<= 1) { const a = ((inv ? 2 : -2) * Math.PI) / len, half = len >> 1, C = new Float64Array(half), S = new Float64Array(half); for (let k = 0; k < half; k++) { C[k] = Math.cos(a * k); S[k] = Math.sin(a * k); } for (let i = 0; i < n; i += len) for (let k = 0; k < half; k++) { const p = i + k, q = p + half, r = re[q] * C[k] - im[q] * S[k], t = re[q] * S[k] + im[q] * C[k]; re[q] = re[p] - r; im[q] = im[p] - t; re[p] += r; im[p] += t; } }
+  if (inv) for (let i = 0; i < n; i++) { re[i] /= n; im[i] /= n; }
+};
+export const conv = (x: Mono, ir: Mono): Mono => {
+  let N = 4096; while (N < ir.length * 2) N <<= 1; const B = N - ir.length + 1, hr = new Float64Array(N), hi = new Float64Array(N), y = new Float32Array(x.length); hr.set(ir); fft(hr, hi);
+  for (let o = 0; o < x.length; o += B) { const r = new Float64Array(N), m = new Float64Array(N); r.set(x.subarray(o, Math.min(x.length, o + B))); fft(r, m); for (let i = 0; i < N; i++) { const a = r[i] * hr[i] - m[i] * hi[i]; m[i] = r[i] * hi[i] + m[i] * hr[i]; r[i] = a; } fft(r, m, true); for (let i = 0; i < N && o + i < y.length; i++) y[o + i] += r[i]; }
+  return y;
+};
+export const spectrum = (x: Mono, at = 0, n = 32768): Float64Array => { const r = new Float64Array(n), m = new Float64Array(n), o = new Float64Array(n >> 1); for (let i = 0; i < n; i++) r[i] = (x[at + i] ?? 0) * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n)); fft(r, m); for (let i = 0; i < n >> 1; i++) o[i] = Math.hypot(r[i], m[i]); return o; };
+export const crush = (s: Stereo, thr: number, ratio: number, att: number, rel: number, make = 0, key?: Stereo): Stereo => { const [a, b] = s, k = key ?? s, A = Math.exp(-1 / (att * SR)), R = Math.exp(-1 / (rel * SR)), o: Stereo = [new Float32Array(a.length), new Float32Array(a.length)], g = db(make); let e = 0; for (let i = 0; i < a.length; i++) { const v = Math.max(Math.abs(k[0][i]), Math.abs(k[1][i])); e = v > e ? A * e + (1 - A) * v : R * e + (1 - R) * v; const d = 20 * Math.log10(e + 1e-9), red = d > thr ? (thr - d) * (1 - 1 / ratio) : 0, q = g * db(red); o[0][i] = a[i] * q; o[1][i] = b[i] * q; } return o; };
+export const limit = (s: Stereo, ceil: number): Stereo => { const n = s[0].length, look = 144, need = new Float32Array(n); for (let i = 0; i < n; i++) { const v = Math.max(Math.abs(s[0][i]), Math.abs(s[1][i])); need[i] = v > ceil ? ceil / v : 1; } const min = new Float32Array(n), q: number[] = []; for (let i = 0, h = 0; i < n + look; i++) { if (i < n) { while (q.length > h && need[q[q.length - 1]] >= need[i]) q.pop(); q.push(i); } const c = i - look; if (c >= 0) { while (q[h] < c - look) h++; min[c] = need[q[h]]; } } const o: Stereo = [new Float32Array(n), new Float32Array(n)]; let g = 1; const rel = Math.exp(-1 / (0.08 * SR)); const sm = new Float32Array(n); let acc = 0; for (let i = 0; i < n; i++) { g = Math.min(min[i], 1 - (1 - g) * rel); sm[i] = g; } const w = 72; for (let i = 0; i < Math.min(w, n); i++) acc += sm[i]; for (let i = 0; i < n; i++) { const v = acc / Math.min(w, n); acc += (sm[Math.min(n - 1, i + w)] ?? 1) - sm[i]; const k = Math.min(v, need[i]); o[0][i] = s[0][i] * k; o[1][i] = s[1][i] * k; } return o; };
+export const buf = (sec: number): Stereo => [new Float32Array(Math.ceil(sec * SR)), new Float32Array(Math.ceil(sec * SR))];
+export const mix = (to: Stereo, x: Stereo | null, at: number, g = 1, pan = 0, rate = 1, len = 99, fade = 0.02, from = 0) => {
+  if (!x) return; const o = Math.round(at * SR), st = from * SR, n = Math.min(Math.floor((x[0].length - st) / rate) - 2, Math.ceil(len * SR)), fd = fade * SR, gl = g * Math.cos(((pan + 1) * Math.PI) / 4) * Math.SQRT2, gr = g * Math.sin(((pan + 1) * Math.PI) / 4) * Math.SQRT2;
+  for (let i = 0; i < n; i++) { const k = o + i; if (k < 0) continue; if (k >= to[0].length) break; const p = st + i * rate, j = Math.floor(p), t = p - j, e = Math.min(1, (n - i) / fd) * (from ? Math.min(1, i / 96) : 1), f = (c: Mono) => { const a = c[j - 1] ?? 0, b = c[j], d = c[j + 1] ?? 0, h = c[j + 2] ?? 0; return b + 0.5 * t * (d - a + t * (2 * a - 5 * b + 4 * d - h + t * (3 * (b - d) + h - a))); }; to[0][k] += f(x[0]) * gl * e; to[1][k] += f(x[1]) * gr * e; }
+};
+export const sum = (...xs: [Stereo, number][]): Stereo => { const n = Math.max(...xs.map(([x]) => x[0].length)), o: Stereo = [new Float32Array(n), new Float32Array(n)]; for (const [x, g] of xs) for (const c of [0, 1] as const) for (let i = 0; i < x[c].length; i++) o[c][i] += x[c][i] * g; return o; };
+export const scale = (s: Stereo, g: number): Stereo => [s[0].map((v) => v * g), s[1].map((v) => v * g)];
+export const room = (sec: number, bright: number, seed: number, pre = 0.012): Stereo => { const n = Math.ceil((sec + pre) * SR), r = rand(seed), o: Stereo = [new Float32Array(n), new Float32Array(n)], p = Math.round(pre * SR); for (const c of [0, 1] as const) { for (let i = p; i < n; i++) { const t = (i - p) / SR; o[c][i] = (r() * 2 - 1) * Math.exp((-6.9 * t) / sec) * Math.min(1, t / 0.004); } for (let k = 0; k < 9; k++) { const j = p + Math.floor(r() * 0.045 * SR); o[c][j] += (r() > 0.5 ? 1 : -1) * (6 - k * 0.5); } let e = 0; const y = eq(o[c], hp(160), lp(bright)); for (const v of y) e += v * v; o[c] = y.map((v) => v / Math.sqrt(e)); } return o; };
+export const verb = (s: Stereo, ir: Stereo): Stereo => [conv(s[0], ir[0]), conv(s[1], ir[1])];
+export const writeWav = (f: string, s: Stereo) => { const n = s[0].length, b = Buffer.alloc(44 + n * 8); b.write("RIFF", 0); b.writeUInt32LE(36 + n * 8, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(3, 20); b.writeUInt16LE(2, 22); b.writeUInt32LE(SR, 24); b.writeUInt32LE(SR * 8, 28); b.writeUInt16LE(8, 32); b.writeUInt16LE(32, 34); b.write("data", 36); b.writeUInt32LE(n * 8, 40); for (let i = 0; i < n; i++) { b.writeFloatLE(s[0][i], 44 + i * 8); b.writeFloatLE(s[1][i], 48 + i * 8); } writeFileSync(f, b); };
+export const loud = (f: string): { lufs: number; tp: number } => { const t = execFileSync("sh", ["-c", `ffmpeg -hide_banner -nostats -i "${f}" -af ebur128=peak=true -f null - 2>&1 | tail -14`]).toString(); return { lufs: Number(/I:\s*(-?[\d.]+|-inf) LUFS/.exec(t)?.[1]), tp: Number(/Peak:\s*(-?[\d.]+|-inf) dBFS/.exec(t)?.[1]) }; };
+export const text = (f: string) => readFileSync(f, "utf8");

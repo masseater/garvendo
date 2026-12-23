@@ -21,10 +21,10 @@ export const observe = (a: number, b: number, slot: Slot, gap: number, foe: (w: 
   if (mine && his) out.adv = his - mine; return out;
 };
 export type Route = { w: World; path: string[]; hits: number; dmg: number; frames: number };
-const moves = SLOTS.filter((s) => !["5E", "6E", "4E"].includes(s));
+const moves = SLOTS.filter((s) => !["5E", "4E", "2E", "jE"].includes(s));
 export const extend = (r: Route, foeHold: (w: World) => number, alive: (w: World) => boolean): Route[] => {
   const out: Route[] = [];
-  for (const slot of moves) for (const lead of slot[0] === "j" ? (r.hits ? ["j", "J"] : ["j"]) : r.hits ? ["", "w", "d", "c", "C", "6E+", "5E+", "4E+"] : ["", "w", "d"]) {
+  for (const slot of moves) for (const lead of slot[0] === "j" ? (r.hits ? ["j", "J"] : ["j"]) : r.hits ? ["", "w", "d", "c", "C", "2E+", "5E+", "4E+"] : ["", "w", "d"]) {
     const w = cloneWorld(r.w); let began = false, ok = true, n = 0, k = 0, tugged = false; const f0 = w.p[0], n0 = f0.combo, run = f0.blockRun; void run;
     for (; k < (lead === "c" || lead === "C" ? 130 : 90) && ok; k++) {
       const p = w.p[0], free = p.st === S.FREE, on = k % 2 === 0; let v = 0; if (lead.endsWith("+") && moveOf(p)?.slot === lead.slice(0, 2)) tugged = true;

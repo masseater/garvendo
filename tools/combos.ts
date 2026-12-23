@@ -11,7 +11,7 @@ const key = (r: Route) => { const [p, q] = r.w.p; return [r.hits, p.mv, p.t, p.s
 const search = (j: Job) => {
   const w = arena(j.a, j.b, 80, j.len); if (j.wall) { w.p[1].x = STAGE.right; w.p[0].x = STAGE.right - 80 * U; } for (const p of w.p) p.hp = 900000;
   let beam: Route[] = [{ w, path: [], hits: 0, dmg: 0, frames: 0 }], best: Route | null = null, longest: Route | null = null, depth = 0, seen = 0;
-  for (; depth < 16 && beam.length; depth++) {
+  for (; depth < 22 && beam.length; depth++) {
     const next = new Map<string, Route>();
     for (const r of beam) for (const e of extend(r, depth === 0 ? () => 0 : away, (x) => depth === 0 || held.has(x.p[1].st))) { if (depth > 0 && e.hits <= r.hits) continue; seen++; const k = key(e), o = next.get(k); if (!o || o.dmg < e.dmg) next.set(k, e); if (!best || e.dmg > best.dmg) best = e; if (!longest || e.hits > longest.hits) longest = e; }
     const all = [...next.values()].sort((x, y) => y.dmg - x.dmg), half = j.width >> 1; beam = [...all.slice(0, half), ...all.slice(half).sort((x, y) => (x.w.p[1].stun - x.w.p[1].t < y.w.p[1].stun - y.w.p[1].t ? 1 : -1)).slice(0, half)];
@@ -20,7 +20,7 @@ const search = (j: Job) => {
 };
 if (!isMainThread) parentPort!.postMessage((workerData as Job[]).map(search));
 else {
-  const width = Number(process.argv[2] ?? 60), jobs: Job[] = []; for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) for (const len of [230, 400, 600]) for (const wall of [false, true]) jobs.push({ a, b, len, wall, width });
+  const width = Number(process.argv[2] ?? 60), jobs: Job[] = []; for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) for (const len of [230, 620, 900]) for (const wall of [false, true]) jobs.push({ a, b, len, wall, width });
   const parts: Job[][] = [[], [], [], []]; jobs.forEach((j, i) => parts[(i + (i >> 2)) % 4].push(j));
   const res = (await Promise.all(parts.map((p) => new Promise<ReturnType<typeof search>[]>((ok, no) => { const w = new Worker(new URL(import.meta.url), { workerData: p }); w.on("message", ok); w.on("error", no); })))).flat().sort((x, y) => y.share - x.share);
   const sum = { conditions: res.length, routes: res.reduce((s, r) => s + r.routes, 0), infinite: res.filter((r) => !r.ended).length, maxHits: Math.max(...res.map((r) => r.maxHits)), maxShare: res[0].share, top: res.slice(0, 8), all: res };

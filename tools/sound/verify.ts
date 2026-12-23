@@ -1,0 +1,12 @@
+import { readFileSync } from "node:fs";
+import * as D from "./dsp.ts";
+const out = process.argv[2], q = (a: number[], p: number) => [...a].sort((x, y) => x - y)[Math.floor((a.length - 1) * p)], rows: Record<string, unknown>[] = [];
+const rise = (x: D.Mono, t: number, g: number) => { const a = Math.max(0, Math.round((t - 0.03) * D.SR)), n = Math.round(0.09 * D.SR), s = x.subarray(a, a + n), top = D.peak(s); return top < g ? NaN : (a + s.findIndex((v) => Math.abs(v) > top * 0.35)) / D.SR - t; };
+const pitch = (x: D.Mono, at: number, n: number) => { let best = 0, c = 0; for (let k = -1.5; k <= 1.5; k += 0.05) { const lag = D.SR / (440 * 2 ** ((n + k - 69) / 12)), l = Math.floor(lag), f = lag - l; let e = 0, a = 0, b = 0; for (let i = at; i < at + 7200; i++) { const y = (x[i + l] ?? 0) * (1 - f) + (x[i + l + 1] ?? 0) * f; e += x[i] * y; a += x[i] ** 2; b += y * y; } const r = e / Math.sqrt(a * b + 1e-20); if (r > best) { best = r; c = k; } } return best > 0.6 ? c : NaN; };
+for (const id of ["title", "pit", "abattoir", "rooftop", "furnace"]) {
+  const p = JSON.parse(readFileSync(`${out}/${id}/plan.json`, "utf8")) as { loop: number; pre: number; hits: { t: number; k: string; v: number }[]; low: { t: number; d: number; n: number }[] }, stem = (k: string) => D.load(`${out}/${id}/${k}.wav`)!;
+  const kick = D.mono(stem("kick")), bass = D.mono(stem("bass")), mix = stem("mix"), m = D.mono(mix), ks = p.hits.filter((h) => h.k === "K" && h.v > 0.6), late = ks.map((h) => rise(kick, h.t + p.pre, 0.02) * 1000).filter(Number.isFinite), mid = q(late, 0.5), jit = late.map((v) => Math.abs(v - mid));
+  const tune = p.low.filter((n) => n.d > 0.3).map((n) => pitch(bass, Math.round((n.t + p.pre + 0.1) * D.SR), n.n)).filter(Number.isFinite), quiet = p.hits.filter((h) => D.peak(m.subarray(Math.round((h.t + p.pre) * D.SR), Math.round((h.t + p.pre + 0.1) * D.SR))) < 0.001).length, off = Math.round(p.loop * D.SR); let dif = 0, ref = 0; for (let i = 0; i < 0.3 * D.SR; i++) { dif += (m[i] - (m[i + off] ?? 0)) ** 2; ref += m[i] ** 2; }
+  const l = D.loud(`${out}/${id}/mix.wav`); rows.push({ id, sec: +p.loop.toFixed(1), lufs: l.lufs, tp: l.tp, clip: mix[0].filter((v) => Math.abs(v) >= 1).length, quiet, kicks: `${late.length}/${ks.length}`, kickLateMs: +mid.toFixed(1), kickSpreadMs: +q(jit, 0.95).toFixed(1), bassCents: Math.round(q(tune, 0.5) * 100), bassWorst: Math.round(Math.max(...tune.map(Math.abs)) * 100), notes: tune.length, seamDb: +(10 * Math.log10(dif / ref)).toFixed(1) });
+}
+console.table(rows);
