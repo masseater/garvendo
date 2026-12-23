@@ -6,6 +6,7 @@ import { U } from "../tuning.ts";
 import { MAT, type Mesh } from "../view/geo.ts";
 import { INK, PAPER, RUST } from "../view/palette.ts";
 import { POSTER } from "../view/pose.ts";
+import { soft } from "../view/track.ts";
 import { letters, measure } from "../view/type.ts";
 import { Gpu } from "../view3/gpu.ts";
 import { stock, type Shelf } from "../view3/herd.ts";
@@ -57,14 +58,20 @@ class App {
     if (this.edit && this.train) this.scene.advance(this.match!.w);
   }
   play() {
-    const m = this.match!; if (this.kind !== "train" && this.kind !== "measure" && this.speed === 1 && m.w.phase === PHASE.KO && m.w.phaseT < 34 && m.w.stop === 0 && this.ticks % 3) return; let [a, b] = this.screen ? [0, 0] : this.input.read(); const n = this.kind === "replay" ? this.speed : 1;
+    const m = this.match!, n = this.fall(m.w) ?? (this.kind === "replay" ? this.speed : 1); let [a, b] = this.screen ? [0, 0] : this.input.read(); if (!n) { this.scene.eon++; this.hud.advance(m.w); return; } const once = this.falling;
     for (let i = 0; i < n; i++) {
       if (this.kind === "train") { const t = this.train!; if (t.frozen && !t.once) return; t.once = false; [a, b] = t.inputs(a); } else if (this.kind === "teach") { b = this.drill!.foe(m.w); if (this.drill!.done) a = 0; }
-      m.tick(a, b); this.scene.events(m.w, m.w.ev); if (n < 4 || i === 0) for (const e of m.w.ev) this.audio.event(e); this.scene.advance(m.w); this.hud.advance(m.w); this.audio.mood(m.w.freeze > 0);
+      m.tick(a, b); this.scene.events(m.w, m.w.ev); if (n < 4 || i === 0) for (const e of m.w.ev) this.audio.event(e); if (!once || i === n - 1) { this.scene.advance(m.w); this.hud.advance(m.w); } this.audio.mood(m.w.freeze > 0);
       if (this.kind === "train") { this.train!.after(); this.readout(); } if (this.kind === "teach") this.teachTick();
       if (this.kind !== "teach" && this.kind !== "train" && !this.screen && this.kind !== "measure") { if (m.over || (this.kind === "replay" && m.finished)) { this.finish(); return; } }
     }
     m.callouts.forEach((c, i) => { const e = this.calls[i], on = c.t > 0 && !this.screen && this.kind !== "teach"; e.style.visibility = on ? "visible" : "hidden"; if (on && e.textContent !== c.text) e.textContent = c.text; });
+  }
+  private falling = false; private drift = 1; private fallen = 0;
+  private fall(w: World): number | null {
+    const ko = w.phase === PHASE.KO && this.speed === 1 && this.kind !== "train" && this.kind !== "measure"; if (!ko) this.fallen = 0; this.falling = ko && w.stop === 0; if (!this.falling) { this.drift = 1; this.scene.blend = 1; return null; }
+    const rate = w.p.some((f) => f.hp <= 0) ? 0.22 + 0.78 * soft((this.fallen - 8) / 16) : 1; this.drift += rate; if (this.drift < 1) { this.scene.blend = this.drift; return 0; }
+    this.drift = Math.min(1, this.drift - 1 + (rate === 1 ? 0.08 : 0)); this.fallen++; this.scene.snap(); this.scene.blend = this.drift; return w.phaseT < 60 ? 3 - (w.phaseT % 3) : 1;
   }
   draw() { if (this.veiled) return; const [W, H] = this.target(); this.scene.render(this.world, W, H); }
   mount(el: HTMLElement, press: Screen["press"], tick?: Screen["tick"]) { this.unmount(); this.ui.append(el); this.screen = { el, press, tick }; this.input.settle(); }
