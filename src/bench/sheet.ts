@@ -16,7 +16,7 @@ const label = (x: CanvasRenderingContext2D, t: string, px: number, py: number) =
 g.sheet = (ch: number, slots: Slot[], cw: number, chh: number, foe: number) => {
   const c2 = document.createElement("canvas"), src = document.querySelector("canvas")!; c2.width = cw * 5; c2.height = chh * slots.length; const x = c2.getContext("2d")!;
   slots.forEach((q, r) => { const m = CAST[ch].moves[slotIndex[q]], ts = [Math.max(1, Math.floor(m.s * 0.55)), m.s - 1, m.s + 1, m.s + m.a + Math.floor(m.r * 0.3), m.s + m.a + Math.floor(m.r * 0.72)];
-    ts.forEach((t, k) => { (g.setup as (...a: unknown[]) => void)(ch, foe, ch, 420, 620, [0, 0]); if (q === "SP") w.hot = 60; (g.start as (s: Slot) => void)(q); for (let i = 0; i < t; i++) { w.freeze = 0; (g.run as (n: number) => void)(1); } const f = w.p[0]; (g.shot as (...a: unknown[]) => void)(cw * 2, chh * 2, { x: f.x / U + 80, y: 92 + f.y / U * 0.8, w: 470 }); x.drawImage(src, k * cw, r * chh, cw, chh); label(x, k === 0 ? `${m.name}  ${t}` : String(t), k * cw + 6, r * chh + 6); }); });
+    ts.forEach((t, k) => { (g.setup as (...a: unknown[]) => void)(ch, foe, ch, q === "4T" ? 130 : 420, 620, [0, 0]); if (q === "SP") w.hot = 60; (g.start as (s: Slot) => void)(q); for (let i = 0; i < t; i++) { w.freeze = 0; (g.run as (n: number) => void)(1); } const f = w.p[0]; (g.shot as (...a: unknown[]) => void)(cw * 2, chh * 2, { x: f.x / U + 80, y: 92 + f.y / U * 0.8, w: 470 }); x.drawImage(src, k * cw, r * chh, cw, chh); label(x, k === 0 ? `${m.name}  ${t}` : String(t), k * cw + 6, r * chh + 6); }); });
   return c2.toDataURL("image/png");
 };
 g.states = (ch: number, cw: number, chh: number) => {

@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { CAST, SLOTS } from "../src/sim/cast.ts";
 import { IN, S, type Slot, type World } from "../src/sim/types.ts";
 import { step } from "../src/sim/world.ts";
-import { U } from "../src/tuning.ts";
+import { RULE, U } from "../src/tuning.ts";
 import { arena, press } from "./lab.ts";
 const pull = (a: number, b: number, gap: number, y: number, dash = false) => {
   const w = arena(a, b, gap), notes: string[] = []; w.rope = 370 * U; w.pin = 9999; const q = w.p[1]; if (y) { q.st = S.AIR; q.y = y * U; q.vy = 400; } if (dash) { q.st = S.BACKDASH; q.t = -40; } let far = 0;
@@ -15,10 +15,10 @@ for (const [a, me] of CAST.entries()) for (const [b, foe] of CAST.entries()) {
   it(`${me.name} が離れて踏み込んだ ${foe.name} を引くと、手元まで引きずる`, () => { const r = pull(a, b, 340, 0, true); expect(r.notes[0]).toBe("tug:haul"); expect(r.far).toBe(0); expect((r.w.p[1].x - r.w.p[0].x) / U).toBeLessThan(260); });
   it(`${me.name} が立っている ${foe.name} を引いても、${foe.name} は${me.heavy ? "引きずられるだけ" : "動かない"}`, () => { const r = pull(a, b, 340, 0); expect(r.notes[0]).toBe(me.heavy ? "tug:drag" : "tug:self"); });
 }
-for (const [a, me] of CAST.entries()) it(`${me.name} が飛んでいる相手を続けて引けるのは2回まで`, () => {
+for (const [a, me] of CAST.entries()) it(`${me.name} が飛んでいる相手を続けて引けるのは決めた回数まで`, () => {
   const w = arena(a, 2, 150), q = w.p[1]; q.st = S.AIR; q.y = 60 * U; q.vy = 400; let hauls = 0;
   for (let k = 0; k < 400; k++) { if (q.st === S.AIRHIT && q.y < 60 * U) { q.y = 200 * U; q.vy = 0; } step(w, press(w, "5E", w.p[0].st === S.FREE && k % 3 === 0), 0); hauls += w.ev.filter((e) => e.k === "tug" && e.note === "haul").length; }
-  expect(hauls).toBe(2);
+  expect(hauls).toBe(RULE.tugs);
 });
 const hold = (slot: Slot, a: number, gap: number, foe = 0, prep?: (w: World) => void) => { const w = arena(a, 3, gap), notes: string[] = []; w.rope = 620 * U; w.pin = 9999; prep?.(w); for (let k = 0; k < 160; k++) { step(w, press(w, slot, k === 0), foe); for (const e of w.ev) notes.push(e.k + ":" + e.note + ":" + e.via); } return { w, notes }; };
 for (const [a, me] of CAST.entries()) {
