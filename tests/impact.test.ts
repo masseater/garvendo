@@ -3,7 +3,7 @@ import { B } from "../src/sculpt/rest.ts";
 import { CAST } from "../src/sim/cast.ts";
 import { press } from "../src/sim/route.ts";
 import { IN, PHASE, S, type Slot } from "../src/sim/types.ts";
-import { hurtBoxes, moveOf } from "../src/sim/world.ts";
+import { castOf, hurtBoxes, moveOf } from "../src/sim/world.ts";
 import { U } from "../src/tuning.ts";
 import { limbOf } from "../src/view/limb.ts";
 import { FRAMES } from "../src/view/rig.ts";
@@ -38,6 +38,16 @@ test("超必殺技の終わり際の1発だけで体力が尽きても、立っ�
   const p = open(0, 3, 400); let hit = -1, out = -1; p.w.hot = 60; p.w.p[1].hp = 1; run(p, "SP", 200, (t) => { const f = p.w.p[0], m = moveOf(f); if (m && f.t < m.s + m.a - 2) p.w.p[1].inv = 2; if (hit < 0 && p.w.p[1].hp <= 0) hit = t; if (p.w.phase === PHASE.KO) out = t; return out >= 0; });
   expect(hit).toBeGreaterThan(0); expect(p.w.p[0].struck).toBeLessThan(3); expect(out - hit).toBeLessThan(16);
 });
+test.each(NAMES)("鎖がいっぱいに張ると、%s は手首だけでなく胴、腰、足まで動く", (_n, foe) => {
+  const p = open((foe + 1) % 4, foe, 520), at = () => { const f = p.w.p[1], k = p.s.actors[1].s!.at; return [(k.chest[0] - f.x / U) * f.face, k.pelvis[1], (k.anF[0] - f.x / U) * f.face]; }, rest = at(), rows: number[][] = []; p.w.rope = 560 * U; run(p, "5E", 40, () => { if (p.s.actors[1].tug || rows.length) rows.push(at()); });
+  const [chest, hips, foot] = [0, 1, 2].map((c) => rows.map((r) => r[c] - rest[c])); expect(Math.max(...chest) - Math.min(...chest)).toBeGreaterThan(40); expect(Math.min(...hips)).toBeLessThan(-12); expect(Math.max(...foot.map(Math.abs))).toBeGreaterThan(15);
+});
+test.each(NAMES)("モズの超必殺技の最後の1発は、%s の胸を貫く", (_n, foe) => {
+  for (const gap of [110, 190]) { const p = open(0, foe, gap); let out = NaN, deep = NaN; p.w.hot = 60; run(p, "SP", 120, () => { const f = p.w.p[0], k = p.s.actors[0].s!.at, c = p.s.actors[1].s!.at.chest; if (f.struck < 3 || !p.w.stop) return; out = (k.tip[0] - c[0]) * f.face; deep = Math.abs(k.tip[2] - c[2]); return p.s.finale!.t > 4; }); expect(out).toBeGreaterThan(8); expect(deep).toBeLessThan(26); }
+});
+test("イタチは手と肩を床に突いてから跳ね起きる", () => {
+  const p = open(1, 2, 110); let set = 0, up = 0; run(p, "2B", 140, () => { const f = p.w.p[1], k = p.s.actors[1].s!.at; if (f.st !== S.RISE) return; if (k.pelvis[1] > 45 && Math.max(k.haN[1], k.haF[1]) < 14) set++; if (Math.min(k.toeN[1], k.toeF[1], k.haN[1], k.haF[1]) > 18) up++; }); expect(set).toBeGreaterThan(2); expect(up).toBeGreaterThan(0); expect(up).toBeLessThan(5);
+});
 test("滑り払いの蹴り足が、当たる間は伸びている", () => {
   const p = open(2, 0, 300); let seen = 0; run(p, "2B", 40, () => { const f = p.w.p[0], m = moveOf(f); if (!m || f.st !== S.ATK || f.t < m.s || f.t >= m.s + m.a) return; const k = p.s.actors[0].s!.at; seen++; expect(180 - turn(less(k.knN, k.hipN), less(k.anN, k.knN))).toBeGreaterThan(165); }); expect(seen).toBeGreaterThan(3);
 });
@@ -52,18 +62,18 @@ test.each([["モズ", 0], ["ゴズ", 1]] as const)("%s は、跳ぶ向きで体�
   expect(up - back).toBeGreaterThan(6); expect(front - up).toBeGreaterThan(6);
 });
 test("試合を通して、当たった瞬間に手足が届き、体が跳ばず、宙で急に回らず、倒れた体が床に沈まず揺れない", () => {
-  const reach: number[] = [], leap: number[] = [], slip: number[] = [], sway: number[] = [], spin: number[] = [], sunk = new Map<number, number[]>(); let stood = 0;
+  const reach: number[] = [], leap: number[] = [], slip: number[] = [], sway: number[] = [], spin: number[] = [], fold: number[] = [], lead: number[] = [], sunk = new Map<number, number[]>(); let stood = 0;
   for (const [a, b, seed] of [[0, 1, 3], [2, 3, 5]]) {
-    const { w, s, next } = duel(a, b, seed, solid); let round = w.round, was: { chest: P3; pelvis: P3; st: number; lean: number }[] = [], stop = 0;
+    const { w, s, next } = duel(a, b, seed, solid); let round = w.round, was: { chest: P3; pelvis: P3; st: number; lean: number; trunk: number[] }[] = [], stop = 0;
     for (let t = 0; t < 3600; t++) {
       next(); if (w.round !== round) { round = w.round; was = []; s.actors.forEach((k, i) => { stood++; expect(k.s!.at.head[1]).toBeGreaterThan([170, 165, 120, 170][k.ch]); expect(Math.abs(k.s!.at.pelvis[0] - w.p[i].x / U)).toBeLessThan(30); }); }
-      for (const e of w.ev) if (e.k === "hit" && e.via === "body") { const f = w.p[e.who], o = w.p[1 - e.who], m = moveOf(f); if (!m || o.st === S.THROWN || m.rope || m.level === "throw" || (f.ch === 3 && m.slot === "4C") || f.grab) continue; const A = s.actors[e.who], q = touch(A.s!.at, A.aim?.limb ?? limbOf(f.ch, m.slot, A.j!), s.actors[1 - e.who].s!.at, o.ch); reach.push(Math.hypot(q.to[0] - q.from[0], q.to[1] - q.from[1])); }
-      const now = s.actors.map((k, i) => ({ chest: k.s!.at.chest.slice() as P3, pelvis: k.s!.at.pelvis.slice() as P3, st: w.p[i].st, lean: Math.atan2(k.s!.at.neck[0] - k.s!.at.pelvis[0], k.s!.at.neck[1] - k.s!.at.pelvis[1]) })), first = w.stop > 0 && stop === 0, live = w.phase === PHASE.FIGHT || w.phase === PHASE.KO;
-      if (was.length && live) now.forEach((q, i) => { const p = was[i], d = Math.hypot(...less(q.chest, p.chest)); if (first && q.st !== S.THROWN && p.st !== S.THROWN) leap.push(d); if (!first && !w.stop && q.st !== S.THROWN && p.st !== S.THROWN && q.st !== S.ATK) slip.push(Math.hypot(...less(q.pelvis, p.pelvis))); if (q.st === S.AIRHIT && p.st === S.AIRHIT) spin.push(Math.abs((Math.atan2(Math.sin(q.lean - p.lean), Math.cos(q.lean - p.lean)) * 180) / Math.PI)); if (q.st === S.DOWN && p.st === S.DOWN && w.p[i].t > 16) sway.push(Math.abs(q.chest[1] - p.chest[1])); });
+      for (const e of w.ev) if (e.k === "hit" && e.via === "body") { const f = w.p[e.who], o = w.p[1 - e.who], m = moveOf(f); if (!m || o.st === S.THROWN || m.rope || m.level === "throw" || (f.ch === 3 && m.slot === "4C") || f.grab || Math.abs(o.x - f.x) / U > m.box[1] + castOf(o).width / 2 + 6) continue; const A = s.actors[e.who], q = touch(A.s!.at, A.aim?.limb ?? limbOf(f.ch, m.slot, A.j!), s.actors[1 - e.who].s!.at, o.ch); reach.push(Math.hypot(q.to[0] - q.from[0], q.to[1] - q.from[1])); }
+      const now = s.actors.map((k, i) => ({ chest: k.s!.at.chest.slice() as P3, pelvis: k.s!.at.pelvis.slice() as P3, st: w.p[i].st, lean: Math.atan2(k.s!.at.neck[0] - k.s!.at.pelvis[0], k.s!.at.neck[1] - k.s!.at.pelvis[1]), trunk: less(k.s!.at.neck, k.s!.at.pelvis) })), first = w.stop > 0 && stop === 0, live = w.phase === PHASE.FIGHT || w.phase === PHASE.KO;
+      if (was.length && live) now.forEach((q, i) => { const p = was[i], d = Math.hypot(...less(q.chest, p.chest)); if (first && q.st !== S.THROWN && p.st !== S.THROWN) leap.push(d); if (!first && !w.stop && q.st !== S.THROWN && p.st !== S.THROWN && q.st !== S.ATK) slip.push(Math.hypot(...less(q.pelvis, p.pelvis))); if (q.st === S.AIRHIT && w.p[i].drag > 0 && w.p[i].t > 5 && !w.stop && Math.abs(w.p[i].vx || w.p[i].dragV) > 300) { const k = s.actors[i].s!.at; lead.push((k.haN[0] - (k.anN[0] + k.anF[0]) / 2) * Math.sign(w.p[i].vx || w.p[i].dragV)); } if (first && q.st === S.AIRHIT && p.st === S.AIRHIT && w.p[i].t === 0) fold.push(turn(q.trunk, p.trunk)); if (q.st === S.AIRHIT && p.st === S.AIRHIT) spin.push(Math.abs((Math.atan2(Math.sin(q.lean - p.lean), Math.cos(q.lean - p.lean)) * 180) / Math.PI)); if (q.st === S.DOWN && p.st === S.DOWN && w.p[i].t > 16) sway.push(Math.abs(q.chest[1] - p.chest[1])); });
       s.actors.forEach((k, i) => { const st = w.p[i].st; if (live) sunk.set(st, [...(sunk.get(st) ?? []), Math.min(...lows(solid[k.ch].feel!, k.s!.palette))]); }); was = now; stop = w.stop;
     }
   }
-  expect(reach.length).toBeGreaterThan(40); expect(mean(reach)).toBeLessThan(2); expect(Math.max(...reach)).toBeLessThan(24); expect(Math.max(...leap)).toBeLessThan(68); expect(Math.max(...slip)).toBeLessThan(48); expect(Math.max(...sway)).toBeLessThan(5); expect(spin.length).toBeGreaterThan(300); expect(Math.max(...spin)).toBeLessThan(36); expect(stood).toBeGreaterThan(3);
+  expect(reach.length).toBeGreaterThan(40); expect(mean(reach)).toBeLessThan(2); expect(Math.max(...reach)).toBeLessThan(24); expect(Math.max(...leap)).toBeLessThan(68); expect(Math.max(...slip)).toBeLessThan(48); expect(Math.max(...sway)).toBeLessThan(5); expect(spin.length).toBeGreaterThan(300); expect(Math.max(...spin)).toBeLessThan(36); expect(stood).toBeGreaterThan(3); expect(fold.length).toBeGreaterThan(20); expect(mean(fold)).toBeGreaterThan(12); expect(lead.length).toBeGreaterThan(100); expect(Math.min(...lead)).toBeGreaterThan(10);
   for (const [st, v] of sunk) expect([st, Math.min(...v)][1]).toBeGreaterThan(st === S.AIRHIT ? -12 : st === S.RISE ? -6 : -4);
 }, 60000);
 test("鎖と投げた銛は、使い手のやられ判定を伸ばさない", () => {

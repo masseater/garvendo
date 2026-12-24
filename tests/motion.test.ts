@@ -39,10 +39,10 @@ describe.each(NAMES)("%s の動き", (_, ch) => {
 const THROWS: [string, number, Slot][] = [...NAMES.map(([n, i]): [string, number, Slot] => [`${n}の投げ`, i, "T"]), ["ゴズの解体", 1, "6C"]];
 describe.each(THROWS)("%s", (_, ch, slot) => {
   test.each(NAMES)("%s を持ち上げて叩きつけるまで、胴と腕が相手の胴に入らず、当たる瞬間に落ちている", (_n, foe) => {
-    const { w, s, go } = open(ch, foe, 84), trunk: number[] = [], arm: number[] = [], low: number[] = [], high: number[] = [];
-    for (let t = 0; t < 70; t++) { go(t < 2 ? press(w, slot, true) : 0); const struck = w.p[1].st === S.AIRHIT && w.stop > 0; if (w.p[1].st !== S.THROWN && !struck) continue; const A = s.actors[0].s!.at, B = s.actors[1].s!.at; let tt = 0, at = 0; for (const [x, y, r] of TRUNK) { for (const [p, q, o] of TRUNK) tt = Math.max(tt, r * BULK[foe] + o * BULK[ch] - between(A[p], A[q], B[x], B[y])); for (const [p, q] of ARMS) at = Math.max(at, r * BULK[foe] - between(A[p], A[q], B[x], B[y])); } trunk.push(tt); arm.push(at); const ys = [B.pelvis[1], B.mid[1], B.chest[1], B.neck[1]]; low.push(Math.min(...ys)); high.push(Math.max(...ys)); }
+    const { w, s, go } = open(ch, foe, 84), trunk: number[] = [], arm: number[] = [], low: number[] = [], high: number[] = [], spun: number[] = []; let was: number | null = null;
+    for (let t = 0; t < 70; t++) { go(t < 2 ? press(w, slot, true) : 0); const struck = w.p[1].st === S.AIRHIT && w.stop > 0; if (w.p[1].st !== S.THROWN && !struck) continue; const A = s.actors[0].s!.at, B = s.actors[1].s!.at; let tt = 0, at = 0; for (const [x, y, r] of TRUNK) { for (const [p, q, o] of TRUNK) tt = Math.max(tt, r * BULK[foe] + o * BULK[ch] - between(A[p], A[q], B[x], B[y])); for (const [p, q] of ARMS) at = Math.max(at, r * BULK[foe] - between(A[p], A[q], B[x], B[y])); } trunk.push(tt); arm.push(at); const ys = [B.pelvis[1], B.mid[1], B.chest[1], B.neck[1]]; low.push(Math.min(...ys)); high.push(Math.max(...ys)); if (w.stop) was = null; else { const lean = Math.atan2(B.neck[0] - B.pelvis[0], B.neck[1] - B.pelvis[1]); if (was !== null) spun.push((Math.abs(Math.atan2(Math.sin(lean - was), Math.cos(lean - was))) * 180) / Math.PI); was = lean; } }
     const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length; expect(trunk.length).toBeGreaterThan(20); expect(mean(trunk)).toBeLessThan(3); expect(Math.max(...trunk)).toBeLessThan(17); expect(mean(arm)).toBeLessThan(4); expect(Math.max(...arm)).toBeLessThan(14);
-    expect(Math.max(...high)).toBeGreaterThan(150); expect(low.at(-1)).toBeLessThan(slot === "T" ? 24 : 72);
+    expect(Math.max(...spun)).toBeLessThan(28); expect(Math.max(...high)).toBeGreaterThan(150); expect(low.at(-1)).toBeLessThan(slot === "T" ? 24 : 72);
   });
 });
 test("試合を通して、首が折れず、画面が止まるあいだに足が滑らず、型の表が書き換わらない", () => {
