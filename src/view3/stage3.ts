@@ -17,7 +17,7 @@ const fence = (g: Geo, x0: number, x1: number, h: number, z: number) => { pane(g
 const wall = (g: Geo, side: 0 | 1, make: (g: Geo, x: number, out: number) => void) => make(g, IN[side], side ? 1 : -1);
 const SPLASH = 13;
 const splash = (s: Spray, x: number, z: number, age: number, i: number) => {
-  const q = age / SPLASH, r = 5 + rnd(i * 11) * 5, dim = (1 - q) ** 1.5; if (q >= 1) return; s.quad([x - r, 0.8, z + r], [x + r, 0.8, z + r], [x + r, 0.8, z - r], [x - r, 0.8, z - r], 3 + q * 0.98, [0.34 * dim, 0.355 * dim, 0.38 * dim], 0);
+  const q = age / SPLASH, r = 5 + rnd(i * 11) * 5, dim = (1 - q) ** 1.5 * Math.min(1, 0.3 + q * 3.5); if (q >= 1) return; s.quad([x - r, 0.8, z + r], [x + r, 0.8, z + r], [x + r, 0.8, z - r], [x - r, 0.8, z - r], 3 + q * 0.98, [0.34 * dim, 0.355 * dim, 0.38 * dim], 0);
   for (let k = 0; k < 4; k++) { const vx = (rnd(i * 3 + k * 7) - 0.5) * 2.2, up = 0.5 + rnd(i * 13 + k * 5) ** 2 * 2.3, y = up * age - 0.13 * age * age, vy = up - 0.26 * age, a = 0.4 * dim, w = 0.3; if (y > 0 && rnd(i * 17 + k * 3) > 0.35) s.quad([x + vx * age - w, y - w, z], [x + vx * age + w, y - w, z], [x + vx * (age + 1) + w, y + vy + w, z], [x + vx * (age + 1) - w, y + vy + w, z], 2, [a, a, a * 1.06], 0); }
 };
 const beam = (s: Spray, x: number, y: number, z: number, w: number, c: C3) => s.quad([x - w, 0, z], [x + w, 0, z], [x + w * 0.16, y, z], [x - w * 0.16, y, z], 5.31 + rnd(x) * 0.3, c, 0);

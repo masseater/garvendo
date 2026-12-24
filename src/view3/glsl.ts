@@ -112,7 +112,7 @@ export const SPRAY_FS = `${HEAD}${FRAME}in vec3 vU; in vec4 vC; layout(location=
  if(k==0) a=pow(max(1.-r,0.),2.2);
  else if(k==1){ float n=texture(uNoise,vec3(p*.09+seed*7.,seed*5.+uTime*.03)).r*.65+texture(uNoise,vec3(p*.2+seed*3.,seed*9.)).r*.35; a=smoothstep(1.,.2,r+(.5-n)*1.5)*smoothstep(.22,.75,n); }
  else if(k==2){ a=smoothstep(1.,.0,abs(p.y))*smoothstep(1.,.3,abs(p.x)); }
- else if(k==3){ float d=(r-.16-seed*.7)/(.17-seed*.08); a=exp(-d*d); }
+ else if(k==3){ float d=(r-.14-seed*.74)/(.1-seed*.035),e=(r-.05-seed*.4)/.07; a=exp(-d*d)+exp(-e*e)*.45*seed; }
  else if(k==4){ float g=atan(p.y,p.x),q=texture(uNoise,vec3(cos(g)*.35+seed*3.,sin(g)*.35,seed*8.)).r; q=clamp(.5+(q-.5)*1.7,.2,.92); a=(1.-smoothstep(q*.3,q*1.25-.12,r))*smoothstep(0.,.12,r)+pow(max(1.-r*2.6,0.),2.)*1.5; }
  else if(k==5){ a=pow(max(1.-abs(p.x),0.),1.5)*smoothstep(1.,.0,p.y)*smoothstep(-1.,-.8,p.y)*(.6+.5*texture(uNoise,vec3(p.x*.1+uTime*.004,p.y*.2-uTime*.006,seed)).r); }
  else if(k==7){ float q=max(0.,1.-p.x),n=texture(uNoise,vec3(p.y*.5+seed*9.,p.x*.05+seed,seed*3.)).r; a=smoothstep(0.,.6,p.y)*smoothstep(1.,.94,p.y)*q*q*(.04+.72*smoothstep(.4,.72,n))+smoothstep(.8,.94,p.y)*smoothstep(1.,.95,p.y)*q*sqrt(q)*1.4; }
