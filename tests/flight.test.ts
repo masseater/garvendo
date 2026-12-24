@@ -29,8 +29,8 @@ test.each(NAMES)("壁ぎわの %s が近くから引くと、前へ出て、相�
 test.each(NAMES)("%s の跳びの弱は、続けるごとに形が変わる", (_, ch) => {
   pairs([1, 2, 3].map((n) => { const p = open(ch, (ch + 1) % 4, 420), f = p.w.p[0]; Object.assign(f, { st: S.AIR, y: 160 * U, vy: 200, t: 0, mv: slotIndex.jA, airUsed: n, struck: 0, contact: 0 }); let out: number[] = []; for (let t = 0; t < 30; t++) { p.go(); const m = moveOf(f); if (m?.slot === "jA" && f.t === m.s + 1) out = form(p, 0); } return out; }), (a, b) => { expect(a).toHaveLength(14); expect(far(a, b)).toBeGreaterThan(55); });
 });
-test("宙で続けて打たれると、二つ折りと反り返りが入れ替わる", () => {
-  for (const [, ch] of NAMES) for (const z of ["head", "gut", "leg"] as const) { let last: Midair | null = null; const bends: number[] = []; for (let i = 0; i < 5; i++) { last = after(last, z, 0, 1); bends.push(buckled(ch, z, last, 1, 0)[X.bend]); } bends.slice(1).forEach((v, i) => expect(v * bends[i]).toBeLessThan(0)); }
+test("宙で続けて打たれても、最初に折れた向きと回る向きが落ちるまで続く", () => {
+  for (const [, ch] of NAMES) for (const z of ["head", "gut", "leg"] as const) { let last: Midair | null = null; const bends: number[] = [], turns: number[] = []; for (let i = 0; i < 5; i++) { last = after(last, z, 0, 1); const [from, to] = [0, 12].map((t) => buckled(ch, z, last!, 1, t)); bends.push(from[X.bend]); turns.push(to[X.lean] - from[X.lean]); } for (const q of [bends, turns]) q.slice(1).forEach((v, i) => expect(v * q[i]).toBeGreaterThan(0)); }
 });
 describe.each(PAIRS)("%s の弱を続けて受けた %s は", (_, __, a, b) => {
   test("次の1発まで、構えに戻らない", () => {
@@ -49,7 +49,7 @@ test("立っている側の足は、倒れた体に重ならない", () => {
   let seen = 0; for (const [a, b, seed] of [[0, 1, 3], [1, 2, 7]]) { const { w, s, next } = duel(a, b, seed, solid); for (let t = 0; t < 2400; t++) { next(); for (const i of [0, 1]) { const f = w.p[i], o = w.p[1 - i]; if (o.st !== S.DOWN || o.t < 8 || f.y > 0 || f.st !== S.FREE) continue; seen++; const A = s.actors[i].s!.at, V = s.actors[1 - i].s!.at; for (const foot of [A.anN, A.anF]) for (const part of [V.pelvis, V.mid, V.chest]) expect(far(foot, part)).toBeGreaterThan(18); } } } expect(seen).toBeGreaterThan(200);
 }, 60000);
 test.each(NAMES.filter(([, ch]) => ch !== 2))("上から胴を叩かれた %s は、前へ折れて、うつ伏せで落ちる", (_, foe) => {
-  const p = open(3, foe, 300, solid), [f, o] = p.w.p, v = p.s.actors[1], m = CAST[3].moves[slotIndex.jA]!; f.x = o.x - 60 * U; Object.assign(f, { st: S.AIR, y: 210 * U, vy: 0, t: m.s - 4, mv: slotIndex.jA, airUsed: 1 }); Object.assign(o, { st: S.AIRHIT, t: 4, y: 130 * U, vy: 200, stun: 99, launched: 1 }); v.blow = { ...v.blow, z: "gut", w: 2, air: { lie: 40, into: 1, nth: 0, fold: true } };
+  const p = open(3, foe, 300, solid), [f, o] = p.w.p, v = p.s.actors[1], m = CAST[3].moves[slotIndex.jA]!; f.x = o.x - 60 * U; Object.assign(f, { st: S.AIR, y: 210 * U, vy: 0, t: m.s - 4, mv: slotIndex.jA, airUsed: 1 }); Object.assign(o, { st: S.AIRHIT, t: 4, y: 130 * U, vy: 200, stun: 99, launched: 1 }); v.blow = { ...v.blow, z: "gut", w: 2, air: { lie: 40, into: 1, nth: 0, fold: true, way: 1 } };
   for (let t = 0; t < 90 && o.st !== S.DOWN; t++) p.go(); for (let t = 0; t < 10; t++) p.go(); expect([o.st, v.blow.prone]).toEqual([S.DOWN, true]); expect(v.s!.palette[B.RIB * 12 + 4]).toBeLessThan(-0.5);
 });
 test("跳んでいるあいだの脚の形は、4人とも違う", () => {

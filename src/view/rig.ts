@@ -12,7 +12,7 @@ const RAD = Math.PI / 180;
 export const twist = (tw: number) => 68 * Math.tanh((tw * 3.1) / 68);
 const lerpV = (a: V, b: V, t: number): V => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 export type Ground = { n: V; f: V; pitch: [number, number]; free: [boolean, boolean] };
-const ik = (a: V, b: V, l1: number, l2: number, side: number): [V, V] => {
+export const ik = (a: V, b: V, l1: number, l2: number, side: number): [V, V] => {
   let d = dist(a, b); const max = (l1 + l2) * 1.14, full = l1 + l2;
   if (d > max) { b = [a[0] + ((b[0] - a[0]) * max) / d, a[1] + ((b[1] - a[1]) * max) / d]; d = max; }
   const s = d > full ? d / full : 1, p = l1 * s, q = l2 * s, dd = Math.max(1, d), x = (p * p - q * q + dd * dd) / (2 * dd), h = Math.sqrt(Math.max(0, p * p - x * x)), ux = (b[0] - a[0]) / dd, uy = (b[1] - a[1]) / dd;

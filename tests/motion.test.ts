@@ -56,7 +56,7 @@ test("試合を通して、首が折れず、画面が止まるあいだに足�
     const { w, s, next } = duel(a, b, seed);
     for (let t = 0; t < 3600; t++) {
       const was = s.actors.map((k) => k.flesh.feet.s.map((q) => (q.mode === 0 ? q.x : null))), stop = w.stop > 1; next(); if (w.phase !== PHASE.FIGHT) continue;
-      s.actors.forEach((k, i) => { const q = k.s!.at; all++; if (turn(less(q.chest, q.mid), less(q.head, q.neck)) > 72) bent++; if (stop && w.stop > 0) k.flesh.feet.s.forEach((v, j) => { const x = was[i][j]; if (x === null || v.mode !== 0) return; held++; if (Math.abs(v.x - x) > 0.01) slid++; }); });
+      s.actors.forEach((k, i) => { const q = k.s!.at; all++; if (turn(less(q.chest, q.mid), less(q.head, q.neck)) > 72) bent++; if (stop && w.stop > 0 && k.sling?.role !== "pull") k.flesh.feet.s.forEach((v, j) => { const x = was[i][j]; if (x === null || v.mode !== 0) return; held++; if (Math.abs(v.x - x) > 0.01) slid++; }); });
     }
   }
   expect(all).toBeGreaterThan(8000); expect(bent / all).toBeLessThan(0.01); expect(held).toBeGreaterThan(400); expect(slid).toBe(0); expect(JSON.stringify([BOOKS, FALLS, GRAND, HOISTS, LEAPS, SWAYS])).toBe(book);

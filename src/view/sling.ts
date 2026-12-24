@@ -1,10 +1,10 @@
 import { FALLS, lieOf } from "./fall.ts";
 import { behind, k, ON, plus, X, type Pose } from "./pose.ts";
 import { clamp, flow, soft, type Key } from "./track.ts";
-export type Sling = { role: "pull" | "fly"; t: number; cross: number; way: number };
+export type Sling = { role: "pull" | "fly"; t: number; cross: number; way: number; heavy: boolean };
 type Mark = readonly [number, number, Pose];
 type Pull = { turn: readonly [number, number]; before: readonly Mark[]; after: readonly Mark[]; end: number };
-export const GATHER = 6;
+export const GATHER = 6, HAUL = 12;
 const PULLS: readonly Pull[] = [
   {
     turn: [1, 4], end: 21,
@@ -85,8 +85,12 @@ const pivoted = (p: Pose): Pose => { const q = behind(p); for (const [n, f] of [
 const AHEAD = PULLS.map((p) => p.before.map((m): Mark => [m[0], m[1], pivoted(m[2])]));
 export const turnsAt = (ch: number, cross: number) => at(PULLS[ch].turn, cross);
 export const endsAt = (ch: number, cross: number) => cross + PULLS[ch].end;
-export const pulling = (ch: number, { t, cross }: Sling, idle: Pose): Pose => { const p = flow([...[...AHEAD[ch], ...PULLS[ch].after].map((m): Key => [at(m, cross), m[2]]), [endsAt(ch, cross), idle]], t, 0.5); return t < turnsAt(ch, cross) ? pivoted(p) : p; };
-export const flying = (ch: number, { t, cross }: Sling, end: number): { pose: Pose; limp: number; yaw: number } => {
+const STRAINED = AHEAD.map(([ready]): readonly Mark[] => {
+  const p = pivoted(ready[2]), towed = plus(p, { px: p[X.px] + 24, py: p[X.py] + 8, lean: p[X.lean] + 30, bend: p[X.bend] - 6, hd: p[X.hd] - 14, nhx: 98, nhy: 6 }), braced = plus(p, { px: p[X.px] - 12, py: p[X.py] - 14, lean: p[X.lean] - 16, bend: p[X.bend] + 10, hd: p[X.hd] + 8, nhx: 94, nhy: 2 }); return [[0, -HAUL, pivoted(towed)], [0, -5, pivoted(braced)]];
+});
+export const pulling = (ch: number, { t, cross, heavy }: Sling, idle: Pose): Pose => { const p = flow([...[...(heavy ? [...STRAINED[ch], ...AHEAD[ch].slice(1)] : AHEAD[ch]), ...PULLS[ch].after].map((m): Key => [at(m, cross), m[2]]), [endsAt(ch, cross), idle]], t, 0.5); return t < turnsAt(ch, cross) ? pivoted(p) : p; };
+const SEIZED: readonly Key[] = [[-HAUL, k(-6, -10, -6, 8, 14, -6, 46, -20, 60, -44, -34, 0, 38, 0, 0, 3)], [-HAUL + 3, k(-4, -10, -2, 6, 26, 6, 98, 10, 58, -46, -34, 0, 38, 0, 0, 3)], [-6, k(2, -12, 20, -8, 6, 24, 99, 10, 44, -52, -34, 0, 36, 0, 0, 3)], [-2.5, k(12, -10, 34, -8, -10, 26, 99, 8, 36, -52, -42, 3, 20, 0, 0, 3)]];
+export const flying = (ch: number, { t, cross, heavy }: Sling, end: number): { pose: Pose; limp: number; yaw: number } => {
   const { limp, snatch, lift, over, plunge, open } = FLIGHTS[ch], lie = lieOf(ch, "yank", true), rest = end - cross, round = rest > 12, face = FALLS[ch].face, tail: Key[] = round ? [[cross + rest * 0.44, plunge], [cross + rest * 0.8, open], [end, plus(lie.pose, { lean: lie.pose[X.lean] + 360 })]] : [[end, face.pose]];
-  return { pose: flow([[0, snatch], [cross * 0.4, lift], [cross * 0.95, over], ...tail], t, 0.4), limp: limp * soft((t - 2) / 5), yaw: 34 + ((round ? lie.yaw : face.yaw) - 34) * soft((clamp(t / end) - 0.5) / 0.5) };
+  return { pose: flow([...(heavy ? SEIZED : []), [0, snatch], [cross * 0.4, lift], [cross * 0.95, over], ...tail], t, 0.4), limp: limp * soft((t - 2) / 5), yaw: 34 + ((round ? lie.yaw : face.yaw) - 34) * soft((clamp(t / end) - 0.5) / 0.5) };
 };

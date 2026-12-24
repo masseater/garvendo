@@ -11,7 +11,7 @@ export const treadOf = (ch: number, away: boolean): Tread => (away ? { ...TREADS
 const STRETCH = 0.5;
 export type Sole = { x: number; y: number; pitch: number; mode: 0 | 1 | 2; from: number; to: number; high: number; t: number; T: number; ox: number; oy: number; h: number; down: number };
 const sole = (): Sole => ({ x: 0, y: 0, pitch: 0, mode: 0, from: 0, to: 0, high: 0, t: 0, T: 1, ox: 0, oy: 0, h: 0, down: 9 });
-export type Pace = { v: number; walk: boolean; run: boolean; skid: number; tol: number; quick: number; lift: number };
+export type Pace = { v: number; walk: boolean; run: boolean; skid: number; tol: number; quick: number; lift: number; cut: boolean; half: number };
 export class Feet {
   s: [Sole, Sole] = [sole(), sole()]; on = false; root = 0; face = 1; landed = 0; ch: number; L: number;
   constructor(ch: number, L: number) { this.ch = ch; this.L = L; }
@@ -22,7 +22,7 @@ export class Feet {
     const want = plan.map((p) => root + face * (g.walk || g.run ? (cross ? mid * 0.4 : p.x) * k : p.x * k) + (g.walk || g.run ? (dir * reach) / 2 : 0));
     plan.forEach((p, i) => {
       const q = s[i], tx = root + face * p.x * k, ty = p.y * k; q.down++;
-      if (p.free) { if (q.mode !== 2) { q.ox = (q.x - tx) * face; q.oy = q.y - ty; q.mode = 2; if (p.now) { q.ox *= 0.25; q.oy *= 0.25; } } q.ox *= 0.66; q.oy *= 0.62; q.x = tx + q.ox * face; q.y = Math.max(0, ty + q.oy); q.pitch *= 0.7; return; }
+      if (p.free) { if (q.mode !== 2 || g.cut) { q.ox = (q.x + (q.mode === 2 ? move : 0) - tx) * face; q.oy = q.y - ty; q.mode = 2; if (p.now) { q.ox *= 0.25; q.oy *= 0.25; } } const keep = Math.min(0.66, 0.5 ** (1 / g.half)); q.ox *= keep; q.oy *= keep; q.x = tx + q.ox * face; q.y = Math.max(0, ty + q.oy); q.pitch *= 0.7; return; }
       if (q.mode === 2) { q.mode = 1; q.from = q.x; q.high = q.y; q.t = 0; q.T = Math.max(2, p.due > 0 ? Math.min(p.due, 6) : 5); q.h = 0; }
       if (q.mode === 0) q.x += move * (p.skid ?? g.skid);
       if (q.mode === 1) {
