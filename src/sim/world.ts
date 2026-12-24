@@ -1,5 +1,5 @@
 import { CAST, slotIndex, type Cast } from "./cast.ts";
-import { HOISTS, ROPE, RULE, STAGE, SPINS, U } from "../tuning.ts";
+import { HOISTS, ROPE, RULE, SHORTEST, STAGE, SPINS, U } from "../tuning.ts";
 import { IN, PHASE, S, type Box, type Event, type Fighter, type Move, type Slot, type Via, type World } from "./types.ts";
 
 export const idiv = (a: number, b: number) => Math.trunc(a / b);
@@ -27,6 +27,7 @@ export const hashWorld = (w: World): number => {
 export const castOf = (f: Fighter): Cast => CAST[f.ch];
 export const moveOf = (f: Fighter): Move | null => (f.mv >= 0 ? CAST[f.ch].moves[f.mv] : null);
 export const totalOf = (m: Move) => m.s - 1 + m.a + m.r;
+export const slamOf = (m: Move, foe: number) => HOISTS[foe].slam + (m.show ?? 0);
 export const isActive = (m: Move, t: number) => t >= m.s && t < m.s + m.a;
 export const bodyHeight = (f: Fighter) => {
   const c = castOf(f);
@@ -220,7 +221,7 @@ const advance = (w: World, i: number, inp: number, see: Sight): Due => {
         if (s && !(s.endsWith("E") && see.launched >= RULE.juggleMax) && (m.chain.includes(s) || (s === "SP" && m.chain.length > 0))) { begin(w, i, s); break; }
       }
       if (f.contact === 2 && !m.chain && m.dmg > 0 && m.slot.endsWith("C") && m.level !== "throw" && wants(w, f) === "SP") { begin(w, i, "SP"); break; }
-      if (f.t > totalOf(m) + (m.level === "throw" && m.slot !== "4T" && f.contact ? HOISTS[o.ch].slam - HOISTS[2].slam : 0) && f.y === 0) free(f);
+      if (f.t > totalOf(m) + (m.level === "throw" && m.slot !== "4T" && f.contact ? slamOf(m, o.ch) - SHORTEST : 0) && f.y === 0) free(f);
       break;
     }
     case S.BLOCK:
@@ -375,7 +376,7 @@ const apply = (w: World, c: Contact, pace = w.p[c.by].vx) => {
   if (last && (m.launch || m.down || m.blow || air || cap || o.hp === 0)) {
     o.st = S.AIRHIT; o.t = 0; o.launched++; o.y = Math.max(o.y, 1);
     const [lx, ly] = m.launch ?? m.blow ?? [m.down ? 1350 : 700, air ? 760 : m.level === "low" ? 520 : 700];
-    o.vx = dir * lx; o.vy = Math.max(260, ly - (o.launched - 1) * 70); o.stun = 99;
+    o.vx = dir * (m.slot === "SP" && c.via === "rope" ? lx >> 1 : lx); o.vy = Math.max(260, (m.launch || air ? ly : idiv(ly * castOf(o).loft, 100)) - (o.launched - 1) * 70); o.stun = 99;
     if (f.y > 0 && c.via === "body" && m.slot === "jA") { o.vx = idiv(pace * 9, 10); o.vy = 640; f.vy = Math.max(f.vy, 480); }
     if (cap) o.launched = RULE.juggleMax;
   } else if (air) { o.st = S.AIRHIT; o.t = 0; o.y = Math.max(o.y, 1); o.vx = dir * 120; o.vy = 420; o.stun = 99; }
@@ -413,8 +414,9 @@ const thrown = (w: World, i: number) => {
   if ((m.slot === "T" || m.slot === "4T") && k <= RULE.techWindow && o.bA < RULE.together && o.bB < RULE.together) {
     free(f); free(o); f.stun = o.stun = 18; setState(f, S.BLOCK); setState(o, S.BLOCK); f.vx = -f.face * 1100; o.vx = f.face * 1100; o.bA = o.bB = 99; emit(w, "tech", 1 - i, idiv(f.x + o.x, 2), 110 * U); return;
   }
-  if (k === HOISTS[o.ch].slam) {
-    o.hp = Math.max(0, o.hp - m.dmg); f.combo = 1; f.comboDmg = m.dmg; f.comboT = 0; setState(o, S.AIRHIT); o.launched = RULE.juggleMax; o.y = Math.max(o.y, 40 * U); o.vy = 700; o.vx = f.face * m.push * 2; o.stun = 99; f.grab = 0;
+  if (k === slamOf(m, o.ch)) {
+    const [lx, ly] = m.blow ?? [m.push * 2, 700];
+    o.hp = Math.max(0, o.hp - m.dmg); f.combo = 1; f.comboDmg = m.dmg; f.comboT = 0; setState(o, S.AIRHIT); o.launched = RULE.juggleMax; o.y = Math.max(o.y, 40 * U); o.vy = ly; o.vx = f.face * lx; o.stun = 99; f.grab = 0;
     w.stop = m.stop + (m.slot === "SP" ? RULE.finale >> 1 : 0); emit(w, "hit", i, o.x, 90 * U, f.face, 3, "body", m.slot === "T" ? "投げられた" : "掴み技");
   }
 };
