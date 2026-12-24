@@ -41,7 +41,11 @@ export const strike = (m: Move, a: Act, b: Pose, time: number, limb: Limb, o: { 
     if (!up) { const gap = K[ix] - b[ix], go = h.step ? h.step.includes(ix === X.nfx ? "n" : "f") : ix === X.ffx ? gap > 8 || gap < -20 : gap > 20 || (gap < -14 && K[X.py] < -30); return { x: go && t >= B - 2.6 * q && t < end + m.r * 0.42 ? K[ix] : from ? from[ix] : b[ix], y: 0, free: false, due }; }
     const e = E(limb === name || limb === "knN" ? KICK : TREAD), at = (p: Pose): P3 => [p[ix], p[iy], p[iz]], w = at(a.W); let p: P3 = from ? at(from) : at(b); if (!from) p = p.map((v, i) => v + (w[i] - v) * e[0]) as P3; p = limb === name && h.foot ? arc(p, at(K), e[1], h.foot) : (p.map((v, i) => v + (at(K)[i] - v) * e[1]) as P3); if (last) p = arc(p, at(a.K2!), last); if (flip) p = arc(p, at(a.C!), flip); p = p.map((v, i) => v + (at(F)[i] - v) * e[2]) as P3; if (G) p = p.map((v, i) => v + (at(G)[i] - v) * e[4]) as P3; p = p.map((v, i) => v + (at(b)[i] - v) * e[3]) as P3; pose[iz] = p[2]; return { x: p[0], y: p[1], free: p[1] > 4, due };
   };
-  const n = foot(X.nfx, X.nfy, X.nfz, "anN"), f = foot(X.ffx, X.ffy, X.ffz, "anF"); return { pose, n, f, hot: t < B ? 0 : t < s ? soft(span(t, B - 1, s - 0.5)) : 1 - soft(span(t, end + 1, end + m.r * 0.5)), bite: t <= s ? soft(span(t, A, s - 1)) : 1 - soft(span(time, end, end + 2.5)) };
+  const n = foot(X.nfx, X.nfy, X.nfz, "anN"), f = foot(X.ffx, X.ffy, X.ffz, "anF"), cue = !a.aft ? 0 : !a.aft.hit ? t : o.hit ? o.since : t - end; if (a.aft && cue > (a.aft.hit ? 0 : a.aft.ks[0][0] - 4)) {
+    const ks = a.aft.ks, last = ks[ks.length - 1][0], p = flow([...ks, [a.aft.hit ? last + 8 : Math.max(last + 3, out + 3), b]], cue, 0.6), u = soft((cue - (a.aft.hit ? 0 : ks[0][0] - 4)) / 5); for (let c = 0; c < pose.length; c++) if (c !== X.e && c !== X.on) pose[c] += (p[c] - pose[c]) * u; pose[X.e] = u > 0.5 ? p[X.e] : pose[X.e];
+    for (const [q, x, y] of [[n, X.nfx, X.nfy], [f, X.ffx, X.ffy]] as const) { q.x += (p[x] - q.x) * u; q.y += (p[y] - q.y) * u; q.free = q.y > 4; }
+  }
+  return { pose, n, f, hot: t < B ? 0 : t < s ? soft(span(t, B - 1, s - 0.5)) : 1 - soft(span(t, end + 1, end + m.r * 0.5)), bite: t <= s ? soft(span(t, A, s - 1)) : 1 - soft(span(time, end, end + 2.5)) };
 };
 const slope = (a: number, b: number) => (a * b <= 0 ? 0 : (2 * a * b) / (a + b));
 export type Key = readonly [number, Pose];
