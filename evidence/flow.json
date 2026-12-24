@@ -1,104 +1,104 @@
 [
  {
   "name": "モズ",
-  "guardShare": 0.431,
+  "guardShare": 0.341,
   "damageByRange": [
-   0.444,
-   0.421,
-   0.135
+   0.541,
+   0.41,
+   0.049
   ],
   "damageByOpeningRange": [
-   0.3,
-   0.507,
-   0.193
+   0.399,
+   0.526,
+   0.076
   ],
-  "pulls": 555,
+  "pulls": 860,
   "pullShare": {
-   "haul": 0.573,
-   "self": 0.171,
+   "haul": 0.465,
+   "self": 0.173,
+   "guardmiss": 0.165,
    "guard": 0.114,
-   "floor": 0.077,
-   "guardmiss": 0.034,
-   "miss": 0.025,
-   "clash": 0.005
+   "floor": 0.072,
+   "clash": 0.009,
+   "miss": 0.001
   },
-  "hitBackAfterCombo": 0.183
+  "hitBackAfterCombo": 0.255
  },
  {
   "name": "ゴズ",
-  "guardShare": 0.167,
+  "guardShare": 0.349,
   "damageByRange": [
-   0.711,
-   0.238,
-   0.05
+   0.727,
+   0.246,
+   0.027
   ],
   "damageByOpeningRange": [
-   0.381,
-   0.446,
-   0.174
+   0.447,
+   0.491,
+   0.062
   ],
-  "pulls": 730,
+  "pulls": 827,
   "pullShare": {
-   "haul": 0.419,
-   "guard": 0.221,
-   "guardmiss": 0.164,
-   "drag": 0.092,
-   "self": 0.074,
-   "floor": 0.025,
-   "clash": 0.004,
-   "miss": 0.001
+   "haul": 0.422,
+   "guardmiss": 0.221,
+   "guard": 0.156,
+   "drag": 0.098,
+   "floor": 0.046,
+   "self": 0.044,
+   "clash": 0.007,
+   "miss": 0.006
   },
-  "hitBackAfterCombo": 0.192
+  "hitBackAfterCombo": 0.218
  },
  {
   "name": "イタチ",
-  "guardShare": 0.328,
+  "guardShare": 0.373,
   "damageByRange": [
-   0.789,
-   0.187,
-   0.024
+   0.856,
+   0.131,
+   0.013
   ],
   "damageByOpeningRange": [
-   0.373,
-   0.539,
-   0.088
+   0.461,
+   0.438,
+   0.101
   ],
-  "pulls": 893,
+  "pulls": 854,
   "pullShare": {
-   "haul": 0.548,
-   "self": 0.161,
-   "guard": 0.092,
-   "floor": 0.078,
-   "guardmiss": 0.059,
-   "miss": 0.044,
-   "clash": 0.018
+   "haul": 0.568,
+   "self": 0.129,
+   "guardmiss": 0.124,
+   "floor": 0.089,
+   "guard": 0.074,
+   "miss": 0.013,
+   "clash": 0.004
   },
-  "hitBackAfterCombo": 0.184
+  "hitBackAfterCombo": 0.34
  },
  {
   "name": "ヨミ",
-  "guardShare": 0.273,
+  "guardShare": 0.333,
   "damageByRange": [
-   0.534,
-   0.411,
-   0.055
+   0.715,
+   0.26,
+   0.025
   ],
   "damageByOpeningRange": [
-   0.352,
-   0.545,
-   0.103
+   0.519,
+   0.419,
+   0.062
   ],
-  "pulls": 936,
+  "pulls": 1316,
   "pullShare": {
-   "haul": 0.544,
-   "self": 0.118,
-   "guardmiss": 0.104,
-   "guard": 0.098,
-   "floor": 0.052,
-   "miss": 0.04,
-   "drag": 0.035,
-   "clash": 0.01
+   "haul": 0.498,
+   "self": 0.138,
+   "guardmiss": 0.128,
+   "guard": 0.1,
+   "drag": 0.066,
+   "floor": 0.062,
+   "miss": 0.005,
+   "clash": 0.003
   },
-  "hitBackAfterCombo": 0.195
+  "hitBackAfterCombo": 0.263
  }
 ]
