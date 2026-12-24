@@ -5,8 +5,7 @@ import { press } from "../src/sim/route.ts";
 import { IN, S, type Slot } from "../src/sim/types.ts";
 import { moveOf } from "../src/sim/world.ts";
 import { RULE, STAGE, U } from "../src/tuning.ts";
-import { after, buckled, type Midair } from "../src/view/midair.ts";
-import { X } from "../src/view/pose.ts";
+import { drift, type Midair, struck } from "../src/view/midair.ts";
 import { FRAMES } from "../src/view/rig.ts";
 import { duel, NAMES, open, type Play, solid } from "./dry.ts";
 const PAIRS = NAMES.flatMap(([n, a]) => NAMES.map(([m, b]): [string, string, number, number] => [n, m, a, b])), KNOTS = ["head", "haN", "haF", "knN", "knF", "anN", "anF"] as const;
@@ -19,8 +18,8 @@ describe.each(PAIRS)("%s が %s を近くから鎖で引くと", (_, __, a, b) =
     expect(over).toBeLessThan(300); expect(over).toBeGreaterThan(4); expect(Math.abs(land)).toBeGreaterThan(200);
   });
 });
-test("近くから引く形は、4人とも違う", () => {
-  pairs(NAMES.map(([, ch]) => { const p = open(ch, (ch + 1) % 4, 150, solid); let shape: number[] = []; drive(p, "5E", 60, () => { if (!shape.length && p.w.p[1].st === S.AIRHIT && !p.w.stop && Math.abs(p.s.actors[1].s!.at.pelvis[0] - p.s.actors[0].s!.at.head[0]) < 26) shape = form(p, 0); }, IN.U); return shape; }), (a, b) => { expect(a).toHaveLength(14); expect(far(a, b)).toBeGreaterThan(50); });
+test("近くから引く形は、相手が頭の上を越えるとき、4人とも違う", () => {
+  pairs(NAMES.map(([, ch]) => { const p = open(ch, (ch + 1) % 4, 150, solid); let shape: number[] = []; drive(p, "5E", 60, () => { const s = p.s.actors[0].sling, o = p.w.p[1]; if (!shape.length && s && o.st === S.AIRHIT && !p.w.stop && o.t >= s.cross) shape = form(p, 0); }, IN.U); return shape; }), (a, b) => { expect(a).toHaveLength(14); expect(far(a, b)).toBeGreaterThan(70); });
 });
 test.each(NAMES)("壁ぎわの %s が近くから引くと、前へ出て、相手の落ちる場所を空ける", (_, ch) => {
   const p = open(ch, (ch + 1) % 4, 150, solid), back = p.w.p[0].x - STAGE.left - 20 * U; for (const f of p.w.p) f.x -= back; for (let i = 0; i < 20; i++) p.go(); const from = p.w.p[0].x; let land = NaN; drive(p, "5E", 80, () => { if (p.w.p[1].st === S.DOWN && isNaN(land)) land = p.w.p[0].x - p.w.p[1].x; }, IN.U);
@@ -29,8 +28,11 @@ test.each(NAMES)("壁ぎわの %s が近くから引くと、前へ出て、相�
 test.each(NAMES)("%s の跳びの弱は、続けるごとに形が変わる", (_, ch) => {
   pairs([1, 2, 3].map((n) => { const p = open(ch, (ch + 1) % 4, 420), f = p.w.p[0]; Object.assign(f, { st: S.AIR, y: 160 * U, vy: 200, t: 0, mv: slotIndex.jA, airUsed: n, struck: 0, contact: 0 }); let out: number[] = []; for (let t = 0; t < 30; t++) { p.go(); const m = moveOf(f); if (m?.slot === "jA" && f.t === m.s + 1) out = form(p, 0); } return out; }), (a, b) => { expect(a).toHaveLength(14); expect(far(a, b)).toBeGreaterThan(55); });
 });
-test("宙で続けて打たれても、最初に折れた向きと回る向きが落ちるまで続く", () => {
-  for (const [, ch] of NAMES) for (const z of ["head", "gut", "leg"] as const) { let last: Midair | null = null; const bends: number[] = [], turns: number[] = []; for (let i = 0; i < 5; i++) { last = after(last, z, 0, 1); const [from, to] = [0, 12].map((t) => buckled(ch, z, last!, 1, t)); bends.push(from[X.bend]); turns.push(to[X.lean] - from[X.lean]); } for (const q of [bends, turns]) q.slice(1).forEach((v, i) => expect(v * q[i]).toBeGreaterThan(0)); }
+describe.each(NAMES)("宙で打たれた %s は", (_, ch) => {
+  const hit = (last: Midair | null, lie: number, y: number) => struck(ch, last, { w: 1, lie, bend: 0, at: [Math.sin((lie * Math.PI) / 180) * y, Math.cos((lie * Math.PI) / 180) * y], push: [-0.86, 0.5], rem: 30 }), coast = (m: Midair, n: number) => { let q = m; for (let i = 0; i < n; i++) q = drift(q); return q; };
+  test("頭なら後ろへ、脚なら前へ回り、次に打たれるまで回り続ける", () => { for (const [y, way] of [[90, -1], [-80, 1]]) { const m = hit(null, 0, y); expect(m.a * way).toBeGreaterThan(9); expect((coast(m, 8).a - m.a) * way).toBeGreaterThan(24); } });
+  test("胴を続けて打たれるごとに腰の折れが変わり、回る向きは変わらない", () => { let m = hit(null, 0, 60); const way = Math.sign(m.v); for (let i = 0; i < 4; i++) { const was = coast(m, 12); m = hit(was, was.a, 0); expect(Math.sign(m.v)).toBe(way); expect(Math.abs(m.b - was.b)).toBeGreaterThan(24); } });
+  test("仰向けかうつ伏せの、回る先にある向きへ落ちる", () => { for (const y of [90, -80]) { const m = hit(null, 0, y); expect((m.goal - m.a) * Math.sign(m.v)).toBeGreaterThan(0); expect(Math.abs(Math.sin((m.goal * Math.PI) / 180))).toBeGreaterThan(0.99); } });
 });
 describe.each(PAIRS)("%s の弱を続けて受けた %s は", (_, __, a, b) => {
   test("次の1発まで、構えに戻らない", () => {
@@ -49,7 +51,7 @@ test("立っている側の足は、倒れた体に重ならない", () => {
   let seen = 0; for (const [a, b, seed] of [[0, 1, 3], [1, 2, 7], [2, 3, 5]]) { const { w, s, next } = duel(a, b, seed, solid); for (let t = 0; t < 2400; t++) { next(); for (const i of [0, 1]) { const f = w.p[i], o = w.p[1 - i]; if (o.st !== S.DOWN || o.t < 8 || f.y > 0 || f.st !== S.FREE) continue; seen++; const A = s.actors[i].s!.at, V = s.actors[1 - i].s!.at; for (const foot of [A.anN, A.anF]) for (const part of [V.pelvis, V.mid, V.chest]) expect(far(foot, part)).toBeGreaterThan(18); } } } expect(seen).toBeGreaterThan(120);
 }, 60000);
 test.each(NAMES.filter(([, ch]) => ch !== 2))("上から胴を叩かれた %s は、前へ折れて、うつ伏せで落ちる", (_, foe) => {
-  const p = open(3, foe, 300, solid), [f, o] = p.w.p, v = p.s.actors[1], m = CAST[3].moves[slotIndex.jA]!; f.x = o.x - 60 * U; Object.assign(f, { st: S.AIR, y: 210 * U, vy: 0, t: m.s - 4, mv: slotIndex.jA, airUsed: 1 }); Object.assign(o, { st: S.AIRHIT, t: 4, y: 130 * U, vy: 200, stun: 99, launched: 1 }); v.blow = { ...v.blow, z: "gut", w: 2, air: { lie: 40, into: 1, nth: 0, fold: true, way: 1 } };
+  const p = open(3, foe, 300, solid), [f, o] = p.w.p, v = p.s.actors[1], m = CAST[3].moves[slotIndex.jA]!; f.x = o.x - 60 * U; Object.assign(f, { st: S.AIR, y: 210 * U, vy: 0, t: m.s - 4, mv: slotIndex.jA, airUsed: 1 }); Object.assign(o, { st: S.AIRHIT, t: 4, y: 130 * U, vy: 200, stun: 99, launched: 1 }); v.blow = { ...v.blow, z: "gut", w: 2, air: { a: 40, v: 3, b: 30, nth: 0, t: 4, goal: 87, belly: true } };
   for (let t = 0; t < 90 && o.st !== S.DOWN; t++) p.go(); for (let t = 0; t < 10; t++) p.go(); expect([o.st, v.blow.prone]).toEqual([S.DOWN, true]); expect(v.s!.palette[B.RIB * 12 + 4]).toBeLessThan(-0.5);
 });
 test("跳んでいるあいだの脚の形は、4人とも違う", () => {

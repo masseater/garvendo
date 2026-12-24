@@ -17,6 +17,7 @@ export const touch = (A: At, l: Limb, B: At, ch: number): { from: V3; to: V3 } =
   }
   return { from, to };
 };
+export const nearest = ([x, y]: V, B: At, ch: number): V => { let best = Infinity, at: V = [B.chest[0], B.chest[1]]; for (const [a, b, r, shy] of BODY) { if (shy) continue; const P = B[a], Q = B[b], dx = Q[0] - P[0], dy = Q[1] - P[1], t = Math.max(0, Math.min(1, ((x - P[0]) * dx + (y - P[1]) * dy) / Math.max(1, dx * dx + dy * dy))), c: V = [P[0] + dx * t, P[1] + dy * t], d = Math.max(0, Math.hypot(x - c[0], y - c[1]) - r * BULK[ch]); if (d < best) { best = d; at = c; } } return at; };
 const CORE: readonly (readonly [keyof At, keyof At])[] = [["pelvis", "mid"], ["mid", "chest"], ["chest", "neck"], ["neck", "head"]];
 export const buried = (A: At, ca: number, B: At, cb: number, face: number): number => {
   const r = 10 * BULK[ca] + 13 * BULK[cb], [x, y, z] = A.head; let deep = 0;

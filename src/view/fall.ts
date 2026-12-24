@@ -63,7 +63,7 @@ const STIRS: readonly (readonly [Pose, Pose])[] = [
   [k(0, -87, -88, 8, 0, 6, 26, 8, 22, 12, 97, 2, 99, 2, 0, 0), k(-2, -80, 86, 8, 0, -14, 22, -34, 28, -36, -92, 2, -88, 2, 0, 5)],
 ];
 export const stirred = (ch: number, z: Zone, back: boolean, t: number, live: boolean): Lie => {
-  const { pose, yaw } = lieOf(ch, z, back), u = live ? smooth((t - 11) / 15) : 0, rock = t < 20 ? Math.exp(-t / 5) * Math.sin(t * 0.6) * 34 : 0, p = pose.slice(); if (u > 0) { const to = STIRS[ch][back ? 0 : 1]; for (let c = 0; c < p.length; c++) p[c] = c === X.e ? (u < 0.5 ? p[c] : to[c]) : p[c] + (to[c] - p[c]) * u; for (const [x, y] of [[X.nhx, X.nhy], [X.fhx, X.fhy]]) p[y] += Math.sin(Math.PI * u) * Math.min(46, Math.abs(to[x] - pose[x]) * 0.42); }
+  const { pose, yaw } = lieOf(ch, z, back), u = live ? smooth((t - 9) / 17) : 0, rock = t < 20 ? Math.exp(-t / 5) * Math.sin(t * 0.6) * 34 : 0, p = pose.slice(); if (u > 0) { const to = STIRS[ch][back ? 0 : 1]; for (let c = 0; c < p.length; c++) p[c] = c === X.e ? (u < 0.5 ? p[c] : to[c]) : p[c] + (to[c] - p[c]) * u; for (const [x, y] of [[X.nhx, X.nhy], [X.fhx, X.fhy]]) p[y] += Math.sin(Math.PI * u) * Math.min(46, Math.abs(to[x] - pose[x]) * 0.42); }
   return { pose: p, yaw: yaw + rock - (yaw - 24) * 0.5 * u };
 };
 export const RISES: [readonly [number, Pose][], readonly [number, Pose][]][] = [
