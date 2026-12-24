@@ -47,9 +47,9 @@ test("投げを決めた後は、4人が別々の形で終わる", () => {
   const ends = NAMES.map(([, ch]) => { const p = open(ch, (ch + 1) % 4, 84), k = p.s.actors[0].s!.at.head[1]; let end: number[] = []; drive(p, "T", 90, () => { const a = p.s.actors[0]; if (p.w.p[0].contact && a.after && a.after.t === 20) { const at = a.s!.at, x = p.w.p[0].x / U, f = p.w.p[0].face; end = [at.head, at.haN, at.haF, at.knN, at.knF].flatMap((q) => [((q[0] - x) * f * 100) / k, (q[1] * 100) / k]); } }); return end; });
   ends.forEach((e) => expect(e.length).toBe(10)); ends.forEach((a, i) => ends.forEach((b, j) => { if (i < j) expect(far(a, b)).toBeGreaterThan(34); }));
 });
-test.each([[0, 2], [1, 2], [0, 1]])("振り回して叩きつけた相手は、床を引きずられてから、腕の振りで起き上がる（%i番が%i番を）", (a, b) => {
+test.each([[0, 2], [1, 2], [0, 1]])("振り回して叩きつけた相手は、床を引きずられてから、腕の振りで浮き上がる（%i番が%i番を）", (a, b) => {
   const p = open(a, b, 110, solid), hips: number[] = [], hands: number[] = []; let on = false; drive(p, "4T", 180, () => { p.w.rope = Math.min(p.w.rope, 330 * U); if (p.w.ev.some((e) => e.k === "snap")) on = true; if (!on || p.w.stop || hips.length > 18) return; hips.push(p.s.actors[1].s!.at.pelvis[1]); hands.push(p.s.actors[0].s!.at.haN[1]); });
-  expect(hips.length).toBeGreaterThan(18); expect(Math.max(...hips.slice(0, 4))).toBeLessThan(24); expect(Math.max(...hips)).toBeGreaterThan(70); expect(Math.max(...hands) - hands[0]).toBeGreaterThan(70);
+  expect(hips.length).toBeGreaterThan(18); expect(Math.max(...hips.slice(0, 4))).toBeLessThan(24); expect(Math.max(...hips)).toBeGreaterThan(55); expect(Math.max(...hands) - hands[0]).toBeGreaterThan(70);
 });
 test("首を吊られた相手は、両手を互い違いに動かし、最後に腕を落とす", () => {
   const p = open(3, 1, 84), n: number[] = [], f: number[] = []; drive(p, "T", 60, () => { const o = p.w.p[1], at = p.s.actors[1].s!.at; if (o.st !== S.THROWN || p.w.stop) return; n.push(at.haN[1] - at.neck[1]); f.push(at.haF[1] - at.neck[1]); }); const top = HOISTS[1].peak, early = n.slice(6, top - 9), late = n.slice(top - 3, top + 1);

@@ -26,6 +26,7 @@ export class Feet {
       if (q.mode === 2) { q.mode = 1; q.from = q.x; q.high = q.y; q.t = 0; q.T = Math.max(2, p.due > 0 ? Math.min(p.due, 6) : 5); q.h = 0; }
       if (q.mode === 0) q.x += move * (p.skid ?? g.skid);
       if (q.mode === 1) {
+        if (q.t > 0 && Math.abs(want[i] + (p.fix ? 0 : g.v * (q.T - q.t - 1)) - q.to) > L * 0.24) { q.from = q.x; q.high = q.y; q.h *= 0.3; q.T = clamp(q.T - q.t, 4, 7); q.t = 0; }
         q.t++; const u = clamp(q.t / q.T), e = soft(u ** 0.9); q.to = want[i] + (p.fix ? 0 : g.v * (q.T - q.t)); q.x = q.from + (q.to - q.from) * e; q.y = q.high * (1 - soft(u)) + q.h * Math.sin(Math.PI * u ** 0.8); q.pitch = u < 0.35 ? q.pitch + (42 - q.pitch) * 0.4 : q.pitch + ((g.walk || g.run ? -16 : 4) - q.pitch) * 0.34; if (u >= 1) { q.mode = 0; q.y = 0; q.down = 0; this.landed = Math.max(this.landed, 1 + Math.min(1, Math.abs(q.to - q.from) / (L * 0.8))); }
       }
     });

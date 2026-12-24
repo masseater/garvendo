@@ -4,6 +4,7 @@ type Beat = readonly [number, Pose];
 export type Drop = { ks: readonly Beat[]; limp: readonly [number, number] };
 type Fall = { leg: Drop; head: Drop; gut: Drop; slam: Drop; dive: Drop; yank: Pose; side: Lie; flat: Lie; half: Lie; face: Lie };
 const lay = (p: Pose, nz: number, fz: number, nf = 8, ff = -8): Pose => plus(p, { nhz: nz, fhz: fz, nfz: nf, ffz: ff });
+const smooth = (t: number) => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); };
 const NAMES = Object.keys(X) as (keyof typeof X)[];
 const by = (d: Drop, o: Partial<Record<keyof typeof X, number>>): Drop => ({ ...d, ks: d.ks.map(([t, p]) => [t, p.map((v, c) => v + (o[NAMES[c]] ?? 0))] as const) });
 const drop = (limp: readonly [number, number], ...ks: Beat[]): Drop => ({ limp, ks });
@@ -53,8 +54,18 @@ export const FALLS: Fall[] = [
 const FLOPS = new Map<number, Drop>();
 export const flopOf = (ch: number): Drop => { let d = FLOPS.get(ch); if (!d) { const p = FALLS[ch].face.pose, up = (y: number, lean: number, bend: number, n: number, f: number) => plus(p, { py: p[X.py] + y, lean: p[X.lean] + lean, bend: p[X.bend] + bend, hd: p[X.hd] + 12, nfy: n, ffy: f }); FLOPS.set(ch, (d = drop([0.3, 0.2], [0.01, p], [0.42, up(16, 4, 20, 10, 20)], [0.78, up(5, 2, 8, 24, 12)]))); } return d; };
 const JACKS = new Map<number, Drop>();
-export const jackOf = (ch: number): Drop => { let d = JACKS.get(ch); if (!d) { const [, , , tail] = flopOf(ch).ks, p = FALLS[ch].face.pose, hung = (y: number, lean: number, bend: number, legs: number, arms: number) => plus(p, { py: p[X.py] + y, lean, bend, hd: 24, nhx: 34, nhy: arms, fhx: 22, fhy: arms - 8, nfx: -46, nfy: legs, ffx: -30, ffy: legs - 10 }); JACKS.set(ch, (d = drop([0.24, 0.12], [0.01, hung(30, 58, 52, -14, -72)], [0.42, hung(26, 66, 36, 4, -60)], [0.8, plus(p, { py: p[X.py] + 10, bend: 12, hd: 0, nfy: 20, ffy: 12 })], ...(tail ? [tail] : [])))); } return d; };
+export const jackOf = (ch: number): Drop => { let d = JACKS.get(ch); if (!d) { const [, , , tail] = flopOf(ch).ks, p = FALLS[ch].face.pose, hips = plus(p, { py: p[X.py] + 34, lean: 102, bend: 22, hd: 34, nhx: 30, nhy: -46, fhx: 8, fhy: -58, nfx: -78, nfy: 6, ffx: -62, ffy: -8 }), arch = plus(p, { py: p[X.py] + 30, lean: 82, bend: -30, hd: 26, nhx: 74, nhy: 26, fhx: 52, fhy: 44, nfx: -84, nfy: 54, ffx: -70, ffy: 66 }); JACKS.set(ch, (d = drop([0.24, 0.12], [0.01, hips], [0.44, arch], [0.8, plus(p, { py: p[X.py] + 10, bend: -10, hd: 0, nfy: 26, ffy: 16 })], ...(tail ? [tail] : [])))); } return d; };
 export const lieOf = (ch: number, z: Zone, back: boolean): Lie => { const q = FALLS[ch]; return !back ? q.face : z === "leg" ? q.side : z === "gut" ? q.half : q.flat; };
+const STIRS: readonly (readonly [Pose, Pose])[] = [
+  [k(-2, -84, -76, 26, 0, 24, 14, 16, -58, -24, 42, 0, 84, 4, 124, 3, 70), k(-2, -80, 76, -16, 0, 0, 46, -20, 28, -40, -88, 0, -56, 0, 18, 3)],
+  [k(-2, -81, -64, 18, 0, 30, -64, -34, -46, -40, 74, 0, 88, 2, 0, 3), k(-2, -76, 74, -14, 0, 14, 24, -50, 12, -54, -86, 2, -60, 0, 0, 3)],
+  [k(-6, -78, -86, 40, 0, -18, -22, -14, -10, -16, 30, 30, 46, 34, 0, 3), k(-4, -74, 70, 30, 0, -34, 44, -44, 24, -52, -44, 0, -20, 0, 0, 3)],
+  [k(0, -87, -88, 8, 0, 6, 26, 8, 22, 12, 97, 2, 99, 2, 0, 0), k(-2, -80, 86, 8, 0, -14, 22, -34, 28, -36, -92, 2, -88, 2, 0, 5)],
+];
+export const stirred = (ch: number, z: Zone, back: boolean, t: number, live: boolean): Lie => {
+  const { pose, yaw } = lieOf(ch, z, back), u = live ? smooth((t - 11) / 15) : 0, rock = t < 20 ? Math.exp(-t / 5) * Math.sin(t * 0.6) * 34 : 0, p = pose.slice(); if (u > 0) { const to = STIRS[ch][back ? 0 : 1]; for (let c = 0; c < p.length; c++) p[c] = c === X.e ? (u < 0.5 ? p[c] : to[c]) : p[c] + (to[c] - p[c]) * u; }
+  return { pose: p, yaw: yaw + rock - (yaw - 24) * 0.5 * u };
+};
 export const RISES: [readonly [number, Pose][], readonly [number, Pose][]][] = [
   [
     [[5, plus(k(-4, -82, -46, 34, 0, -18, 26, 30, -54, -52, 14, 0, 52, 0, 98, 1, 70), { fhz: -20 })], [11, k(-8, -52, 22, 14, 8, -10, 46, 24, ON, 0, -56, 0, 26, 0, 94, 1, 70)]],
