@@ -2,7 +2,7 @@ import { clamp, soft, type Step } from "./track.ts";
 export type Tread = { stride: number; cross: boolean; swing: number; lift: number; bob: number; hips: number; sway: number; run: readonly [number, boolean, number] };
 export const TREADS: Tread[] = [
   { stride: 0.4, cross: false, swing: 0.7, lift: 9, bob: 1.1, hips: 9, sway: 3, run: [0.8, false, 14] },
-  { stride: 0.56, cross: true, swing: 0.6, lift: 11, bob: 1.4, hips: 13, sway: 7, run: [0.92, true, 22] },
+  { stride: 0.56, cross: true, swing: 0.6, lift: 11, bob: 1.4, hips: 13, sway: 7, run: [0.72, true, 20] },
   { stride: 0.44, cross: false, swing: 0.8, lift: 11, bob: 1.3, hips: 9, sway: 3, run: [1, true, 26] },
   { stride: 0.62, cross: true, swing: 0.66, lift: 5, bob: 0.6, hips: 7, sway: 2, run: [0.9, true, 8] },
 ];

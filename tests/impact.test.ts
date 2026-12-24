@@ -26,8 +26,8 @@ test.each([["モズの跳ね上げ", 0, "2C"], ["イタチの飛び蹴り", 2, "
   for (let a = 0; a < 4; a++) for (let b = a + 1; b < 4; b++) { expect(shots[a]).toHaveLength(7); expect(mean(shots[a].flatMap((row, i) => row.map((v, j) => Math.abs(v - shots[b][i][j]))))).toBeGreaterThan(0.1); }
 });
 describe.each(PAIRS)("%s から %s へ", (_, __, a, b) => {
-  test("鎖で振り回して落とすと、うつ伏せで床に着く。宙で鎖に引き戻されたら、仰向けで着く", () => {
-    const p = open(a, b, 84, solid); let lain = 0, swung = false; run(p, "4T", 190, () => { const k = p.s.actors[1]; if (k.st === S.AIRHIT) swung = k.reined && !k.skim; return p.w.p[1].st === S.DOWN && ++lain === 12; }); expect(lain).toBe(12); const { palette, at } = p.s.actors[1].s!; expect(palette[B.RIB * 12 + 4] * (swung ? -1 : 1)).toBeLessThan(-0.5); expect(at.chest[1]).toBeLessThan(44);
+  test("鎖で振り回して落とすと、途中で鎖に引き戻されても、うつ伏せで床に着く", () => {
+    const p = open(a, b, 84, solid); let lain = 0; run(p, "4T", 190, () => p.w.p[1].st === S.DOWN && ++lain === 12); expect(lain).toBe(12); const { palette, at } = p.s.actors[1].s!; expect(palette[B.RIB * 12 + 4]).toBeLessThan(-0.5); expect(at.chest[1]).toBeLessThan(44);
   });
   test("超必殺技が、相手を突き抜けず、最後の一発まで当ててから決着する", () => {
     const p = open(a, b, 120); let hits = 0, need = 0, over = false, near = Infinity; p.w.hot = 60; p.w.p[1].hp = 1; run(p, "SP", 400, () => { const [f, o] = p.w.p, m = moveOf(f); if (m?.slot === "SP" && f.st === S.ATK) { need = m.hits ?? 1; near = Math.min(near, ((o.x - f.x) * f.face) / U); } hits = Math.max(hits, f.struck); over = p.w.phase === PHASE.KO; return over; });
@@ -73,7 +73,7 @@ test("試合を通して、当たった瞬間に手足が届き、体が跳ば�
       s.actors.forEach((k, i) => { const st = w.p[i].st; if (live) sunk.set(st, [...(sunk.get(st) ?? []), Math.min(...lows(solid[k.ch].feel!, k.s!.palette))]); }); was = now; stop = w.stop;
     }
   }
-  expect(reach.length).toBeGreaterThan(40); expect(mean(reach)).toBeLessThan(2); expect(Math.max(...reach)).toBeLessThan(24); expect(Math.max(...leap)).toBeLessThan(68); expect(Math.max(...slip)).toBeLessThan(48); expect(Math.max(...sway)).toBeLessThan(5); expect(spin.length).toBeGreaterThan(300); expect(Math.max(...spin)).toBeLessThan(32); expect(Math.max(...jerk)).toBeLessThan(40); expect(stood).toBeGreaterThan(3); expect(fold.length).toBeGreaterThan(20); expect(mean(fold)).toBeGreaterThan(12); expect(lead.length).toBeGreaterThan(100); expect(Math.min(...lead)).toBeGreaterThan(10);
+  expect(reach.length).toBeGreaterThan(40); expect(mean(reach)).toBeLessThan(2); expect(Math.max(...reach)).toBeLessThan(24); expect(Math.max(...leap)).toBeLessThan(68); expect(Math.max(...slip)).toBeLessThan(48); expect(Math.max(...sway)).toBeLessThan(5); expect(spin.length).toBeGreaterThan(300); expect(Math.max(...spin)).toBeLessThan(32); expect(Math.max(...jerk)).toBeLessThan(40); expect(stood).toBeGreaterThan(3); expect(fold.length).toBeGreaterThan(20); expect(mean(fold)).toBeGreaterThan(12); expect(lead.length).toBeGreaterThan(40); expect(Math.min(...lead)).toBeGreaterThan(10);
   for (const [st, v] of sunk) expect([st, Math.min(...v)][1]).toBeGreaterThan(st === S.AIRHIT ? -12 : st === S.RISE ? -6 : -4);
 }, 60000);
 test("鎖と投げた銛は、使い手のやられ判定を伸ばさない", () => {

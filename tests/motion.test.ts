@@ -20,6 +20,11 @@ describe.each(NAMES)("%s の動き", (_, ch) => {
     for (let t = 0; t < 110; t++) { go(key); feet.forEach((q, i) => { if (q.mode === 0 && was[i].mode === 0) expect(Math.abs(q.x - was[i].x)).toBeLessThan(0.01); if (q.mode === 1 && was[i].mode === 0) steps++; const an = i ? s.actors[0].s!.at.anF : s.actors[0].s!.at.anN; if (q.mode === 0) expect(Math.abs(an[0] - q.x)).toBeLessThan(18); }); was = feet.map((q) => ({ x: q.x, mode: q.mode })); }
     expect(steps).toBeGreaterThan(3);
   });
+  test("踏み込むあいだ、膝を床に突かず、着いた足が滑らない", () => {
+    const { w, s, go } = open(ch, (ch + 1) % 4, 800); let was: number[][] | null = null, seen = 0, held = 0;
+    for (let t = 0; t < 34; t++) { go(t < 2 || t === 4 || t === 5 ? IN.R : 0); if (w.p[0].st !== S.DASH) { was = null; continue; } const at = s.actors[0].s!.at, feet = [at.anN, at.anF], old = was; seen++; expect(Math.min(at.knN[1], at.knF[1])).toBeGreaterThan(18); feet.forEach((p, i) => { if (!old || old[i][1] > 11 || p[1] > 11) return; held++; expect(Math.abs(p[0] - old[i][0])).toBeLessThan(2.5); }); was = feet.map((p) => [...p]); }
+    expect(seen).toBe(CAST[ch].dashT); expect(held).toBeGreaterThan(3);
+  });
   test("歩幅に合わせて肩が左右へ振れる", () => {
     const { s, go } = open(ch, (ch + 1) % 4, 760), sho: number[] = []; for (let t = 0; t < 90; t++) { go(IN.R); if (t > 24) sho.push(s.actors[0].j!.sho); } expect(Math.max(...sho) - Math.min(...sho)).toBeGreaterThan(24); expect(Math.max(...sho)).toBeGreaterThan(6); expect(Math.min(...sho)).toBeLessThan(-6);
   });

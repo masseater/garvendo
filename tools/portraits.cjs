@@ -1,6 +1,6 @@
 const { chromium } = require("playwright"), fs = require("fs"), dir = process.argv[2];
 (async () => {
-  const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 800, height: 600 } }); p.on("pageerror", (e) => console.log("ERR", e.message)); await p.goto("http://localhost:5199/sheet.html"); await p.waitForFunction("window.ready", null, { polling: 100 });
+  const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 800, height: 600 } }); p.on("pageerror", (e) => console.log("ERR", e.message)); await p.goto(`${process.env.URL ?? "http://localhost:5199/"}sheet.html`); await p.waitForFunction("window.ready", null, { polling: 100 });
   const urls = await p.evaluate(async () => {
     const { CAST, slotIndex } = await import("/src/sim/cast.ts"), { COMMAND } = await import("/src/app/words.ts"), src = document.querySelector("canvas"), out = [], U = 100;
     const label = (x, t, px, py, s) => { x.font = `bold ${s}px sans-serif`; const n = x.measureText(t).width; x.fillStyle = "#0c0a0a"; x.fillRect(px, py, n + s * 0.9, s * 1.5); x.fillStyle = "#dcd3c2"; x.fillText(t, px + s * 0.45, py + s * 1.1); };

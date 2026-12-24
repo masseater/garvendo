@@ -52,3 +52,14 @@ test.each(NAMES.filter(([, ch]) => ch !== 2))("上から胴を叩かれた %s �
   const p = open(3, foe, 300, solid), [f, o] = p.w.p, v = p.s.actors[1], m = CAST[3].moves[slotIndex.jA]!; f.x = o.x - 60 * U; Object.assign(f, { st: S.AIR, y: 210 * U, vy: 0, t: m.s - 4, mv: slotIndex.jA, airUsed: 1 }); Object.assign(o, { st: S.AIRHIT, t: 4, y: 130 * U, vy: 200, stun: 99, launched: 1 }); v.blow = { ...v.blow, z: "gut", w: 2, air: { lie: 40, into: 1, nth: 0, fold: true } };
   for (let t = 0; t < 90 && o.st !== S.DOWN; t++) p.go(); for (let t = 0; t < 10; t++) p.go(); expect([o.st, v.blow.prone]).toEqual([S.DOWN, true]); expect(v.s!.palette[B.RIB * 12 + 4]).toBeLessThan(-0.5);
 });
+test("跳んでいるあいだの脚の形は、4人とも違う", () => {
+  for (const at of [10, 16, 22]) pairs(NAMES.map(([, ch]) => { const p = open(ch, (ch + 1) % 4, 420); let legs: number[] = []; for (let t = 0; t < 40; t++) { p.go(t < 3 ? IN.U : 0); if (p.w.p[0].st === S.AIR && p.w.p[0].t === at) legs = form(p, 0).slice(6); } return legs; }), (a, b) => { expect(a).toHaveLength(8); expect(far(a, b)).toBeGreaterThan(18); });
+});
+test.each(NAMES)("%s の後ろ跳びで、床に着いた足が滑らない", (_, ch) => {
+  const p = open(ch, (ch + 1) % 4, 300, solid); let was: number[][] | null = null, seen = 0; for (let t = 0; t < 34; t++) { p.go(t < 2 || t === 4 || t === 5 ? IN.L : 0); const at = p.s.actors[0].s!.at, now = [at.toeN.slice(), at.toeF.slice()]; if (was && p.w.p[0].st === S.BACKDASH) now.forEach((q, i) => { if (q[1] > 4.5 || was![i][1] > 4.5) return; seen++; expect(Math.abs(q[0] - was![i][0])).toBeLessThan(10); }); was = now; } expect(seen).toBeGreaterThan(1);
+});
+describe.each(NAMES)("%s が地上から振り下ろす中段は", (_, a) => {
+  test.each(NAMES)("%s の体を前へ折る", (_n, b) => {
+    const p = open(a, b, 100, solid); let lean = NaN; drive(p, "6B", 80, () => { const o = p.w.p[1]; if (o.st !== S.HIT || p.w.stop || o.t !== 6) return; const at = p.s.actors[1].s!.at; lean = (Math.atan2((at.neck[0] - at.pelvis[0]) * o.face, at.neck[1] - at.pelvis[1]) * 180) / Math.PI; }); expect(lean).toBeGreaterThan(24);
+  });
+});
