@@ -63,7 +63,7 @@ test.each([["モズ", 0], ["ゴズ", 1]] as const)("%s は、跳ぶ向きで体�
 });
 test("試合を通して、当たった瞬間に手足が届き、体が跳ばず、宙で急に回らず、倒れた体が床に沈まず揺れない", () => {
   const reach: number[] = [], leap: number[] = [], slip: number[] = [], sway: number[] = [], spin: number[] = [], jerk: number[] = [], fold: number[] = [], lead: number[] = [], hauled: number[] = [], sunk = new Map<number, number[]>(); let stood = 0;
-  for (const [a, b, seed] of [[0, 1, 3], [2, 3, 5]]) {
+  for (const [a, b, seed] of [[0, 1, 3], [2, 3, 5], [3, 1, 8]]) {
     const { w, s, next } = duel(a, b, seed, solid); let round = w.round, was: { chest: P3; pelvis: P3; st: number; key: string; lean: number; trunk: number[] }[] = [], stop = 0;
     for (let t = 0; t < 3600; t++) {
       next(); if (w.round !== round) { round = w.round; was = []; s.actors.forEach((k, i) => { stood++; expect(k.s!.at.head[1]).toBeGreaterThan([170, 165, 120, 170][k.ch]); expect(Math.abs(k.s!.at.pelvis[0] - w.p[i].x / U)).toBeLessThan(30); }); }
