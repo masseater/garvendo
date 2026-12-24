@@ -7,7 +7,7 @@ export const RULE = {
   scale: [100, 88, 75, 63, 52, 43, 35, 29, 24, 20, 17, 15, 13, 12, 11, 10], comboMax: 16, comboFrames: 540, juggleMax: 9, airHits: 4, reins: 2, sink: 5, slam: 1500, superFloor: 55, finale: 16,
   counterPull: 12, failPull: 7, down: 26, rise: 18, wakeThrowInv: 7, techWindow: 10, blockRunLimit: 95, entrance: 132, intro: 100, ko: 170, setLife: 420, room: 22, lying: 46, crash: 1100, crashDmg: 34,
 };
-export const AIR = { carry: 1000, lunge: 3, speed: 2200, brief: 3, dense: 60 };
+export const AIR = { carry: 1000, lunge: 3, grasp: 36, speed: 2200, brief: 3, dense: 60 };
 export type Drift = { mine: number; his: number; push: number; near: number };
 export const AERIALS: readonly { steps: readonly Drift[]; spike: readonly [number, number] }[] = [
   { steps: [{ mine: 620, his: 900, push: 420, near: 104 }, { mine: 560, his: 700, push: 520, near: 128 }, { mine: 60, his: 0, push: 700, near: 100 }], spike: [820, 1000] },

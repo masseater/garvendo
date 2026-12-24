@@ -204,7 +204,7 @@ const advance = (w: World, i: number, inp: number, see: Sight): Due => {
         if (f.bE < RULE.buffer && tied(w) && !f.airUsed) begin(w, i, "jE"); else if (f.bB < RULE.buffer) begin(w, i, "jB"); else if (f.bA < RULE.buffer && f.airUsed < RULE.airHits - 1) begin(w, i, "jA");
       }
       if (moveOf(f)?.slot === "jE" && f.t === moveOf(f)!.s) due = "pull";
-      if (f.airUsed > 1 && see.air) chase(f, o, see.vx);
+      if (see.air && (f.airUsed > 1 || Math.abs(o.x - f.x) < (driftOf(f).near + AIR.grasp) * U)) chase(f, o, see.vx);
       break;
     case S.ATK: {
       const m = moveOf(f)!;

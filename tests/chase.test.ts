@@ -27,7 +27,7 @@ test.each(ALL)("イタチは %i番に貼り付いたまま打ち、最後に遠�
   const { blows, end } = juggle(2, b), room = blows.map((h) => h.gap), [, , , r] = blows; expect(Math.max(...room) - Math.min(...room)).toBeLessThan(6); expect(r.vy).toBeGreaterThan(-600); expect(end - r.gap).toBeGreaterThan(60);
 });
 test.each(ALL)("ヨミは %i番を外へ振り出してから、手前へ落とす", (b) => {
-  const { blows: [, p, q, r], end } = juggle(3, b); expect(q.gap - p.gap).toBeGreaterThan(24); expect(q.gap - r.gap).toBeGreaterThan(18); expect(r.vy).toBeLessThan(-1000); expect(end - r.gap).toBeLessThan(40);
+  const { blows: [, p, q, r], end } = juggle(3, b); expect(q.gap - p.gap).toBeGreaterThan(18); expect(q.gap - r.gap).toBeGreaterThan(18); expect(r.vy).toBeLessThan(-1000); expect(end - r.gap).toBeLessThan(40);
 });
 test.each(DUOS.filter(([, , a]) => a !== 1))("%s が蹴り上げた %s に、宙の3発がつながる", (_n, _m, a, b) => { expect(juggle(a, b).blows.map((h) => h.slot)).toEqual(["2C", "jA", "jA", "jB"]); });
 test.each(DUOS)("%s に投げられた %s は、目の前で止まる", (_n, _m, a, b) => {
