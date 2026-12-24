@@ -40,7 +40,7 @@ else {
   const jobs: Job[] = [];
   for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) for (let i = 0; i < N; i++) jobs.push({ kind: "pair", a, b, sa: top, sb: top, seed: a * 1009 + b * 9176 + i * 77 + 5 });
   for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) for (let i = 0; i < Math.max(2, N >> 1); i++) { const s = i * 91 + a * 7 + b * 13; jobs.push(i % 2 ? { kind: "blind", a, b, sa: blind, sb: top, seed: s } : { kind: "blind~", a, b, sa: top, sb: blind, seed: s }); }
-  for (const n of PLAN_NAMES) if (!["wait", "guard", "low", "fwd", "back", "dash", "backdash", "hop"].includes(n)) for (let a = 0; a < 4; a++) if ((OWNER[n] ?? a) === a) for (let i = 0; i < Number(process.env.SPAM ?? 40); i++) jobs.push({ kind: "spam:" + n, a, b: i % 4, sa: { ...top, only: [n, "fwd", "low"], noise: 0 }, sb: top, seed: i * 31 + a });
+  for (const n of PLAN_NAMES) if (!["wait", "guard", "low", "fwd", "back", "dash", "backdash", "hop", "prowl", "stalk", "drift", "edge"].includes(n)) for (let a = 0; a < 4; a++) if ((OWNER[n] ?? a) === a) for (let i = 0; i < Number(process.env.SPAM ?? 40); i++) jobs.push({ kind: "spam:" + n, a, b: i % 4, sa: { ...top, only: [n, "fwd", "low"], noise: 0 }, sb: top, seed: i * 31 + a });
   for (let l = 0; l < 4; l++) for (let i = 0; i < N; i++) jobs.push({ kind: "level:" + l, a: i % 4, b: (i >> 2) % 4, sa: STYLES[l], sb: STYLES[l + 1], seed: i * 17 + l });
   const only = process.env.KINDS?.split(","), duo = process.env.DUO?.split(",").map(Number), chosen = jobs.filter((j) => (!only || only.some((k) => j.kind.startsWith(k))) && (!duo || (j.a !== j.b && duo.includes(j.a) && duo.includes(j.b))));
   const parts: Job[][] = [[], [], [], []]; chosen.forEach((j, i) => parts[i % 4].push(j));
