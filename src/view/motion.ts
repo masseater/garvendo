@@ -5,7 +5,7 @@ import { RULE, SPINS, U } from "../tuning.ts";
 import { limbOf, type Limb } from "./limb.ts";
 import { FALLS, flopOf, jackOf, lieOf, RISES, stirred } from "./fall.ts";
 import { crowded, gloat, gloats } from "./loom.ts";
-import { behind, BOOKS, ENTER, GRAND, k, LEAPS, mix, ON, plus, recoil, RITES, SWAYS, X, type Pose, type Zone } from "./pose.ts";
+import { behind, BOOKS, ENTER, GRAND, k, LEAPS, mix, ON, plus, recoil, RITES, SQUATS, SWAYS, X, type Pose, type Sway, type Zone } from "./pose.ts";
 import { buckled, type Midair } from "./midair.ts";
 import { FRAMES, solve } from "./rig.ts";
 import { flying, pulling, type Sling } from "./sling.ts";
@@ -20,7 +20,8 @@ const limb = (ch: number, slot: string): Limb => { const k = ch + slot; let l = 
 export const actOf = (f: Fighter, m: Move): string => (m.slot === "jA" && f.airUsed > 1 ? `jA${Math.min(3, f.airUsed)}` : m.slot);
 export const tread = (p: Pose, ix: number, iy: number): Step => ({ x: p[ix], y: p[iy], free: p[iy] > 4, due: 0 });
 export const aim = (pose: Pose, key: string, half = 3, more: Partial<Aim> = {}): Aim => ({ pose: pose.slice(), n: tread(pose, X.nfx, X.nfy), f: tread(pose, X.ffx, X.ffy), key, half, walk: false, run: false, skid: 0, limp: 0, loose: 1, hot: 0, bite: 0, limb: null, rem: 0, yaw: 34, snap: 0.5, lift: 0, whip: 0, ...more });
-export const stand = (ch: number, clock: number, k = 1): Pose => { const p = BOOKS[ch].idle[0].slice(), { T, gain, step, w, tic } = SWAYS[ch], a = (clock / T) * Math.PI * 2, foot = step[1][Math.floor(clock / step[0]) % step[1].length]; p[X.nfx] += foot[0]; p[X.ffx] += foot[1]; for (const [c, amp, f, ph] of w) { const x = a * f - ph; p[c] += amp * gain * k * (Math.sin(x) + 0.16 * Math.sin(2 * x)); } if (tic) { const [every, len, cs] = tic, q = (clock % every) / len; if (q < 1) for (const [c, amp] of cs) p[c] += amp * k * Math.sin(Math.PI * q ** 0.5); } return p; };
+const swayed = (rest: Pose, { T, gain, step, w, tic }: Sway, clock: number, k = 1): Pose => { const p = rest.slice(), a = (clock / T) * Math.PI * 2, foot = step[1][Math.floor(clock / step[0]) % step[1].length]; p[X.nfx] += foot[0]; p[X.ffx] += foot[1]; for (const [c, amp, f, ph] of w) { const x = a * f - ph; p[c] += amp * gain * k * (Math.sin(x) + 0.16 * Math.sin(2 * x)); } if (tic) { const [every, len, cs] = tic, q = (clock % every) / len; if (q < 1) for (const [c, amp] of cs) p[c] += amp * k * Math.sin(Math.PI * q ** 0.5); } return p; };
+export const stand = (ch: number, clock: number, k = 1): Pose => swayed(BOOKS[ch].idle[0], SWAYS[ch], clock, k);
 const alive = (p: Pose, ch: number, clock: number, k: number): Pose => { const q = p.slice(), { T, gain, w } = SWAYS[ch], a = (clock / T) * Math.PI * 2; for (const [c, amp, f, ph] of w) q[c] += amp * gain * k * Math.sin(a * f - ph); return q; };
 const LEAN = [17, 20, 4, 15], lift = (f: Fighter): Pose => { const ch = f.ch, v = f.vy / castOf(f).jumpV, L = LEAPS[ch], p = flow([[0.5, L[0]], [4.5, L[1]], [10, L[2]], [15.5, L[3]], [19.5, L[4]]], (1 - v) * 10, 0.5), go = Math.abs(f.vx) > 60 ? Math.sign(f.vx * f.face) : 0, k = soft(1 - Math.abs(v) * 0.7); p[X.lean] += go * LEAN[ch] * k; p[X.hd] -= go * LEAN[ch] * 0.6 * k; p[X.nfx] -= go * [22, 24, 10, 20][ch] * k; p[X.ffx] += [8, 6, 8, 10][ch] * k + (go < 0 ? 16 * k : 0); p[X.nfy] += Math.max(0, go) * 16 * k; p[X.ffy] += Math.min(0, go) * -8 * k; p[X.nhx] -= go * 16 * k; p[X.fhx] -= go * 12 * k; if (ch === 3 && f.airUsed) for (const [c, v] of [[X.nhx, -38], [X.nhy, -44], [X.fhx, 46], [X.fhy, -40]]) p[c] = v; return p; };
 export const tumble = (f: Fighter): number => { const v = f.vy / castOf(f).jumpV; return Math.PI * 2 * soft((0.8 - v) / 1.45); };
@@ -123,7 +124,7 @@ export const draw = (w: World, i: number, me: Self): Aim => {
   }
   if (f.st === S.AIR) { const p = lift(f); return aim(p, "air", 2, { n: { ...tread(p, X.nfx, X.nfy), free: true }, f: { ...tread(p, X.ffx, X.ffy), free: true } }); }
   if (f.guard && threat(w, i)) return aim(f.crouch ? b.guardLow : mix(idle, b.guard, 0.85), "ward" + f.crouch, 2);
-  if (f.crouch) { const p = b.crouch.slice(); for (const c of [X.py, X.nhy, X.fhy, X.bend, X.hd]) p[c] += (idle[c] - b.idle[0][c]) * 0.7; p[X.nfx] = b.idle[0][X.nfx]; p[X.ffx] = b.idle[0][X.ffx]; return aim(strained(w, i, p, me.clock, 0.45), "low", 2.6); }
+  if (f.crouch) { const p = swayed(b.crouch, SQUATS[ch], me.clock); p[X.nfx] = b.idle[0][X.nfx]; p[X.ffx] = b.idle[0][X.ffx]; return aim(strained(w, i, p, me.clock, 0.45), "low", 2.6); }
   if (Math.abs(f.vx) > 20) { const go = f.vx * f.face > 0, [A, B] = go ? b.walk : b.walk.slice(2), up = mix(A, B, 0.5 + me.beat * 0.5), late = mix(A, B, 0.5 + me.wake * 0.5); for (const c of TRAILS) up[c] = late[c]; up[X.py] = b.idle[0][X.py] + 3; for (const c of [X.nfx, X.nfy, X.ffx, X.ffy]) up[c] = b.idle[0][c]; up[X.hy] += me.wake * [2, 3, 4, 0][ch]; up[X.side] += me.beat * [3, 6, 3, 4][ch]; up[X.hd] += Math.abs(me.beat) * [2, 5, 2, 2][ch]; up[X.lean] += (Math.abs(me.beat) - 0.5) * [10, 10, 8, 6][ch]; if (ch === 0) up[X.w] += (Math.abs(me.wake) - 0.4) * 16; return aim(strained(w, i, up, me.clock, go ? 0.35 : 0.66), go ? "walk" : "retreat", 3.4, { walk: true }); }
   if (me.after) return parting(ch, me.after.slot, idle, me.after.t);
   return aim(strained(w, i, gloat(w, i, idle, me.clock), me.clock, 0.6), "idle", 4.2);

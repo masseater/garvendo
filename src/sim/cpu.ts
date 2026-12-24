@@ -170,7 +170,7 @@ const juggler = (me: number, roll: Rand, style: Style) => {
 export type Cpu = { next: (w: World) => number; last: () => string };
 export const createCpu = (me: number, seed: number, style: Style): Cpu => {
   const r = random(seed), pct = () => r() % 100, seen: World[] = [], juggle = juggler(me, r, style), lag = () => seen.reduce((n, q, i) => n + (i && !q.freeze ? 1 : 0), 0);
-  let run = runner(PLANS.wait), name = "wait", think = 0, foeSeen: { plan: string; wait: number }[] = [], lastFoe = -1, idle = 0, mark = 0, tried = "", warned = -1, custom: Beat[] | null = null, lazy = false; const memory: Record<string, number> = {}, parries: number[] = [];
+  let run = runner(PLANS.wait), name = "wait", think = 0, foeSeen: { plan: string; wait: number }[] = [], lastFoe = -1, idle = 0, mark = 0, tried = "", warned = -1, custom: Beat[] | null = null, lazy = false, squat = 0, upright = false; const memory: Record<string, number> = {}, parries: number[] = [];
   const all = (style.only ?? PLAN_NAMES).filter((n) => !(style.blind && SYSTEM.has(n)) && !style.ban?.includes(n) && planOf(OWNER[n] ?? 0, n).filter((b) => b.link).length <= (style.links ?? 99));
   const press = (w: World, belief: World): string => {
     const f = belief.p[me], o = belief.p[1 - me], left = rising(o), taut = tied(w) && !style.blind, d = Math.abs(f.x - o.x), rest = left - TOWED[f.ch], tow = taut && d > 220 * U && rest > 8; if (pct() < (style.press ?? 0)) {
@@ -236,7 +236,8 @@ export const createCpu = (me: number, seed: number, style: Style): Cpu => {
         if (left > -om.a && ((om.line === "any" && tied(w)) || Math.abs(w.p[0].x - w.p[1].x) / U < om.box[1] + 70 + Math.max(0, dash))) { warned = born; if (pct() < (style.reflex ?? 0)) { const at = run.i; if (!run.done && run.plan[at]?.until) run.plan = run.plan.map((b, k) => (k === at ? { ...b, dir: om.level === "over" ? 4 : 1 } : b)); else { name = om.level === "over" ? "guard" : "low"; tried = ""; run = runner(planOf(f.ch, name)); think = Math.max(6, left + om.a + 5); } } }
       }
       if (ready && w.stop === 0 && w.freeze === 0 && (run.done || (think <= 0 && IDLE.has(name)))) { const worth = w.p[me].hp - w.p[1 - me].hp; if (style.learn && tried) for (const k of Object.keys(memory)) if (k !== tried) memory[k] *= 0.985; if (style.learn && tried) memory[tried] = (memory[tried] ?? 0) * 0.72 + Math.max(-90, Math.min(90, worth - mark || (IDLE.has(tried) ? 0 : -26))) * 0.28; name = choose(w); mark = worth; tried = name; run = runner(custom ?? planOf(f.ch, name)); custom = null; think = FOOT.has(name) ? 13 + (r() % 9) : style.think + (r() % 5); }
-      return play(run, f, w.stop > 0 || w.freeze > 0, w.p[1 - me], !style.blind && !style.ban?.includes("sup") && superReady(w, f));
+      const keys = play(run, f, w.stop > 0 || w.freeze > 0, w.p[1 - me], !style.blind && !style.ban?.includes("sup") && superReady(w, f)), calm = foe.st === S.FREE && Math.abs(foe.x - f.x) > 240 * U; squat = f.st === S.FREE && f.crouch ? squat + 1 : 0;
+      upright = calm && (keys & IN.D) > 0 && (upright || squat > 12); return upright ? keys & ~IN.D : keys;
     },
   };
 };
