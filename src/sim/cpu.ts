@@ -105,17 +105,21 @@ const value = (w: World, me: number, h0: number, g0: number, blind: boolean): nu
   return v;
 };
 type Foe = Beat[] & { lead?: { mv: number; t: number } };
-export const evaluate = (belief: World, me: number, plan: Beat[], foes: Foe[], depth: number, blind: boolean, fear = 0.28): number => {
-  let total = 0, worst = 1e9;
+export const MUSE = 6, TOIL = 4000, HOPELESS = 60;
+let toil = 0;
+export const toiled = () => toil;
+export const evaluate = (belief: World, me: number, plan: Beat[], foes: Foe[], depth: number, blind: boolean, fear = 0.28, floor = -1e9): number => {
+  let total = 0, worst = 1e9, met = 0;
   for (const foe of foes) {
     const w = cloneWorld(belief);
     w.stop = 0; w.freeze = 0;
     const h0 = w.p[me].hp, g0 = w.p[1 - me].hp, a = runner(plan), b = runner(foe), q = w.p[1 - me]; let burnt = 0;
     if (foe.lead && q.st === S.FREE) { q.st = S.ATK; q.mv = foe.lead.mv; q.t = foe.lead.t; q.struck = 0; q.contact = 0; b.i = 1; }
-    const beaten = (i: number) => w.p[1 - i].combo > 0 && (w.p[i].st === S.HIT || w.p[i].st === S.AIRHIT); for (let k = 0; k < depth || (k < depth * 3 && ((!a.done && beaten(1 - me)) || (!b.done && beaten(me)))); k++) { const mine = play(a, w.p[me], w.stop > 0 || w.freeze > 0, w.p[1 - me], superReady(w, w.p[me])), other = play(b, w.p[1 - me], w.stop > 0 || w.freeze > 0, w.p[me], superReady(w, w.p[1 - me])); if (me === 0) step(w, mine, other); else step(w, other, mine); const m = moveOf(w.p[me]); if (m?.slot === "SP" && burnt !== 2) burnt = w.p[me].contact === 2 || w.p[me].grab ? 2 : 1; }
-    const v = value(w, me, h0, g0, blind) - (burnt === 1 ? 45 : 0); total += v; worst = Math.min(worst, v);
+    const beaten = (i: number) => w.p[1 - i].combo > 0 && (w.p[i].st === S.HIT || w.p[i].st === S.AIRHIT); for (let k = 0; k < depth || (k < depth * 3 && ((!a.done && beaten(1 - me)) || (!b.done && beaten(me)))); k++) { const mine = play(a, w.p[me], w.stop > 0 || w.freeze > 0, w.p[1 - me], superReady(w, w.p[me])), other = play(b, w.p[1 - me], w.stop > 0 || w.freeze > 0, w.p[me], superReady(w, w.p[1 - me])); if (me === 0) step(w, mine, other); else step(w, other, mine); toil++; const m = moveOf(w.p[me]); if (m?.slot === "SP" && burnt !== 2) burnt = w.p[me].contact === 2 || w.p[me].grab ? 2 : 1; }
+    const v = value(w, me, h0, g0, blind) - (burnt === 1 ? 45 : 0); total += v; worst = Math.min(worst, v); met++;
+    if (met === 2 && (total / 2) * (1 - fear) + worst * fear < floor) break;
   }
-  return (total / foes.length) * (1 - fear) + worst * fear;
+  return (total / met) * (1 - fear) + worst * fear;
 };
 export const situationOf = (w: World, me: number): Habit["situation"] | "mid" => {
   const f = w.p[me], o = w.p[1 - me], d = Math.abs(f.x - o.x) / U;
@@ -132,6 +136,7 @@ const expect = (o: Fighter, n: number): Fighter => {
   else if (f.st === S.DASH || f.st === S.BACKDASH || f.st === S.FREE) f.x += f.vx * Math.min(n, 8);
   f.x = Math.max(STAGE.left, Math.min(STAGE.right, f.x)); return f;
 };
+const ahead = (o: Fighter, n: number): Fighter => { const f = expect(o, n); if (n > 0 && f.y === 0 && (f.st === S.LAND || f.st === S.DASH || f.st === S.BACKDASH || f.st === S.REEL)) { f.st = S.FREE; f.t = 0; f.vx = 0; } return f; };
 const slack = (o: Fighter, n: number) => { const m = moveOf(o); return o.y > 0 ? 0 : o.st === S.FREE ? o.t + n : m && o.st === S.ATK ? o.t + n - totalOf(m) : o.st === S.HIT || o.st === S.BLOCK ? o.t + n - o.stun : 0; };
 const short = (ch: number, n: string) => { const plan = planOf(ch, n), at = plan.findIndex((x) => meleeOf(ch, x) < 1e9); return at < 0 || plan.slice(0, at).some((x) => x.dir > 5 || x.fly || x.until || x.btn) ? 1e9 : meleeOf(ch, plan[at]) / U; };
 const reachOf = (o: Fighter) => { const m = o.st === S.ATK ? moveOf(o) : null; return m && m.dmg > 0 ? m.box[1] + 60 + Math.max(0, m.go ? m.go.reduce((s, g) => s + ((g[1] - g[0]) * g[2]) / U, 0) : 0) : 0; };
@@ -140,6 +145,7 @@ const LEAD: Record<string, string> = { jab: "5A", lowjab: "2A", poke: "5B", swee
 const SNARE = CAST.map((_, ch): Beat[] => [{ dir: 1, btn: 0, n: 90, link: false, snare: true }, ...planOf(ch, "tug")]);
 const CHAIN: Slot[] = ["SP", "5E", "6E", "4E", "2E", "jE", "4T"];
 const MEATY: Record<string, Slot> = { lowUp: "2A", jabUp: "5A", lowjab: "2A", pokeTug: "5B", sweep: "2B", over: "6B", overLong: "6B", throw: "T", lash: "6E", c5: "5C", wave: "2E" }, WAKE = ["low", "guard", "guard", "yieldPoke", "yieldPoke", "yieldGuard", "jab", "c2", "throw", "hop", "backdash", "tug"];
+const soon = (f: Fighter): number => { const m = moveOf(f), c = CAST[f.ch]; if (f.y > 0) return f.st === S.AIR || f.st === S.ATK ? falling(f) + RULE.landing : 99; switch (f.st) { case S.FREE: return 0; case S.ATK: return m ? totalOf(m) - f.t : 0; case S.HIT: case S.BLOCK: case S.REEL: return f.stun - f.t; case S.RISE: return RULE.rise - f.t; case S.DASH: return c.dashT - f.t; case S.BACKDASH: return c.backT - f.t; case S.LAND: return RULE.landing - f.t; default: return 99; } };
 const pause = (dir: number, n: number): Beat[] => (n > 0 ? [{ dir, btn: 0, n, link: false }] : []);
 const falling = (o: Fighter) => { let y = o.y, v = o.vy, n = 0; for (const g = fallOf(o); y > 0 && n < 60; n++) { y += v; v -= g; } return n; };
 const rising = (o: Fighter) => (o.st === S.AIRHIT ? falling(o) + RULE.down + RULE.rise : o.st === S.DOWN ? Math.max(0, RULE.down - o.t) + RULE.rise : o.st === S.RISE ? Math.max(0, RULE.rise - o.t) : 0);
@@ -169,49 +175,49 @@ const juggler = (me: number, roll: Rand, style: Style) => {
 };
 export type Cpu = { next: (w: World) => number; last: () => string };
 export const createCpu = (me: number, seed: number, style: Style): Cpu => {
-  const r = random(seed), pct = () => r() % 100, seen: World[] = [], juggle = juggler(me, r, style), lag = () => seen.reduce((n, q, i) => n + (i && !q.freeze ? 1 : 0), 0);
-  let run = runner(PLANS.wait), name = "wait", think = 0, foeSeen: { plan: string; wait: number }[] = [], lastFoe = -1, idle = 0, mark = 0, tried = "", warned = -1, custom: Beat[] | null = null, lazy = false, squat = 0, upright = false; const memory: Record<string, number> = {}, parries: number[] = [];
+  const r = random(seed), pct = () => r() % 100, seen: World[] = [], juggle = juggler(me, r, style), lag = (from = 0) => seen.reduce((n, q, i) => n + (i > from && !q.freeze ? 1 : 0), 0);
+  let run = runner(PLANS.wait), name = "wait", think = 0, foeSeen: { plan: string; wait: number }[] = [], lastFoe = -1, idle = 0, mark = 0, tried = "", warned = -1, custom: Beat[] | null = null, lazy = false, squat = 0, upright = false, muse: { gen: Generator<undefined, string>; left: number; free: number; name: string | null } | null = null; const lead = style.only ? 0 : MUSE, memory: Record<string, number> = {}, parries: number[] = [];
   const all = (style.only ?? PLAN_NAMES).filter((n) => !(style.blind && SYSTEM.has(n)) && !style.ban?.includes(n) && planOf(OWNER[n] ?? 0, n).filter((b) => b.link).length <= (style.links ?? 99));
-  const press = (w: World, belief: World): string => {
+  const press = function* (w: World, belief: World): Generator<undefined, string> {
     const f = belief.p[me], o = belief.p[1 - me], left = rising(o), taut = tied(w) && !style.blind, d = Math.abs(f.x - o.x), rest = left - TOWED[f.ch], tow = taut && d > 220 * U && rest > 8; if (pct() < (style.press ?? 0)) {
       const foes: Foe[] = Array.from({ length: style.samples + 2 }, (_, k) => [...pause(5, left - 2), ...(k % 3 === 0 ? SNARE[o.ch] : planOf(o.ch, WAKE[r() % WAKE.length]))]), slip = (r() % 4) - Math.round((100 - (style.press ?? 0)) / 12), ways = Object.keys(MEATY).filter((n) => all.includes(n)).map((n) => ({ n, plan: greeting(f, o, n, left, slip, taut) })), stand = closing(f.ch, d - (castOf(f).width + castOf(o).width + RULE.lying + 34) * U, left - 4); if (stand) ways.push({ n: "guard", plan: [...stand, ...pause(1, 16)] });
       const near = { ...o, x: o.x + Math.sign(f.x - o.x) * Math.max(0, Math.trunc((d - ROPE.stand) / (castOf(o).heavy ? 3 : 2))) }; if (tow) for (const n of CLOSE) if (all.includes(n)) { const plan = greeting(f, near, n, rest, slip, taut); if (plan) ways.push({ n, plan: [...TOW, ...pause(5, TOWED[f.ch] - 5), ...plan] }); }
-      const best = ways.flatMap(({ n, plan }) => (plan ? [{ n, plan, v: evaluate(belief, me, plan, foes, left + 44, style.blind ?? false, style.fear) + (pct() / 100) * (style.noise + 12) + (style.learn ? (memory[n] ?? 0) * 0.55 : 0) }] : [])).sort((a, b) => b.v - a.v)[0]; if (best && best.v > 0) { custom = best.plan; return best.n; }
+      let best: { n: string; plan: Beat[]; v: number } | null = null; for (const { n, plan } of ways) { if (!plan) continue; const v = evaluate(belief, me, plan, foes, left + 44, style.blind ?? false, style.fear) + (pct() / 100) * (style.noise + 12) + (style.learn ? (memory[n] ?? 0) * 0.55 : 0); if (!best || v > best.v) best = { n, plan, v }; yield; } if (best && best.v > 0) { custom = best.plan; return best.n; }
     }
     return tow ? "strHaul" : d > 330 * U ? "dash" : d > 180 * U ? "fwd" : "guard";
   };
-  const wake = (w: World, belief: World): string => {
+  const wake = function* (w: World, belief: World): Generator<undefined, string> {
     const f = belief.p[me], o = belief.p[1 - me], left = rising(f), kinds = Object.keys(MEATY), foes: Foe[] = Array.from({ length: style.samples + 3 }, () => { for (let k = 0; k < 4; k++) { const g = greeting(o, f, kinds[r() % kinds.length], left, r() % 3, tied(w)); if (g) return g; } return PLANS.low; });
-    const best = [...new Set(WAKE)].filter((n) => all.includes(n)).map((n) => { const plan = [...pause(1, left - 1), ...planOf(f.ch, n)]; return { n, plan, v: evaluate(belief, me, plan, foes, left + 36, style.blind ?? false, style.fear) + (pct() / 100) * (style.noise + 12) }; }).sort((a, b) => b.v - a.v)[0]; custom = best.plan; return best.n;
+    let best = { n: "guard", plan: planOf(f.ch, "guard"), v: -1e9 }; for (const n of new Set(WAKE)) { if (!all.includes(n)) continue; const plan = [...pause(1, left - 1), ...planOf(f.ch, n)], v = evaluate(belief, me, plan, foes, left + 36, style.blind ?? false, style.fear) + (pct() / 100) * (style.noise + 12); if (v > best.v) best = { n, plan, v }; yield; } custom = best.plan; return best.n;
   };
-  const choose = (w: World) => {
-    const names = all.filter((n) => (OWNER[n] ?? w.p[me].ch) === w.p[me].ch), old = seen[0], belief = cloneWorld(w); belief.p[1 - me] = expect(old.p[1 - me], lag());
+  const choose = function* (w: World): Generator<undefined, string> {
+    const names = all.filter((n) => (OWNER[n] ?? w.p[me].ch) === w.p[me].ch), fresh = Math.min(lead, seen.length - 1), old = seen[fresh], late = lag(fresh) + lead, belief = cloneWorld(w); belief.p[me] = ahead(w.p[me], lead); belief.p[1 - me] = expect(old.p[1 - me], late);
     belief.p[1 - me].hp = w.p[1 - me].hp;
     const mid = belief.p[me], ob = belief.p[1 - me], side = Math.sign(old.p[1 - me].x - old.p[me].x) || mid.face, room = (castOf(mid).width + castOf(ob).width + RULE.room) * U;
     if (mid.y === 0 && ob.y === 0 && (ob.x - mid.x) * side < room) { ob.x = Math.max(STAGE.left, Math.min(STAGE.right, mid.x + side * room)); ob.face = -side; mid.face = side; }
     const sit = situationOf(belief, me);
-    if (!style.only && (w.p[1 - me].st !== S.AIRHIT || w.p[1 - me].launched >= RULE.juggleMax) && rising(belief.p[1 - me]) > 7) return press(w, belief);
-    if (!style.only && (sit === "mid" || sit === "near" || sit === "blocked") && pct() < (style.patience ?? 0) * (slack(old.p[1 - me], lag()) > 0 ? 1.6 : 0.3)) { const n = PATIENT[r() % PATIENT.length]; if (all.includes(n) && !(short(mid.ch, n) < Math.abs(mid.x - ob.x) / U)) return n; }
+    if (!style.only && (w.p[1 - me].st !== S.AIRHIT || w.p[1 - me].launched >= RULE.juggleMax) && rising(belief.p[1 - me]) > 7) return yield* press(w, belief);
+    if (!style.only && (sit === "mid" || sit === "near" || sit === "blocked") && pct() < (style.patience ?? 0) * (slack(old.p[1 - me], late) > 0 ? 1.6 : 0.3)) { const n = PATIENT[r() % PATIENT.length]; if (all.includes(n) && !(short(mid.ch, n) < Math.abs(mid.x - ob.x) / U)) return n; }
     if (!style.only) for (const h of style.habits) if (h.situation === sit && pct() < h.rate) return h.plan;
-    if (!style.only && mid.st === S.RISE && pct() < (style.press ?? 0)) return wake(w, belief);
+    if (!style.only && mid.st === S.RISE && pct() < (style.press ?? 0)) return yield* wake(w, belief);
     if (!style.only && (sit === "mid" || sit === "far") && mid.st === S.FREE && old.p[1 - me].y === 0 && !w.p[1 - me].root && pct() < (style.roam ?? 0) && reachOf(old.p[1 - me]) < Math.abs(mid.x - ob.x) / U) { const over = Math.abs(mid.x - ob.x) / U - IDEAL[mid.ch]; return over > 90 ? (pct() < 60 ? "stalk" : pct() < 40 ? "dash" : "prowl") : over < -50 ? (pct() < 70 ? "drift" : "edge") : pct() < 50 ? "prowl" : "drift"; }
-    const foeCh = w.p[1 - me].ch, mine = w.p[me].ch, free = slack(old.p[1 - me], lag()), foes: Foe[] = [], stale = foeSeen.slice(-12).filter((x) => x.plan === foeSeen.at(-1)!.plan), stuck = stale.length >= 8, recall = (n: string): Foe => { if (!style.learn || foeSeen.length < 3 || pct() > (stuck ? 95 : 70)) return later(r, planOf(foeCh, n)); const pool = stuck ? stale : foeSeen, q = pool[r() % pool.length]; if (q.plan === "tug") return SNARE[foeCh]; if (stuck || foeSeen.filter((x) => x.plan === q.plan).length * 3 > foeSeen.length) { const m = CAST[foeCh].moves.find((x) => x.slot === LEAD[q.plan]); if (m && free > q.wait) return Object.assign([...planOf(foeCh, q.plan)], { lead: { mv: CAST[foeCh].moves.indexOf(m), t: (free - q.wait) % totalOf(m) } }); if (m) return [{ dir: 5, btn: 0, n: 60, link: false, reach: (m.box[1] + 24) * U }, ...planOf(foeCh, q.plan)]; } return later(r, planOf(foeCh, q.plan), Math.max(0, q.wait + (r() % 3) - 1)); };
+    const foeCh = w.p[1 - me].ch, mine = w.p[me].ch, free = slack(old.p[1 - me], late), foes: Foe[] = [], stale = foeSeen.slice(-12).filter((x) => x.plan === foeSeen.at(-1)!.plan), stuck = stale.length >= 8, recall = (n: string): Foe => { if (!style.learn || foeSeen.length < 3 || pct() > (stuck ? 95 : 70)) return later(r, planOf(foeCh, n)); const pool = stuck ? stale : foeSeen, q = pool[r() % pool.length]; if (q.plan === "tug") return SNARE[foeCh]; if (stuck || foeSeen.filter((x) => x.plan === q.plan).length * 3 > foeSeen.length) { const m = CAST[foeCh].moves.find((x) => x.slot === LEAD[q.plan]); if (m && free > q.wait) return Object.assign([...planOf(foeCh, q.plan)], { lead: { mv: CAST[foeCh].moves.indexOf(m), t: (free - q.wait) % totalOf(m) } }); if (m) return [{ dir: 5, btn: 0, n: 60, link: false, reach: (m.box[1] + 24) * U }, ...planOf(foeCh, q.plan)]; } return later(r, planOf(foeCh, q.plan), Math.max(0, q.wait + (r() % 3) - 1)); };
     const om = moveOf(old.p[1 - me]), chasing = !!om?.chain && old.p[1 - me].st === S.ATK && old.p[1 - me].contact > 0;
     const string = stuck && om ? planOf(foeCh, stale[0].plan) : [], at = string.findIndex((b) => b.btn && String(b.dir) === om!.slot[0] && b.btn === BTN[om!.slot[1]]), rest = at < 0 ? [] : string.slice(at + 1);
     const guess = (i: number): Foe => chasing && rest.some((b) => b.btn) && i % 5 < 4 ? rest : chasing && i % 2 === 0 ? PLANS[["strB", "strC", "strT"][(i >> 1) % 3]] : recall(FOES[r() % FOES.length]);
     for (let i = 0; i < style.samples; i++) foes.push(guess(i));
     const pool = style.only ? names : [...new Set(["low", "guard", ...(style.wide ?? 13) >= names.length ? names : Array.from({ length: style.wide ?? 13 }, () => names[r() % names.length])])];
-    const scored: { n: string; v: number }[] = [];
+    const scored: { n: string; v: number }[] = []; let top = -1e9;
     for (const n of pool) {
       if (n === "sup" && (!superReady(w, w.p[me]) || (!style.only && (old.p[1 - me].st === S.DOWN || old.p[1 - me].st === S.RISE)))) continue;
       if (!style.only && short(mine, n) < Math.abs(mid.x - ob.x) / U) continue;
-      const v = evaluate(belief, me, planOf(mine, n), foes, style.depth, style.blind ?? false, style.fear) + (pct() / 100) * style.noise + (style.learn ? (memory[n] ?? 0) * 0.55 : 0);
-      scored.push({ n, v });
+      const raw = evaluate(belief, me, planOf(mine, n), foes, style.depth, style.blind ?? false, style.fear, top - HOPELESS); top = Math.max(top, raw);
+      scored.push({ n, v: raw + (pct() / 100) * style.noise + (style.learn ? (memory[n] ?? 0) * 0.55 : 0) }); yield;
     }
     scored.sort((a, b) => b.v - a.v);
     if (style.recheck && scored.length > 1) {
       const more = Array.from({ length: style.recheck }, (_, i) => guess(i)), few = scored.slice(0, 7);
-      for (const c of few) c.v = (c.v * style.samples + evaluate(belief, me, planOf(mine, c.n), more, style.depth, style.blind ?? false, style.fear) * style.recheck * 1.6) / (style.samples + style.recheck * 1.6);
+      for (const c of few) { let v = 0; for (let k = 0; k < more.length; k += 5) { const part = more.slice(k, k + 5); v += evaluate(belief, me, planOf(mine, c.n), part, style.depth, style.blind ?? false, style.fear) * part.length; yield; } c.v = (c.v * style.samples + (v / more.length) * style.recheck * 1.6) / (style.samples + style.recheck * 1.6); }
       scored.splice(0, few.length, ...few.sort((a, b) => b.v - a.v));
     }
     let best = scored[0]?.n ?? names[0];
@@ -221,22 +227,26 @@ export const createCpu = (me: number, seed: number, style: Style): Cpu => {
   return {
     last: () => name,
     next: (w) => {
-      if (w.phase !== PHASE.FIGHT) { seen.length = 0; tried = ""; return 0; }
+      if (w.phase !== PHASE.FIGHT) { seen.length = 0; tried = ""; muse = null; custom = null; return 0; }
       if (w.stop === 0) { seen.push(cloneWorld(w)); if (seen.length > style.delay) seen.shift(); } else if (seen.length === 0) seen.push(cloneWorld(w));
       const f = w.p[me], om = moveOf(seen[0].p[1 - me]);
       for (const e of w.ev) if (e.k === "tug" && e.who === 1 - me && (e.note === "guard" || e.note === "guardmiss")) parries.push(w.f + style.delay);
       if (parries.length && w.f >= parries[0]) { parries.shift(); if (style.learn) foeSeen.push({ plan: "yieldPoke", wait: 0 }); }
       if (style.learn && om && lastFoe < 0) { const map: Record<string, string> = { "5A": "jab", "2A": "lowjab", "5B": "poke", "2B": "sweep", "6B": "over", T: "throw", jB: "jumpB", jA: "jumpA", "5C": "c5", "6C": "c6", "2C": "c2", "4C": "c4", SP: "sup", "5E": "tug", "6E": "lash", "4E": "reel", "2E": "wave", jE: "airTug", "4T": "whirl" }; foeSeen.push({ plan: map[om.slot], wait: Math.min(18, idle) }); if (foeSeen.length > 24) foeSeen = foeSeen.slice(-24); }
       lastFoe = seen[0].p[1 - me].mv; if (seen[0].p[1 - me].st === S.FREE) idle = seen[0].p[1 - me].t;
-      think--; if (f.st === S.DOWN) { if (f.t < 2) lazy = pct() < (style.linger ?? 0); run.done = true; return lazy ? IN.D : 0; }
-      const flow = juggle(w); if (flow !== null) { run.done = true; return flow; }
+      think--; if (f.st === S.DOWN) { if (f.t < 2) lazy = pct() < (style.linger ?? 0); run.done = true; muse = null; custom = null; return lazy ? IN.D : 0; }
+      const flow = juggle(w); if (flow !== null) { run.done = true; muse = null; custom = null; return flow; }
       const ready = f.st === S.FREE || f.st === S.BLOCK || f.st === S.RISE, foe = seen[0].p[1 - me], born = seen[0].f - foe.t;
       if (ready && !style.only && om && foe.st === S.ATK && om.dmg > 0 && om.level !== "throw" && Math.abs(born - warned) > 2 && (IDLE.has(name) || run.done || run.plan[run.i]?.until)) {
         const left = om.s - foe.t - lag(), dash = om.go ? om.go.reduce((s, g) => s + ((g[1] - g[0]) * g[2]) / U, 0) : 0;
-        if (left > -om.a && ((om.line === "any" && tied(w)) || Math.abs(w.p[0].x - w.p[1].x) / U < om.box[1] + 70 + Math.max(0, dash))) { warned = born; if (pct() < (style.reflex ?? 0)) { const at = run.i; if (!run.done && run.plan[at]?.until) run.plan = run.plan.map((b, k) => (k === at ? { ...b, dir: om.level === "over" ? 4 : 1 } : b)); else { name = om.level === "over" ? "guard" : "low"; tried = ""; run = runner(planOf(f.ch, name)); think = Math.max(6, left + om.a + 5); } } }
+        if (left > -om.a && ((om.line === "any" && tied(w)) || Math.abs(w.p[0].x - w.p[1].x) / U < om.box[1] + 70 + Math.max(0, dash))) { warned = born; if (pct() < (style.reflex ?? 0)) { muse = null; custom = null; const at = run.i; if (!run.done && run.plan[at]?.until) run.plan = run.plan.map((b, k) => (k === at ? { ...b, dir: om.level === "over" ? 4 : 1 } : b)); else { name = om.level === "over" ? "guard" : "low"; tried = ""; run = runner(planOf(f.ch, name)); think = Math.max(6, left + om.a + 5); } } }
       }
-      if (ready && w.stop === 0 && w.freeze === 0 && (run.done || (think <= 0 && IDLE.has(name)))) { const worth = w.p[me].hp - w.p[1 - me].hp; if (style.learn && tried) for (const k of Object.keys(memory)) if (k !== tried) memory[k] *= 0.985; if (style.learn && tried) memory[tried] = (memory[tried] ?? 0) * 0.72 + Math.max(-90, Math.min(90, worth - mark || (IDLE.has(tried) ? 0 : -26))) * 0.28; name = choose(w); mark = worth; tried = name; run = runner(custom ?? planOf(f.ch, name)); custom = null; think = FOOT.has(name) ? 13 + (r() % 9) : style.think + (r() % 5); }
-      const keys = play(run, f, w.stop > 0 || w.freeze > 0, w.p[1 - me], !style.blind && !style.ban?.includes("sup") && superReady(w, f)), calm = foe.st === S.FREE && Math.abs(foe.x - f.x) > 240 * U; squat = f.st === S.FREE && f.crouch ? squat + 1 : 0;
+      const free = w.f + soon(f), still = w.stop > 0 || w.freeze > 0, worth = f.hp - w.p[1 - me].hp;
+      if (muse && !still) { muse.left--; if (free > Math.max(muse.free, w.f) + 4 || muse.left < -9) { muse = null; custom = null; } }
+      if (!muse && !still && (run.done ? ready || free <= w.f + lead : ready && think <= lead && IDLE.has(name))) { if (style.learn && tried) for (const k of Object.keys(memory)) if (k !== tried) memory[k] *= 0.985; if (style.learn && tried) memory[tried] = (memory[tried] ?? 0) * 0.72 + Math.max(-90, Math.min(90, worth - mark || (IDLE.has(tried) ? 0 : -26))) * 0.28; mark = worth; muse = { gen: choose(w), left: lead, free, name: null }; }
+      if (muse) for (const from = toil; muse.name === null && (muse.left <= 0 || toil - from < TOIL); ) { const got = muse.gen.next(); if (got.done) muse.name = got.value; }
+      if (muse?.name && muse.left <= 0 && ready && !still) { name = muse.name; mark = worth; tried = name; run = runner(custom ?? planOf(f.ch, name)); custom = null; muse = null; think = FOOT.has(name) ? 13 + (r() % 9) : style.think + (r() % 5); }
+      const played = play(run, f, still, w.p[1 - me], !style.blind && !style.ban?.includes("sup") && superReady(w, f)), keys = lead && run.done && f.st === S.FREE ? encode(f, IDLE.has(name) ? run.plan.at(-1)!.dir : f.crouch ? 1 : Math.abs(foe.x - f.x) < 240 * U ? 4 : 5, 0) : played, calm = foe.st === S.FREE && Math.abs(foe.x - f.x) > 240 * U; squat = f.st === S.FREE && f.crouch ? squat + 1 : 0;
       upright = calm && (keys & IN.D) > 0 && (upright || squat > 12); return upright ? keys & ~IN.D : keys;
     },
   };

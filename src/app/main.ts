@@ -17,6 +17,7 @@ import { Audio } from "./audio.ts";
 import { Hud, type View } from "./hud.ts";
 import { ACTION_NAME, ACTIONS, DEFAULT_KEYS, DEFAULT_PAD, Input, keyName, padName, type Action } from "./input.ts";
 import { Match, nameOf, type Setup } from "./match.ts";
+import { rehearse } from "./rehearse.ts";
 import { dataVersion, load, store, type Replay } from "./store.ts";
 import { Drill, LESSONS } from "./teach.ts";
 import { DUMMY, exportMoves, KNOBS, GAPS, pose, restoreCast, Training } from "./train.ts";
@@ -58,6 +59,7 @@ class App {
     if (this.edit && this.train) this.scene.advance(this.match!.w);
   }
   play() {
+    if (this.match!.w.phase === PHASE.INTRO) this.warm?.(4);
     const m = this.match!, n = this.fall(m.w) ?? (this.kind === "replay" ? this.speed : 1); let [a, b] = this.screen ? [0, 0] : this.input.read(); if (!n) { this.scene.eon++; this.hud.advance(m.w); return; } const once = this.falling;
     for (let i = 0; i < n; i++) {
       if (this.kind === "train") { const t = this.train!; if (t.frozen && !t.once) return; t.once = false; [a, b] = t.inputs(a); } else if (this.kind === "teach") { b = this.drill!.foe(m.w); if (this.drill!.done) a = 0; }
@@ -67,7 +69,7 @@ class App {
     }
     m.callouts.forEach((c, i) => { const e = this.calls[i], on = c.t > 0 && !this.screen && this.kind !== "teach"; e.style.visibility = on ? "visible" : "hidden"; if (on && e.textContent !== c.text) e.textContent = c.text; });
   }
-  private falling = false; private drift = 1; private fallen = 0;
+  private warm: ((budget: number) => void) | null = null; private falling = false; private drift = 1; private fallen = 0;
   private fall(w: World): number | null {
     const ko = w.phase === PHASE.KO && this.speed === 1 && this.kind !== "train" && this.kind !== "measure"; this.falling = ko; if (!ko) { this.fallen = 0; this.drift = 1; this.scene.blend = 1; return null; }
     const held = w.stop > 0, rate = w.p.every((f) => f.hp > 0) ? 1 : held ? 0.55 : 0.22 + 0.78 * soft((this.fallen - 8) / 16); this.drift += rate; if (this.drift < 1) { this.scene.blend = this.drift; return 0; }
@@ -126,11 +128,11 @@ class App {
     const s: Setup = { chars: [...this.pick.chars], skins: [...this.pick.skins], stage: this.pick.stage }; if (s.chars[0] === s.chars[1] && s.skins[0] === s.skins[1]) s.skins[1] = 1 - s.skins[0]; this.fight(kind, s, this.pick.level);
   }
   fight(kind: Kind, s: Setup, level: number) {
-    this.leave(); this.kind = kind; const m = new Match(s); this.enter(m); this.input.solo = kind !== "versus"; if (kind === "cpu" || kind === "ladder") m.cpus[1] = createCpu(1, (Date.now() & 0xffff) + 17, STYLES[level]);
+    this.leave(); this.kind = kind; const m = new Match(s); this.enter(m); this.input.solo = kind !== "versus"; if (kind === "cpu" || kind === "ladder") { m.cpus[1] = createCpu(1, (Date.now() & 0xffff) + 17, STYLES[level]); this.warm = rehearse(s.chars, level); }
     if (kind === "train") { this.train = new Training(m.w); this.train.reset(); this.hud.single = true; this.hud.showStrip = true; this.scene.boxes = true; this.trainPanels(); }
     this.after = () => this.fight(kind, s, level);
   }
-  enter(m: Match) { this.match = m; this.skins = m.setup.skins; this.scene.setStage(m.setup.stage); this.scene.sky = this.kind === "teach" ? 0.2 : 0; this.scene.base = this.kind === "teach" || this.kind === "train" ? 1080 : BASE; this.scene.reset(m.w, m.setup.skins); this.hud.reset(); this.scene.shot = null; this.scene.overlay = (mesh: Mesh, v: View) => this.hud.draw(mesh, this.world, v); this.audio.play(m.setup.stage); this.ui.append(...this.calls); this.input.settle(); this.paused = false; }
+  enter(m: Match) { this.match = m; this.warm = null; this.skins = m.setup.skins; this.scene.setStage(m.setup.stage); this.scene.sky = this.kind === "teach" ? 0.2 : 0; this.scene.base = this.kind === "teach" || this.kind === "train" ? 1080 : BASE; this.scene.reset(m.w, m.setup.skins); this.hud.reset(); this.scene.shot = null; this.scene.overlay = (mesh: Mesh, v: View) => this.hud.draw(mesh, this.world, v); this.audio.play(m.setup.stage); this.ui.append(...this.calls); this.input.settle(); this.paused = false; }
   climb() {
     const l = this.ladder, foe = l.foes[l.rung], lv = RUNGS[l.rung], stage = [0, 2, 1, 3, 0, 3][l.rung], skin = foe === l.who ? 1 - l.skin : l.rung >= 4 ? 1 : 0; this.leave(); this.diorama(l.who, foe, [l.skin, skin], stage, 1165, 1435, { x: 1300, y: 62, w: 680, up: -10 }); let t = 0; const go = () => { this.fight("ladder", { chars: [l.who, foe], skins: [l.skin, skin], stage }, lv); this.after = () => { l.tries++; this.climb(); }; };
     const mid = carve(h("div", "mid slab", h("p", "", `${l.rung + 1}人目　${LADDER_WORD[l.rung]}`), h("h1", "big", FACE[foe]), h("p", "", `${STYLES[lv].name}。${STYLES[lv].note}。`)), 31, "tb", 0.9); mid.style.top = "auto"; mid.style.bottom = "3.4rem";
@@ -197,7 +199,7 @@ class App {
     items.push({ id: "default", text: "最初の割り当てに戻す", go: () => { s.keys[i] = structuredClone(DEFAULT_KEYS[i]); s.pads[i] = structuredClone(DEFAULT_PAD); store(s); menu.paint(); } }, { id: "back", text: "戻る", go: () => this.settings() }); const menu = this.menu(items, undefined, "menu compact"); this.list(i ? "2P" : "1P", menu, doc, () => this.settings(), this.foot(["弱 / Enter", "変える"], ["強 / Esc", "戻る"]));
   }
   measure() {
-    this.leave(); this.kind = "measure"; const m = new Match({ chars: [0, 1], skins: [0, 0], stage: 0 }); m.cpus = [createCpu(0, 5, STYLES[4]), createCpu(1, 6, STYLES[4])]; this.enter(m); this.probe = { t: [], cpu: [], end: performance.now() + 12500, size: this.target(), lat: [] }; this.add(carve(h("div", "#meas.sheet", h("h2", "big", "ハカル"), h("p", "", "1440p で12秒間、胴元どうしの試合を描いて測る。そのあいだに好きなキーを何度か押すと、入力の遅れも測る。")), 81));
+    this.leave(); this.kind = "measure"; const m = new Match({ chars: [0, 1], skins: [0, 0], stage: 0 }); m.cpus = [createCpu(0, 5, STYLES[4]), createCpu(1, 6, STYLES[4])]; this.enter(m); this.warm = rehearse([0, 1], 4); this.probe = { t: [], cpu: [], end: performance.now() + 12500, size: this.target(), lat: [] }; this.add(carve(h("div", "#meas.sheet", h("h2", "big", "ハカル"), h("p", "", "1440p で12秒間、胴元どうしの試合を描いて測る。そのあいだに好きなキーを何度か押すと、入力の遅れも測る。")), 81));
     const key = (e: KeyboardEvent) => { if (!this.probe) { removeEventListener("keydown", key); return; } const t0 = e.timeStamp; requestAnimationFrame(() => requestAnimationFrame((t) => this.probe?.lat.push(t - t0))); }; addEventListener("keydown", key);
   }
   sample(dt: number, cpu: number) {
