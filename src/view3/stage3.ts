@@ -15,6 +15,11 @@ const crowd = (shelf: Shelf, rows: [number, number][], step: number): Herd[] => 
 };
 const fence = (g: Geo, x0: number, x1: number, h: number, z: number) => { pane(g, [x0, 10, z], [x1, 10, z], [x1, h, z], [x0, h, z], [0.5, 0.5, 0.52], 26); for (let x = x0; x <= x1 + 1; x += 210) { tube(g, [[x, 0, z - 4], [x, h + 6, z - 4]], 5, IRON, 23, 1, 10); tube(g, [[x, h, z - 4], [x, h + 26, z + 22]], 3, IRON, 23, 1, 7); } for (const y of [10, h * 0.5, h]) tube(g, [[x0, y, z - 4], [x1, y, z - 4]], 3, IRON, 23, 1, 7); for (let k = 0; k < 3; k++) { const p: V3[] = []; for (let x = x0; x <= x1; x += 9) p.push([x, h + 8 + k * 8 + Math.sin(x * 0.31 + k) * 2.4, z + 2 + k * 9 + Math.cos(x * 0.31 + k) * 2.4]); tube(g, p, 0.8, IRON, 23, 1, 4, false); } };
 const wall = (g: Geo, side: 0 | 1, make: (g: Geo, x: number, out: number) => void) => make(g, IN[side], side ? 1 : -1);
+const SPLASH = 13;
+const splash = (s: Spray, x: number, z: number, age: number, i: number) => {
+  const q = age / SPLASH, r = 5 + rnd(i * 11) * 5, dim = (1 - q) ** 1.5; if (q >= 1) return; s.quad([x - r, 0.8, z + r], [x + r, 0.8, z + r], [x + r, 0.8, z - r], [x - r, 0.8, z - r], 3 + q * 0.98, [0.34 * dim, 0.355 * dim, 0.38 * dim], 0);
+  for (let k = 0; k < 4; k++) { const vx = (rnd(i * 3 + k * 7) - 0.5) * 2.2, up = 0.5 + rnd(i * 13 + k * 5) ** 2 * 2.3, y = up * age - 0.13 * age * age, vy = up - 0.26 * age, a = 0.4 * dim, w = 0.3; if (y > 0 && rnd(i * 17 + k * 3) > 0.35) s.quad([x + vx * age - w, y - w, z], [x + vx * age + w, y - w, z], [x + vx * (age + 1) + w, y + vy + w, z], [x + vx * (age + 1) - w, y + vy + w, z], 2, [a, a, a * 1.06], 0); }
+};
 const beam = (s: Spray, x: number, y: number, z: number, w: number, c: C3) => s.quad([x - w, 0, z], [x + w, 0, z], [x + w * 0.16, y, z], [x - w * 0.16, y, z], 5.31 + rnd(x) * 0.3, c, 0);
 const pit = (shelf: Shelf): Set3 => {
   const g = new Geo(false, 60000); fence(g, L, R, 200, -190); for (let i = 0; i < 4; i++) box(g, [L, 0, -330 - i * 60], [R, 62 + i * 42, -270 - i * 60], CONC, 28);
@@ -53,7 +58,8 @@ const roof = (): Set3 => {
   return { floor: f, props: g, herds: [], name: "オクジョウ", gloss: "夜明けの雨。手すりの向こうは三十階の空。", beams: (s, t, cam) => {
     MASTS.forEach((p, i) => { const k = Math.max(0, Math.sin(t * 2.1 + i * 1.9)) ** 3; s.puff([p[0], p[1] + 3, p[2] + 6], 46, 0, [1.5 * k, 0.09 * k, 0.05 * k], 0); s.puff([p[0], p[1] + 3, p[2] + 6], 9, 0, [7 * k, 0.8 * k, 0.4 * k], 0); });
     for (let i = 0; i < 9; i++) { const x = cam + (((i * 311 + t * 26 + 90000 - cam) % 1700) - 850); s.puff([x, 26 + rnd(i) * 34, -196 + rnd(i * 3) * 60], 120 + rnd(i * 5) * 70, 1 + rnd(i) * 0.9, [0.05, 0.05, 0.05], 0.14); }
-    for (let i = 0; i < 300; i++) { const z = -200 + rnd(i * 3) * 470, sp = 21 + rnd(i) * 8, h = 480, n = t * 60 * sp + rnd(i * 7) * 9999, y = h - (n % h), x = cam + (rnd(i * 5 + Math.floor(n / h) * 13) - 0.5) * 1500, l = 26 + rnd(i * 2) * 14; s.quad([x - 0.45, y, z], [x + 0.45, y, z], [x + 4.4, y + l, z], [x + 3.5, y + l, z], 2, [0.3, 0.31, 0.33], 0.12); if (i % 2 === 0 && y < 36) s.puff([x, 2, z], 5, 3, [0.3, 0.31, 0.33], 0); } },
+    const place = (i: number, n: number) => cam + ((((rnd(i * 5 + n * 13) * 1500 - cam) % 1500) + 1500) % 1500) - 750;
+    for (let i = 0; i < 300; i++) { const z = -200 + rnd(i * 3) * 470, sp = 21 + rnd(i) * 8, h = 480, n = t * 60 * sp + rnd(i * 7) * 9999, y = h - (n % h), x = place(i, Math.floor(n / h)), l = 26 + rnd(i * 2) * 14; s.quad([x - 0.45, y, z], [x + 0.45, y, z], [x + 4.4, y + l, z], [x + 3.5, y + l, z], 2, [0.3, 0.31, 0.33], 0.12); splash(s, place(i, Math.floor(n / h) - 1), z, (n % h) / sp, i); } },
     mood: { key: { d: v3.unit([-0.34, 0.78, 0.56]), c: [1.75, 1.95, 2.3] }, lights: [{ p: [0, 170, -240], r: 330, c: [10, 3.3, 0.7] }, { p: [0, 290, -230], r: 330, c: [1.7, 2.5, 3.6] }, { p: [0, 90, 420], r: 340, c: [0.42, 0.44, 0.5] }], top: [0.085, 0.1, 0.135], side: [0.13, 0.085, 0.065], ground: [0.04, 0.036, 0.036], fog: [0.105, 0.075, 0.07], rim: [0.46, 0.56, 0.72], call: [3.4, 1.25, 0.2], fogD: 0.0005, wet: 0.5, lift: [0.004, 0.008, 0.018], gain: [1.04, 1, 0.97] } };
 };
 const forge = (shelf: Shelf): Set3 => {

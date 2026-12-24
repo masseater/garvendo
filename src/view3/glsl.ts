@@ -108,16 +108,18 @@ void main(){
  c+=em; c=c*(1.+uTint.a*2.)+uTint.rgb*uTint.a*.16;
  float z=length(uEye-vP),fog=1.-exp(-max(z-uFocus-60.,0.)*uFogD); c=mix(c,uFog*(1.-uDark*.8),fog); float bl=smoothstep(60.,420.,abs(z-uFocus)-150.); o=vec4(min(c,vec3(60.)),uMark>.5?-uMark:bl); }`;
 export const SPRAY_VS = `${HEAD}${FRAME}layout(location=0) in vec3 aPos; layout(location=1) in vec3 aUv; layout(location=2) in vec4 aCol; out vec3 vU; out vec4 vC; void main(){ vU=aUv; vC=aCol; gl_Position=uVP*vec4(aPos,1.); }`;
-export const SPRAY_FS = `${HEAD}${FRAME}in vec3 vU; in vec4 vC; layout(location=0) out vec4 o; uniform sampler3D uNoise; void main(){ vec2 p=vU.xy; float r=length(p),a=1.; int k=int(vU.z+.001); float seed=max(vU.z-float(int(vU.z+.001)),0.);
+export const SPRAY_FS = `${HEAD}${FRAME}in vec3 vU; in vec4 vC; layout(location=0) out vec4 o; uniform sampler3D uNoise; void main(){ vec2 p=vU.xy; float r=length(p),a=1.,shade=1.; int k=int(vU.z+.001); float seed=max(vU.z-float(int(vU.z+.001)),0.);
  if(k==0) a=pow(max(1.-r,0.),2.2);
  else if(k==1){ float n=texture(uNoise,vec3(p*.09+seed*7.,seed*5.+uTime*.03)).r*.65+texture(uNoise,vec3(p*.2+seed*3.,seed*9.)).r*.35; a=smoothstep(1.,.2,r+(.5-n)*1.5)*smoothstep(.22,.75,n); }
  else if(k==2){ a=smoothstep(1.,.0,abs(p.y))*smoothstep(1.,.3,abs(p.x)); }
+ else if(k==3){ float d=(r-.16-seed*.7)/(.17-seed*.08); a=exp(-d*d); }
  else if(k==4){ float g=atan(p.y,p.x),q=texture(uNoise,vec3(cos(g)*.35+seed*3.,sin(g)*.35,seed*8.)).r; q=clamp(.5+(q-.5)*1.7,.2,.92); a=(1.-smoothstep(q*.3,q*1.25-.12,r))*smoothstep(0.,.12,r)+pow(max(1.-r*2.6,0.),2.)*1.5; }
  else if(k==5){ a=pow(max(1.-abs(p.x),0.),1.5)*smoothstep(1.,.0,p.y)*smoothstep(-1.,-.8,p.y)*(.6+.5*texture(uNoise,vec3(p.x*.1+uTime*.004,p.y*.2-uTime*.006,seed)).r); }
  else if(k==7){ float q=max(0.,1.-p.x),n=texture(uNoise,vec3(p.y*.5+seed*9.,p.x*.05+seed,seed*3.)).r; a=smoothstep(0.,.6,p.y)*smoothstep(1.,.94,p.y)*q*q*(.04+.72*smoothstep(.4,.72,n))+smoothstep(.8,.94,p.y)*smoothstep(1.,.95,p.y)*q*sqrt(q)*1.4; }
  else if(k==8) a=(1.-p.x)*(1.-p.x)*pow(max(1.-abs(p.y*2.-1.),0.),1.4);
+ else if(k==9){ vec2 q=vec2(p.x*(1.+seed),p.y*(1.2-seed*.2)); float n=4.+floor(fract(seed*7.3)*3.),w=6.2832/n,g=atan(q.y,q.x)+seed*9.,e=cos(floor(.5+g/w)*w-g)*length(q); a=smoothstep(.86,.72,e); shade=dot(q,vec2(cos(seed*31.),sin(seed*31.)))>.1-seed*.2?1.25:.42; }
  else a=smoothstep(1.,.85,r);
- if(a<.004) discard; o=vec4(vC.rgb*a,vC.a*a); }`;
+ if(a<.004) discard; o=vec4(vC.rgb*a*shade,vC.a*a); }`;
 export const FULL_VS = `${HEAD}out vec2 vU; void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); vU=p; gl_Position=vec4(p*2.-1.,0.,1.); }`;
 export const DOWN_FS = `${HEAD}in vec2 vU; out vec4 o; uniform sampler2D uT; uniform vec2 uPx; uniform float uFirst; void main(){ vec4 s=vec4(0.); for(int i=0;i<4;i++) for(int j=0;j<4;j++){ vec4 c=texture(uT,vU+(vec2(i,j)-1.5)*uPx); if(uFirst>.5) c.rgb/=1.+max(c.r,max(c.g,c.b))*.12; s+=c; } o=s/16.; }`;
 export const UP_FS = `${HEAD}in vec2 vU; out vec4 o; uniform sampler2D uT; uniform vec2 uPx; uniform float uK; void main(){ vec4 s=texture(uT,vU)*4.; for(int i=0;i<4;i++){ vec2 a=vec2(i<2?-1.:1.,(i&1)==0?-1.:1.); s+=texture(uT,vU+a*uPx)*1.+texture(uT,vU+vec2(a.x*(i<2?1.:1.),0.)*uPx*1.4*((i&1)==0?1.:0.)+vec2(0.,a.y)*uPx*1.4*((i&1)==1?1.:0.))*2.; } o=vec4(s.rgb/16.*uK,uK); }`;
