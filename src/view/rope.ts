@@ -1,6 +1,7 @@
 import { INK, LAMP_C, PAPER, RUST, type Rgb } from "./palette.ts";
 import { MAT, stroke, type Mesh, type V } from "./geo.ts";
 const N = 34, FLOOR = 5, HEMP: Rgb = [0.86, 0.68, 0.38], DARK: Rgb = [0.6, 0.42, 0.2];
+export type Crest = { x: number; h: number; foot: boolean };
 export type Pin = { at: number; p: V; z: number; side?: -1 | 1 };
 export class Rope {
   p: [number, number][] = []; q: [number, number][] = []; held: [number, number][] = []; ends: [V[], V[]] = [[], []];
@@ -20,7 +21,7 @@ export class Rope {
     for (let n = 1; n < at.length; n++) { const k = hard.size ? 0.6 : tight * 0.35; if (k > 0) line(at[n - 1], at[n], k); }
     for (const [i, v] of fix) { this.p[i][0] = v[0]; this.p[i][1] = v[1]; } for (let i = 0; i < N; i++) if (this.p[i][1] <= FLOOR + 0.1) this.q[i][0] += (this.p[i][0] - this.q[i][0]) * 0.4;
   }
-  points(waves: { x: number; h: number }[]): V[] { return this.p.map(([x, y], i) => { let h = 0; if (i && i < N - 1) for (const w of waves) { const d = (x - w.x) / 34; h += w.h * Math.exp(-d * d); } return [x, y + h]; }); }
+  points(waves: readonly Crest[]): V[] { return this.p.map(([x, y], i) => { let h = 0; if (i && i < N - 1) for (const w of waves) { const d = (x - w.x) / 34; h += w.h * Math.exp(-d * d) * (1 - 0.85 * Math.max(0, Math.min(1, (y - 30) / 50))); } return [x, y + h]; }); }
   draw(m: Mesh, pts: V[], heat: number, clock: number, shock: number, seed: number) {
     const r = (s: number) => { const v = Math.sin((s + seed) * 127.1) * 43758.5; return v - Math.floor(v) - 0.5; }, buzz = heat > 0.35 ? (heat - 0.3) * 1.6 : 0, line = pts.map(([x, y], i): V => [x, y + (i && i < pts.length - 1 ? (clock % 2 ? 1 : -1) * Math.sin(i * 0.38) * buzz : 0)]), w = (v: number) => line.map(() => v);
     for (let n = 0; n < 2; n++) for (let i = 1; i < line.length - 1; i++) { const p = line[i - 1], q = line[i + 1], c = line[i]; line[i] = [c[0] * 0.5 + (p[0] + q[0]) * 0.25, c[1] * 0.5 + (p[1] + q[1]) * 0.25]; }
