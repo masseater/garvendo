@@ -15,7 +15,7 @@ const lash = (name: string, s: number, near: number, reach: number, dmg: number,
 const whirl = (name: string, dmg: number, reach: number, turn: number): Spec => ({ ...toss(name, dmg, reach), s: 11, a: 3, r: turn + 22 });
 export const CAST: Cast[] = [
   {
-    id: "mozu", name: "モズ", title: "銛打ち", height: 212, crouch: 132, width: 34, hp: 1100, loft: 100, walkF: 260, walkB: 290, dash: 720, dashT: 19, back: 640, backT: 23, jumpV: 1560, jumpX: 430,
+    id: "mozu", name: "モズ", title: "銛打ち", height: 212, crouch: 132, width: 34, hp: 1095, loft: 100, walkF: 260, walkB: 290, dash: 720, dashT: 19, back: 640, backT: 23, jumpV: 1560, jumpX: 430,
     moves: build({
       "5A": { name: "柄打ち", s: 6, a: 3, r: 12, box: [24, 128, 116, 172], dmg: 37, onHit: 4, onBlock: -2, level: "mid", push: 520, stop: 7, firm: true, chain: ["2A", "5B", "2B", "6B", ...SPECIALS] },
       "2A": { name: "石突き", s: 7, a: 3, r: 10, box: [24, 132, 4, 50], dmg: 33, onHit: 3, onBlock: -3, level: "low", push: 460, stop: 6, firm: true, low: true, chain: ["5B", "2B", ...SPECIALS] },
@@ -34,7 +34,7 @@ export const CAST: Cast[] = [
     }),
   },
   {
-    id: "gozu", name: "ゴズ", title: "屠殺人", height: 206, crouch: 146, width: 46, hp: 1105, loft: 76, heavy: true, walkF: 330, walkB: 215, dash: 700, dashT: 21, back: 520, backT: 25, jumpV: 1500, jumpX: 340,
+    id: "gozu", name: "ゴズ", title: "屠殺人", height: 206, crouch: 146, width: 46, hp: 1085, loft: 76, heavy: true, walkF: 330, walkB: 215, dash: 700, dashT: 21, back: 520, backT: 25, jumpV: 1500, jumpX: 340,
     moves: build({
       "5A": { name: "掌底", s: 6, a: 3, r: 12, box: [24, 130, 110, 164], dmg: 40, onHit: 4, onBlock: -2, level: "mid", push: 480, stop: 8, firm: true, chain: ["2A", "5B", "6B", ...SPECIALS] },
       "2A": { name: "膝裏", s: 7, a: 3, r: 11, box: [24, 134, 4, 54], dmg: 36, onHit: 3, onBlock: -2, level: "low", push: 420, stop: 7, firm: true, low: true, chain: ["5B", "2B", ...SPECIALS] },
@@ -53,11 +53,11 @@ export const CAST: Cast[] = [
     }),
   },
   {
-    id: "itachi", name: "イタチ", title: "掏摸", height: 160, crouch: 100, width: 28, hp: 1165, loft: 122, light: true, walkF: 430, walkB: 380, dash: 960, dashT: 15, back: 820, backT: 19, jumpV: 1600, jumpX: 560,
+    id: "itachi", name: "イタチ", title: "掏摸", height: 160, crouch: 100, width: 28, hp: 1190, loft: 122, light: true, walkF: 430, walkB: 380, dash: 960, dashT: 15, back: 820, backT: 19, jumpV: 1600, jumpX: 560,
     moves: build({
       "5A": { name: "小突き", s: 5, a: 3, r: 10, box: [24, 94, 90, 128], dmg: 33, onHit: 5, onBlock: -2, level: "mid", push: 560, stop: 6, firm: true, chain: ["2A", "5B", "2B", "6B", ...SPECIALS] },
       "2A": { name: "足先", s: 5, a: 3, r: 9, box: [24, 98, 0, 28], dmg: 26, onHit: 4, onBlock: -1, level: "low", push: 380, stop: 6, firm: true, low: true, chain: ["2A", "5B", "2B", "6B", ...SPECIALS] },
-      "5B": { name: "回し蹴り", s: 9, a: 4, r: 18, box: [24, 124, 86, 136], dmg: 60, onHit: 4, onBlock: -6, level: "mid", push: 760, stop: 10, chain: SPECIALS, onlyHit: ["6B"] },
+      "5B": { name: "回し蹴り", s: 9, a: 4, r: 18, box: [24, 124, 86, 136], dmg: 62, onHit: 4, onBlock: -6, level: "mid", push: 760, stop: 10, chain: SPECIALS, onlyHit: ["6B"] },
       "2B": { name: "滑り払い", s: 9, a: 4, r: 21, box: [24, 124, 0, 30], dmg: 60, onHit: 0, onBlock: -9, level: "low", push: 620, stop: 9, low: true, down: true, go: [[4, 12, 300]] },
       "6B": { name: "踵落とし", s: 23, a: 4, r: 20, box: [24, 114, 10, 160], dmg: 63, onHit: 4, onBlock: -8, level: "over", push: 460, stop: 10, go: [[5, 17, 460]], onlyHit: SPECIALS },
       jA: { name: "空中膝", s: 5, a: 8, r: 8, box: [-8, 60, -10, 50], dmg: 35, onHit: 11, onBlock: 5, level: "over", push: 340, stop: 7 },
@@ -65,18 +65,18 @@ export const CAST: Cast[] = [
       T: toss("巻き投げ", 87, 86),
       "5C": { name: "飛び蹴り", s: 15, a: 8, r: 24, box: [24, 104, 50, 120], dmg: 72, onHit: 1, onBlock: -9, level: "mid", push: 700, stop: 10, blow: [1500, 1020], go: [[6, 21, 1050]] },
       "6C": { name: "股抜け", s: 14, a: 7, r: 17, box: [0, 98, 0, 36], dmg: 60, onHit: 3, onBlock: -12, level: "low", push: 380, stop: 9, low: true, dive: true, go: [[3, 26, 1000]] },
-      "2C": { name: "昇り蹴り", s: 6, a: 9, r: 29, box: [12, 70, 40, 260], dmg: 68, onHit: 0, onBlock: -20, level: "mid", push: 380, stop: 11, launch: [220, 1420], inv: [1, 6], hop: [5, 1250, 200] },
-      "4C": { name: "鎖渡り", s: 17, a: 12, r: 12, box: [-10, 84, -10, 90], dmg: 60, onHit: -1, onBlock: -9, level: "over", push: 620, stop: 9, special: "ride", hop: [5, 900, 0] },
+      "2C": { name: "昇り蹴り", s: 6, a: 9, r: 29, box: [12, 70, 40, 260], dmg: 74, onHit: 0, onBlock: -20, level: "mid", push: 380, stop: 11, launch: [220, 1420], inv: [1, 6], hop: [5, 1250, 200] },
+      "4C": { name: "鎖渡り", s: 17, a: 12, r: 12, box: [-10, 84, -10, 90], dmg: 74, onHit: -1, onBlock: -9, level: "over", push: 620, stop: 9, special: "ride", hop: [5, 900, 0] },
       SP: { name: "百裂き", s: 8, a: 32, r: 30, box: [20, 122, 40, 150], dmg: 76, line: "any", hits: 5, gap: 7, onHit: 0, onBlock: -22, level: "mid", push: 200, stop: 6, stops: [4, 3, 2, 6], down: true, blow: [1330, 1420], inv: [1, 9], go: [[4, 14, 2200]], freeze: 42 },
       "5E": tug("引く", "pull"), "6E": lash("鎖鞭", 13, 130, 380, 48), "4E": tug("手繰る", "reel", 6, 15), "2E": tug("波打ち", "wave", 10, 20), jE: tug("鎖飛び", "pull", 4, 14), "4T": whirl("独楽回し", 85, 150, 32),
     }),
   },
   {
-    id: "yomi", name: "ヨミ", title: "葬儀屋", height: 198, crouch: 122, width: 28, hp: 1115, loft: 108, walkF: 330, walkB: 300, dash: 840, dashT: 19, back: 740, backT: 23, jumpV: 1540, jumpX: 420,
+    id: "yomi", name: "ヨミ", title: "葬儀屋", height: 198, crouch: 122, width: 28, hp: 1120, loft: 108, walkF: 330, walkB: 300, dash: 840, dashT: 19, back: 740, backT: 23, jumpV: 1540, jumpX: 420,
     moves: build({
       "5A": { name: "指弾き", s: 6, a: 3, r: 9, box: [24, 122, 104, 156], dmg: 32, onHit: 4, onBlock: -1, level: "mid", push: 460, stop: 7, firm: true, chain: ["2A", "5B", "2B", "6B", ...SPECIALS] },
       "2A": { name: "袖払い", s: 7, a: 3, r: 10, box: [24, 132, 2, 48], dmg: 26, onHit: 3, onBlock: -2, level: "low", push: 430, stop: 6, firm: true, low: true, chain: ["5B", "2B", ...SPECIALS] },
-      "5B": { name: "手刀", s: 11, a: 4, r: 20, box: [24, 158, 96, 146], dmg: 55, onHit: 4, onBlock: -7, level: "mid", push: 820, stop: 11, chain: SPECIALS, onlyHit: ["6B"] },
+      "5B": { name: "手刀", s: 11, a: 4, r: 20, box: [24, 158, 96, 146], dmg: 59, onHit: 4, onBlock: -7, level: "mid", push: 820, stop: 11, chain: SPECIALS, onlyHit: ["6B"] },
       "2B": { name: "這い手", s: 10, a: 5, r: 20, box: [24, 184, 0, 34], dmg: 50, onHit: 0, onBlock: -8, level: "low", push: 660, stop: 10, low: true, down: true },
       "6B": { name: "釘打ち", s: 22, a: 4, r: 18, box: [24, 164, 16, 200], dmg: 52, onHit: 4, onBlock: -9, level: "over", push: 520, stop: 11, onlyHit: SPECIALS },
       jA: { name: "空中蹴り", s: 6, a: 6, r: 9, box: [0, 118, -8, 106], dmg: 34, onHit: 10, onBlock: 4, level: "over", push: 400, stop: 7 },
@@ -84,7 +84,7 @@ export const CAST: Cast[] = [
       T: toss("首吊り", 83),
       "5C": { name: "杭打ち", s: 10, a: 2, r: 9, box: [0, 0, 0, 0], dmg: 0, onHit: 0, onBlock: 0, level: "mid", push: 0, stop: 0, special: "peg", firm: true },
       "6C": { name: "杭渡り", s: 10, a: 2, r: 16, box: [0, 0, 0, 0], dmg: 0, onHit: 0, onBlock: 0, level: "mid", push: 0, stop: 0, special: "zip", inv: [4, 14] },
-      "2C": { name: "吊り上げ", s: 8, a: 7, r: 24, box: [12, 92, 60, 270], dmg: 66, onHit: 0, onBlock: -17, level: "mid", push: 420, stop: 11, launch: [150, 1520], airInv: [1, 14] },
+      "2C": { name: "吊り上げ", s: 8, a: 7, r: 24, box: [12, 92, 60, 270], dmg: 70, onHit: 0, onBlock: -17, level: "mid", push: 420, stop: 11, launch: [150, 1520], airInv: [1, 14] },
       "4C": { name: "首縄", s: 14, a: 4, r: 20, box: [24, 178, 30, 70], dmg: 55, onHit: -1, onBlock: -9, level: "mid", push: 0, stop: 11, pull: 120 },
       SP: { name: "葬列", s: 12, a: 23, r: 34, box: [20, 156, 0, 190], dmg: 85, line: "any", hits: 4, gap: 7, onHit: 0, onBlock: -22, level: "mid", push: 260, stop: 8, stops: [6, 4, 12], down: true, blow: [1120, 1520], inv: [1, 12], freeze: 42 },
       "5E": tug("引く", "pull"), "6E": lash("鎖打ち", 17, 150, 460, 45, { pull: 60 }), "4E": tug("手繰る", "reel", 6, 15), "2E": tug("波打ち", "wave", 10, 20), jE: tug("首吊り渡り", "pull", 5, 18), "4T": whirl("鎖背負い", 70, 170, 32),
