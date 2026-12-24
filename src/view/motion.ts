@@ -9,7 +9,7 @@ import { behind, BOOKS, ENTER, GRAND, k, LEAPS, mix, ON, plus, recoil, RITES, SQ
 import { buckled, type Midair } from "./midair.ts";
 import { FRAMES, solve } from "./rig.ts";
 import { flying, pulling, type Sling } from "./sling.ts";
-import { AFTER, beat, footing, heaving, hoisted, letGo, PEAK, SLAM, strut, THROWS, writhing } from "./toss.ts";
+import { AFTER, beat, footing, heaving, hoisted, letGo, PEAK, SLAM, strut, throwOf, writhing } from "./toss.ts";
 import { beatOf, clamp, flow, paceOf, soft, strike, sweepOf, type Key, type Step } from "./track.ts";
 import { slung, unwound, whirling } from "./whirl.ts";
 export type Blow = { z: Zone; w: number; n: number; back: boolean; low: boolean; steps: 0 | 1 | 2; fore: boolean; prone: boolean; push: boolean; tilt: -1 | 0 | 1; rite: number; by: number; air: Midair | null };
@@ -30,7 +30,7 @@ const JOLTS: Record<Zone, readonly (readonly [number, number])[]> = {
   yank: [[X.nhx, 18], [X.nhy, 8], [X.lean, 10], [X.px, 4], [X.hd, 10]], neck: [[X.hd, 16], [X.lean, 12], [X.px, 4]], slam: [],
 };
 const SHOVED = [[X.px, -22], [X.py, -8], [X.lean, 24], [X.bend, 42], [X.hd, -6], [X.nhx, 34], [X.nhy, 8], [X.fhx, 34], [X.fhy, 4]] as const;
-const WOE = [[6, 16, 22, 0], [10, 20, 30, 24], [8, 12, 14, 26], [2, 24, 34, 38]] as const;
+const WOE = [[6, 16, 22, 0], [10, 20, 30, 24], [8, 12, 14, 26], [2, 24, 34, 38]] as const, CLASP: readonly (readonly [number, number, number, number] | null)[] = [null, null, [60, 20, -52, -56], null];
 const swept = (idle: Pose, ch: number): Pose => { const p = mix(idle, FALLS[ch].leg.ks[0][1], 0.8); p[X.ffy] = Math.max(40, p[X.ffy] + 14); p[X.ffx] = Math.max(48, p[X.ffx]); return p; };
 const jolt = (idle: Pose, ch: number, b: Blow): Pose => { if (b.z === "leg") return swept(idle, ch); const p = b.push ? idle.slice() : mix(idle, recoil(ch, b.z, Math.max(1, b.w)), [0.36, 0.4, 0.58, 0.82][b.w]), k = [0.5, 0.8, 1, 1][b.w]; for (const [c, v] of b.push ? SHOVED : JOLTS[b.z]) p[c] += v * k; p[X.tw] += (b.n % 2 ? 6 : -6) * k; return p; };
 const SUPINE = -58, TRAILS = [X.nhx, X.nhy, X.fhx, X.fhy, X.w, X.hd, X.hy];
@@ -67,7 +67,7 @@ const RETREATS: readonly (readonly Key[])[] = [
   [],
   [[3, k(-12, -16, -4, -6, 0, 8, -14, -60, -26, -62, -34, 0, 22, 0, 0, 4)], [6, k(-8, 8, -12, -4, 0, 18, -30, -70, -44, -60, -24, 13, 10, 19, 0, 4)], [13, k(-8, 5, -16, -2, 0, 22, -38, -64, -50, -54, -16, 11, 18, 15, 0, 4)], [17, k(-12, -8, -6, -6, 0, 10, -18, -60, -34, -56, -30, 2, 26, 3, 0, 4)]],
 ];
-const parting = (ch: number, slot: string, idle: Pose, t: number): Aim => { const th = THROWS[ch + slot]; return aim(letGo(th, idle, t), "hold", 0.7, { ...strut(th, idle, t), bite: 1 - soft((t - 1) / 6), loose: 0.6, yaw: th.yaw ? 34 + (th.yaw - 34) * soft((t - 5) / 9) * (1 - soft((t - 27) / 8)) : 34 }); };
+const parting = (key: string, foe: number, idle: Pose, t: number): Aim => { const th = throwOf(key, foe)!; return aim(letGo(th, idle, t), "hold", 0.7, { ...strut(th, idle, t), bite: 1 - soft((t - 1) / 6), loose: 0.6, yaw: th.yaw ? 34 + (th.yaw - 34) * soft((t - 5) / 9) * (1 - soft((t - 27) / 8)) : 34 }); };
 export const draw = (w: World, i: number, me: Self): Aim => {
   const f = w.p[i], o = w.p[1 - i], ch = f.ch, b = BOOKS[ch], idle = crowded(w, i, stand(ch, me.clock, me.calm)), blow = me.blow;
   if ((w.phase === PHASE.KO && w.phaseT > 75) || w.phase === PHASE.END) { const won = f.hp > 0 && (o.hp <= 0 || f.hp / castOf(f).hp >= o.hp / castOf(o).hp); if (won && f.st === S.FREE) return aim(alive(flow([[0, idle], [26, b.win[0]], [44, b.win[0]], [58, b.win[1]]], w.phaseT - 75, 2), ch, me.clock, 0.8), "win", 4); if (!won && f.hp > 0 && f.st === S.FREE) return aim(alive(flow([[0, idle], [26, b.lose]], w.phaseT - 75, 2), ch, me.clock, 1), "lose", 4); }
@@ -90,7 +90,7 @@ export const draw = (w: World, i: number, me: Self): Aim => {
       if (blow.z === "neck") { const step = (x: number, from: number): Step => ({ x, y: 0, free: false, due: f.t < from ? 0 : Math.max(1, 5 - (f.t - from)), stay: f.t < from, skid: f.t < from ? 0.4 : 0 }), noose = recoil(ch, "neck", 1), snag = mix(idle, noose, 0.3); snag[X.hd] = idle[X.hd] + 26; for (const c of [X.nhx, X.nhy, X.fhx, X.fhy]) snag[c] += (noose[c] - snag[c]) * 0.6; const late = mix(noose, idle, 0.3); late[X.hd] = idle[X.hd] - 6; return aim(flow([[0, snag], [5, noose], [n * 0.62, late], [n + 5, idle]], f.t, 1.3), "hit" + blow.n, 1.1, { f: step(idle[X.ffx], 1), n: step(idle[X.nfx], 7), loose: 1.1, lift: 15 }); }
       if (!low && blow.z !== "yank") tame(peak, peak[X.lean] < 0 ? 38 : 48); const nape = blow.z === "head", slide = ((f.vx / U) * 6.1 * f.face * 100) / (FRAMES[ch].thigh + FRAMES[ch].shin), first = tame(mix(idle, peak, [0.72, 0.92, 0.95][steps]), low ? 90 : [27, 38, 42][steps]), wide = mix(idle, peak, steps ? 1 : 0.62), half = mix(wide, idle, 0.6); half[X.py] -= 5; half[X.hd] = idle[X.hd] - 8;
       if (!steps) { const back = mix(wide, idle, 0.72); back[X.px] = idle[X.px] - 6; back[X.py] = idle[X.py] - 7; back[X.hd] = idle[X.hd] - 13; back[X.hy] = -s * 20; back[X.nhy] -= 10; back[X.fhy] -= 6; return aim(flow([[0, first], [3, wide], [3 + n * 0.15, mix(wide, idle, 0.24)], [n * 0.8, back], [n + 9, idle]], f.t, 1.1), "hit" + blow.n, 1.1, { skid: blow.z === "yank" ? 0.85 : 0.6, loose: 1.2, snap: 0.9 }); }
-      const sag = mix(wide, idle, 0.34), rear = mix(wide, idle, 0.5); sag[X.px] -= 18; sag[X.py] -= 15; sag[X.hd] = idle[X.hd] + (nape ? -24 : -18); sag[X.lean] += nape ? 14 : 0; sag[X.side] -= s * 7; sag[X.tw] -= s * 9; rear[X.px] -= 6; rear[X.py] -= 12; rear[X.lean] += WOE[ch][0]; rear[X.hd] = idle[X.hd] - WOE[ch][1]; rear[X.hy] = -s * 24; rear[X.nhx] -= 6; rear[X.nhy] -= WOE[ch][2]; rear[X.fhy] -= WOE[ch][3]; if (ch === 0) rear[X.w] = -26; const reel = steps > 1 ? first.slice() : tame(mix(idle, peak, 0.9), 26), deep = wide.slice(), ease = mix(wide, idle, 0.12), top = steps > 1 ? 6 : 8, rest = Math.max(top + 1, n * 0.28), p = f.t < top + 1 ? flow([[0, first], [4.5, reel], [top, deep], [rest, ease]], f.t, 0.8) : flow([[top, deep], [rest, ease], [Math.max(rest + 3, n * 0.46), sag], [Math.max(rest + 7, n * 0.9), rear], [n + 14, idle]], f.t, -1.5), over = steps > 1 ? 13 : 8; reel[X.px] = idle[X.px] + 4; p[X.px] -= over * soft((f.t - 4) / 5) * (1 - soft((f.t - n * 0.6) / (n * 0.4)));
+      const sag = mix(wide, idle, 0.34), rear = mix(wide, idle, 0.5); sag[X.px] -= 18; sag[X.py] -= 15; sag[X.hd] = idle[X.hd] + (nape ? -24 : -18); sag[X.lean] += nape ? 14 : 0; sag[X.side] -= s * 7; sag[X.tw] -= s * 9; rear[X.px] -= 6; rear[X.py] -= 12; rear[X.lean] += WOE[ch][0]; rear[X.hd] = idle[X.hd] - WOE[ch][1]; rear[X.hy] = -s * 24; rear[X.nhx] -= 6; rear[X.nhy] -= WOE[ch][2]; rear[X.fhy] -= WOE[ch][3]; if (ch === 0) rear[X.w] = -26; const clasp = nape ? CLASP[ch] : null; if (clasp) { [sag[X.nhx], sag[X.nhy], sag[X.fhx], sag[X.fhy]] = clasp; [rear[X.nhx], rear[X.nhy], rear[X.fhx], rear[X.fhy]] = [clasp[0] - 8, clasp[1] - 16, clasp[2] + 34, clasp[3] - 6]; } const reel = steps > 1 ? first.slice() : tame(mix(idle, peak, 0.9), 26), deep = wide.slice(), ease = mix(wide, idle, 0.12), top = steps > 1 ? 6 : 8, rest = Math.max(top + 1, n * 0.28), p = f.t < top + 1 ? flow([[0, first], [4.5, reel], [top, deep], [rest, ease]], f.t, 0.8) : flow([[top, deep], [rest, ease], [Math.max(rest + 3, n * 0.46), sag], [Math.max(rest + 7, n * 0.9), rear], [n + 14, idle]], f.t, -1.5), over = steps > 1 ? 13 : 8; reel[X.px] = idle[X.px] + 4; p[X.px] -= over * soft((f.t - 4) / 5) * (1 - soft((f.t - n * 0.6) / (n * 0.4)));
       const foot = (x: number, from: number): Step => ({ x: x + slide, y: 0, free: false, due: f.t < from ? 0 : Math.max(1, 5 - (f.t - from)), stay: f.t < from || f.t > from + 5, fix: true, skid: f.t < from ? 0.3 : 0 }), back = foot(idle[X.nfx], blow.fore ? 7 : 1), front = foot(idle[X.ffx], blow.fore ? 1 : steps > 1 ? 7 : Math.max(12, n - 4)); return aim(p, "hit" + blow.n, 1.1, { n: back, f: front, loose: 1, lift: 15, snap: 0.92 });
     }
     case S.AIRHIT: {
@@ -116,7 +116,7 @@ export const draw = (w: World, i: number, me: Self): Aim => {
     const key = actOf(f, m), a = b.acts[key], base = f.st === S.AIR ? lift(f) : f.low ? b.crouch : idle, th = holding(w, i), l = a.limbs?.[beatOf(m, f.t)] ?? limb(ch, key), end = m.s + m.a + slamOf(m, o.ch);
     if (key === "4T" && f.contact && f.t >= throwAt(f)) { const t = f.t - throwAt(f) - RULE.techWindow, T = SPINS[ch].t; if (t < T) { const { pose, n, f: far, yaw } = whirling(ch, t); return aim(pose, "whirl", 1.2, { n, f: far, yaw, loose: 0.35 }); } const p = unwound(ch, idle, t - T); return aim(p, "whirl", 1.2, { loose: 0.6 }); }
     if (th) { const t = heaveAt(f, o.ch); return aim(heaving(th, a.K, t, o.ch), "hold", t >= PEAK ? 0.7 : 1.4, { loose: 0.7, bite: soft((t - PEAK) / 3.5), ...footing(th, idle, t) }); }
-    if (THROWS[ch + key] && f.t >= end && f.contact) return parting(ch, key, idle, f.t - end);
+    if (throwOf(ch + key, o.ch) && f.t >= end && f.contact) return parting(ch + key, o.ch, idle, f.t - end);
     const { A, B } = paceOf(m, a.how), t0 = A + (B - A) * 0.7, all = m.freeze ?? 0, t = key === "SP" && f.t < m.s ? (w.freeze > 0 && f.t < 3 ? t0 : t0 + ((m.s - t0) * f.t) / m.s) : f.t, st = STYLE[ch];
     const q = strike(m, a, base, t, l, { ...st, hit: f.contact > 0, creep: me.creep, since: me.since }); if (f.st === S.AIR || f.y > 0) { q.n.free = q.f.free = true; }
     if (key === "SP" && w.freeze > 0 && f.t < m.s) return aim(flow([[0, base], ...GRAND[ch], [all - 3, q.pose]], all - w.freeze, 1.5), key, 2, { loose: 0.9 });
@@ -126,14 +126,14 @@ export const draw = (w: World, i: number, me: Self): Aim => {
   if (f.guard && threat(w, i)) return aim(f.crouch ? b.guardLow : mix(idle, b.guard, 0.85), "ward" + f.crouch, 2);
   if (f.crouch) { const p = swayed(b.crouch, SQUATS[ch], me.clock); p[X.nfx] = b.idle[0][X.nfx]; p[X.ffx] = b.idle[0][X.ffx]; return aim(strained(w, i, p, me.clock, 0.45), "low", 2.6); }
   if (Math.abs(f.vx) > 20) { const go = f.vx * f.face > 0, [A, B] = go ? b.walk : b.walk.slice(2), up = mix(A, B, 0.5 + me.beat * 0.5), late = mix(A, B, 0.5 + me.wake * 0.5); for (const c of TRAILS) up[c] = late[c]; up[X.py] = b.idle[0][X.py] + 3; for (const c of [X.nfx, X.nfy, X.ffx, X.ffy]) up[c] = b.idle[0][c]; up[X.hy] += me.wake * [2, 3, 4, 0][ch]; up[X.side] += me.beat * [3, 6, 3, 4][ch]; up[X.hd] += Math.abs(me.beat) * [2, 5, 2, 2][ch]; up[X.lean] += (Math.abs(me.beat) - 0.5) * [10, 10, 8, 6][ch]; if (ch === 0) up[X.w] += (Math.abs(me.wake) - 0.4) * 16; return aim(strained(w, i, up, me.clock, go ? 0.35 : 0.66), go ? "walk" : "retreat", 3.4, { walk: true }); }
-  if (me.after) return parting(ch, me.after.slot, idle, me.after.t);
+  if (me.after) return parting(ch + me.after.slot, o.ch, idle, me.after.t);
   return aim(strained(w, i, gloat(w, i, idle, me.clock), me.clock, 0.6), "idle", 4.2);
 };
 export const aftermath = (f: Fighter, foe: number, was: Self["after"], hold: boolean): Self["after"] => {
-  const m = moveOf(f); if (f.st === S.ATK) { if (!m || !f.contact || !THROWS[f.ch + m.slot]) return null; const t = f.t - throwAt(f) - slamOf(m, foe); return t >= 0 ? { slot: m.slot, t } : null; }
+  const m = moveOf(f); if (f.st === S.ATK) { if (!m || !f.contact || !throwOf(f.ch + m.slot, foe)) return null; const t = f.t - throwAt(f) - slamOf(m, foe); return t >= 0 ? { slot: m.slot, t } : null; }
   return was && f.st === S.FREE && !f.crouch && !f.guard && Math.abs(f.vx) <= 20 && was.t < AFTER ? { slot: was.slot, t: was.t + (hold ? 0 : 1) } : null;
 };
 export const throwAt = (f: Fighter) => { const m = moveOf(f)!; return m.s + m.a; };
 export const heaveAt = (f: Fighter, foe: number) => beat(f.t - throwAt(f), foe, moveOf(f)!.show);
-export const holding = (w: World, i: number) => { const f = w.p[i], o = w.p[1 - i], m = moveOf(f), st = o.st; return m && f.st === S.ATK && ((f.grab && st === S.THROWN) || (w.stop > 0 && f.contact && st === S.AIRHIT && f.t === throwAt(f) + slamOf(m, o.ch))) ? THROWS[f.ch + m.slot] ?? null : null; };
+export const holding = (w: World, i: number) => { const f = w.p[i], o = w.p[1 - i], m = moveOf(f), st = o.st; return m && f.st === S.ATK && ((f.grab && st === S.THROWN) || (w.stop > 0 && f.contact && st === S.AIRHIT && f.t === throwAt(f) + slamOf(m, o.ch))) ? throwOf(f.ch + m.slot, o.ch) ?? null : null; };
 const threat = (w: World, i: number) => { const o = w.p[1 - i], m = moveOf(o); return !!m && o.t < m.s + m.a + 4 && Math.abs(o.x - w.p[i].x) < Math.max(420, m.box[1] + 60) * U; };
