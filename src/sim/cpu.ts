@@ -47,7 +47,7 @@ const BOOK = CAST.map((_, ch) => Object.fromEntries(Object.entries(Object.assign
 export const PLANS = BOOK[0], planOf = (ch: number, n: string) => BOOK[ch][n];
 export const PLAN_NAMES = Object.keys(PLANS).filter((n) => !n.startsWith("str"));
 const SYSTEM = new Set(["lash", "lashTug", "dashLash", "backLash", "airTug", "airTugLate", "whirl", "dashWhirl", "jabWhirl", "pokeWhirl", "lashDash", "afterWave", "yieldGuard", "yieldJab", "yieldPoke", "pokeTug", "jabTug", "pokeReel", "pokeWave", "sweepTug", "tug", "tugThrow", "tugGuard", "lateTug", "wave", "waveTug", "reel", "reelJab", "strain", "sup", "pokeSnap", "jabSnap", "ropeTug", "ropeWave", "tugDive", "pegTug", "pegGuard"]);
-const FOES = ["low", "low", "guard", "jab", "sweep", "poke", "c5", "fwd", "throw", "jumpB", "wait", "c2", "back", "c4", "dashA", "tug", "wave", "tug", "lash", "lash", "airTug"];
+const FOES = ["low", "low", "guard", "jab", "sweep", "poke", "c5", "fwd", "throw", "jumpB", "wait", "c2", "back", "c4", "dashA", "tug", "wave", "tug", "lash", "lash", "airTug", "yieldPoke", "yieldPoke"];
 const encode = (f: Fighter, dir: number, btn: number) => {
   const col = (dir - 1) % 3, row = Math.floor((dir - 1) / 3), r = f.face > 0;
   return (col === 2 ? (r ? IN.R : IN.L) : col === 0 ? (r ? IN.L : IN.R) : 0) | (row === 0 ? IN.D : row === 2 ? IN.U : 0) | btn;
@@ -150,7 +150,7 @@ const juggler = (me: number, roll: Rand, style: Style) => {
 export type Cpu = { next: (w: World) => number; last: () => string };
 export const createCpu = (me: number, seed: number, style: Style): Cpu => {
   const r = random(seed), pct = () => r() % 100, seen: World[] = [], juggle = juggler(me, r, style);
-  let run = runner(PLANS.wait), name = "wait", think = 0, foeSeen: { plan: string; wait: number }[] = [], lastFoe = -1, idle = 0, mark = 0, tried = "", warned = -1; const memory: Record<string, number> = {};
+  let run = runner(PLANS.wait), name = "wait", think = 0, foeSeen: { plan: string; wait: number }[] = [], lastFoe = -1, idle = 0, mark = 0, tried = "", warned = -1; const memory: Record<string, number> = {}, parries: number[] = [];
   const all = (style.only ?? PLAN_NAMES).filter((n) => !(style.blind && SYSTEM.has(n)) && !style.ban?.includes(n) && planOf(OWNER[n] ?? 0, n).filter((b) => b.link).length <= (style.links ?? 99));
   const choose = (w: World) => {
     const names = all.filter((n) => (OWNER[n] ?? w.p[me].ch) === w.p[me].ch), old = seen[0], belief = cloneWorld(w); belief.p[1 - me] = expect(old.p[1 - me], seen.length - 1);
@@ -189,6 +189,8 @@ export const createCpu = (me: number, seed: number, style: Style): Cpu => {
       if (w.phase !== PHASE.FIGHT) { seen.length = 0; tried = ""; return 0; }
       if (w.stop === 0 && w.freeze === 0) { seen.push(cloneWorld(w)); if (seen.length > style.delay) seen.shift(); } else if (seen.length === 0) seen.push(cloneWorld(w));
       const f = w.p[me], om = moveOf(seen[0].p[1 - me]);
+      for (const e of w.ev) if (e.k === "tug" && e.who === 1 - me && (e.note === "guard" || e.note === "guardmiss")) parries.push(w.f + style.delay);
+      if (parries.length && w.f >= parries[0]) { parries.shift(); if (style.learn) foeSeen.push({ plan: "yieldPoke", wait: 0 }); }
       if (style.learn && om && lastFoe < 0) { const map: Record<string, string> = { "5A": "jab", "2A": "lowjab", "5B": "poke", "2B": "sweep", "6B": "over", T: "throw", jB: "jumpB", jA: "jumpA", "5C": "c5", "6C": "c6", "2C": "c2", "4C": "c4", SP: "sup", "5E": "tug", "6E": "lash", "4E": "reel", "2E": "wave", jE: "airTug", "4T": "whirl" }; foeSeen.push({ plan: map[om.slot], wait: Math.min(18, idle) }); if (foeSeen.length > 24) foeSeen = foeSeen.slice(-24); }
       lastFoe = seen[0].p[1 - me].mv; if (seen[0].p[1 - me].st === S.FREE) idle = seen[0].p[1 - me].t;
       think--;
